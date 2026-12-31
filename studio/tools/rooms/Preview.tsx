@@ -13,6 +13,8 @@ import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../s
 import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 import {passUndoKeys} from '../undo'
+import {useDrag} from '../useDrag'
+import {HOLD_MS, TAP_PX} from '../pages/hold'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
 const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
@@ -91,9 +93,8 @@ type Props = {
 
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
-.room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
-.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
-.room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
+.room-deck .fr[data-order-row]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}`
 
 /* not instanceof: an element of a frame is not this window's Element */
 const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('input,textarea,select,[contenteditable]')
@@ -115,13 +116,22 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   peRef.current = phoneEdit
   // one function for the life of the frame: a new one each render made the frame redraw (and fetch every picture again) on every tap
   const drawPhone = useCallback((doc: Document) => { if (peRef.current) wirePhoneEdit(doc, peRef) }, [])
-  const syncPhone = useCallback((doc: Document) => { if (peRef.current) syncGrip(doc, peRef) }, [])
   const editRef = useRef<HandEdit | null | undefined>(edit)
   editRef.current = edit
   const nav = useRef({selected, n: pages.length, onSelect})
   nav.current = {selected, n: pages.length, onSelect}
   const moveRef = useRef(onMovePage)
   moveRef.current = onMovePage
+  const drag = useDrag()
+  const dragRef = useRef(drag)
+  dragRef.current = drag
+  const railDoc = useRef<Document | null>(null)
+  // the thumbnails are in a frame, so what the drag shows (the carried one, the others making room) is put on them here
+  useEffect(() => {
+    railDoc.current?.querySelectorAll<HTMLElement>('section.fr[data-order-row]').forEach((el) => {
+      Object.assign(el.style, {position: '', zIndex: '', transform: '', transition: '', outline: '', cursor: '', touchAction: ''}, drag.look(el.dataset.key!))
+    })
+  })
   const sel = pages[Math.max(0, Math.min(selected, pages.length - 1))]
 
   // up and down step through the pages, wherever the focus is but a field
@@ -145,7 +155,7 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   if (phone) {
     return <DeckFrame key="phone" data="preview" words={words} mark={mark} hold={hold} html={`<div class="room-phone">${renderPhone(shownCtx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
       css={`[data-bid]>.c6:not(.pcover){outline-offset:0!important}[data-bid]>:has([data-typing]){outline:0!important}[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px}` : ''}`}
-      draw={drawPhone} sync={syncPhone} />
+      draw={drawPhone} />
   }
   return (
     <div style={{display: 'flex', gap: 12, alignItems: 'flex-start'}}>
@@ -157,7 +167,7 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
             doc.querySelectorAll<HTMLElement>('section.fr').forEach((el, i) => {
               el.classList.toggle('sel', el.dataset.key === sel?.key)
               el.title = `Page ${i + 1}`
-              el.addEventListener('click', () => nav.current.onSelect(i))
+              el.addEventListener('click', () => { if (!dragRef.current.ended()) nav.current.onSelect(i) })
               // the plus under the thumbnail: a new page after this one (a drawn plus, no words on it)
               if (addRef.current) {
                 const b = doc.createElement('button')
@@ -170,45 +180,25 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
                 el.after(b)
               }
               if (i === 0) return // the cover stays first
-              el.draggable = true
-              el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/plain', String(i)); el.classList.add('dragging'); (doc as any).__from = i })
-              el.addEventListener('dragend', () => { el.classList.remove('dragging'); doc.querySelectorAll('.drop-before,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after')) })
+              // carried as the block list's blocks are (useDrag): a mouse at once, a finger held still a moment
+              const key = el.dataset.key!
+              el.setAttribute('data-order-row', '')
+              el.addEventListener('dragstart', (ev) => ev.preventDefault())
+              el.addEventListener('pointerdown', (ev) => {
+                const keys = pages.slice(1).map((p) => p.key)
+                dragRef.current.on(key, keys, (next, moved) => {
+                  const from = pages.findIndex((p) => p.key === moved), now = next.indexOf(moved) + 1
+                  moveRef.current?.(from, now > from ? now + 1 : now) // "before pages[to]", as the move counts
+                }).onPointerDown(ev as any)
+              })
             })
-            // the pages are drawn again after every change, but the frame stays: listeners go on the frame once and read the pages as they are now
             const live = doc as any
-            live.__secs = [...doc.querySelectorAll<HTMLElement>('section.fr')]
+            railDoc.current = doc
+            // while a thumbnail is carried the finger does not scroll, and a held one brings up no menu of the phone's
             if (!live.__wired) {
               live.__wired = true
-              const secs = () => live.__secs as HTMLElement[]
-              const clear = () => secs().forEach((x) => x.classList.remove('drop-before', 'drop-after'))
-              // anywhere in the rail is a drop spot (the gaps and the empty space below too): the slot is where the pointer is among the pages
-              const slot = (y: number) => { const l = secs(); for (let j = 0; j < l.length; j++) { const r = l[j].getBoundingClientRect(); if (y < r.top + r.height / 2) return j } return l.length }
-              const mark = (to: number) => { clear(); const l = secs(); if (to < 1 || !l.length) return; if (to < l.length) l[to].classList.add('drop-before'); else l[l.length - 1].classList.add('drop-after') }
-              // the rail scrolls in the Studio around this frame, so carry it along when the pointer nears its top or bottom edge
-              const carry = (ev: DragEvent) => {
-                const fr = doc.defaultView?.frameElement as HTMLElement | null
-                const col = fr?.closest<HTMLElement>('[data-rail-col]')
-                if (!fr || !col) return
-                const y = fr.getBoundingClientRect().top + ev.clientY
-                const c = col.getBoundingClientRect()
-                if (y < c.top + 48) col.scrollBy(0, -16)
-                else if (y > c.bottom - 48) col.scrollBy(0, 16)
-              }
-              doc.addEventListener('dragover', (ev) => {
-                if (live.__from == null) return
-                ev.preventDefault()
-                mark(slot(ev.clientY))
-                carry(ev)
-              })
-              doc.addEventListener('drop', (ev) => {
-                const from = live.__from as number | undefined
-                if (from == null) return
-                ev.preventDefault()
-                clear()
-                live.__from = null
-                const to = slot(ev.clientY)
-                if (to >= 1) moveRef.current?.(from, to)
-              })
+              doc.addEventListener('touchmove', (ev) => { if (dragRef.current.holding() && ev.cancelable) ev.preventDefault() }, {passive: false})
+              doc.addEventListener('contextmenu', (ev) => ev.preventDefault())
             }
             // the rail alone scrolls to the picked page: scrollIntoView would move the whole Studio under the pointer
             const on = doc.querySelector<HTMLElement>('section.fr.sel')
@@ -227,17 +217,15 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
-function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug, css = '', width, draw, sync, onKey, onPiece}: {
+function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece}: {
   words?: PreviewWords; mark?: (doc: Document) => void; hold?: {current: boolean}
   data: 'preview' | 'rail'; title?: string; html: string; lines: boolean; blob: Props['blob']; roomSlug: string; css?: string; width: number | string
-  draw?: (doc: Document) => void; sync?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
+  draw?: (doc: Document) => void; onKey?: (e: KeyboardEvent) => void; onPiece?: (pieceKind: string, pageKey: string, blockId?: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const drawRef = useRef(draw)
   drawRef.current = draw
-  const syncRef = useRef(sync)
-  syncRef.current = sync
   const markRef = useRef(mark)
   markRef.current = mark
   const {start, aim, onTo, begin, editor, drawn, kbPad} = useTypeOnPreview(words, frame, hold)
@@ -273,9 +261,8 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     Object.assign(doc, {__type: start, __aim: aim, __onTo: onTo})
     markRef.current?.(doc)
     drawRef.current?.(doc)
-    syncRef.current?.(doc)
     queueMicrotask(begin) // not inside the drawing itself: React would put the typing off
-    ;(doc as any).fonts?.ready.then(() => { if (hold?.current) return; fit(); syncRef.current?.(doc) })
+    ;(doc as any).fonts?.ready.then(() => { if (hold?.current) return; fit() })
     const prefix = `/for/${roomSlug}`
     for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
       const src = img.getAttribute('src') || ''
@@ -292,7 +279,6 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     let st = doc.getElementById('extra')
     if (!st) { st = doc.createElement('style'); st.id = 'extra'; doc.head.appendChild(st) }
     st.textContent = css
-    syncRef.current?.(doc)
   }, [css, ready])
 
   useEffect(() => {
@@ -501,31 +487,51 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
 
 
 /**
- * The Phone preview is touched like the pages are: a tap selects the block under the finger; a drag that starts on the selected
- * block moves it to where it is dropped (before or after another block). Wired once on the frame; it reads the latest props.
+ * The Phone preview is touched like the pages are: a tap picks the block under the finger, a second tap (or a tap off any
+ * block) puts it down. A block is carried by a mouse at once, by a finger held still a moment (a swipe scrolls), and the
+ * page is carried along while it is near the top or foot of the screen. Wired once on the frame; it reads the latest props.
  */
 function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
   const live = doc as any
   if (live.__pe) return
   live.__pe = true
+  const win = doc.defaultView!
   const wrap = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.('[data-bid]') as HTMLElement | null
   // iOS sends no click for a tap on text or a picture, so a tap is read from the finger itself: down and up in the same place, quickly
   doc.addEventListener('click', (ev) => { if (wrap(ev.target) || (ev.target as HTMLElement | null)?.closest?.('a')) ev.preventDefault() }, true) // a link or a button in the preview is not for pressing while editing
   doc.addEventListener('dragstart', (ev) => { if (wrap(ev.target)) ev.preventDefault() }) // not the browser's own picture drag
+  // while a block is carried the finger does not scroll; and a held picture brings up no menu of the phone's
+  doc.addEventListener('touchmove', (ev) => { if (live.__carried && ev.cancelable) ev.preventDefault() }, {passive: false})
+  doc.addEventListener('contextmenu', (ev) => { if (wrap(ev.target)) ev.preventDefault() })
   doc.addEventListener('pointerdown', (ev) => {
     const pe = ref.current
+    if (!pe || ev.button) return
     const w = wrap(ev.target)
-    if (!pe || !w) return
-    const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w.dataset.bid!
+    const x0 = ev.clientX, y0 = ev.clientY, t0 = Date.now(), id = w?.dataset.bid
     // a press that began while words were being typed ends the typing, and goes on in other words of his (one inside them is the cursor's)
     const inWords = !!(ev.target as HTMLElement).closest('[data-typing]')
     const busy = !!doc.querySelector('[data-typing]')
-    const done = (u: PointerEvent) => {
+    let timer: number | undefined
+    let carrying = false
+    const off = () => {
+      win.clearTimeout(timer)
       doc.removeEventListener('pointerup', done)
-      doc.removeEventListener('pointercancel', gone)
-      if (live.__dragged) return
+      doc.removeEventListener('pointercancel', off)
+      doc.removeEventListener('pointermove', far)
+    }
+    const lift = (first?: PointerEvent) => { off(); carrying = true; carry(doc, ref, w!, ev, first) }
+    const far = (m: PointerEvent) => {
+      if (m.pointerId !== ev.pointerId) return
+      const d = Math.hypot(m.clientX - x0, m.clientY - y0)
+      if (ev.pointerType !== 'mouse') { if (d > 8) win.clearTimeout(timer) } // a swipe: it scrolls
+      else if (d > TAP_PX) lift(m)
+    }
+    const done = (u: PointerEvent) => {
+      off()
+      if (carrying) return
       if (Math.hypot(u.clientX - x0, u.clientY - y0) > 10 || Date.now() - t0 > 600) return
       if (inWords) return
+      if (!id) { if (!busy) ref.current?.onSelect(null); return }
       const next: Aim | null = busy ? live.__aim?.(u.clientX, u.clientY) : null
       if (busy && !next) { (doc.activeElement as HTMLElement | null)?.blur(); return }
       const tapped = () => {
@@ -539,9 +545,11 @@ function wirePhoneEdit(doc: Document, ref: {current: PhoneEdit | null | undefine
       // a finger on words: at the touch's own end, and no stand-in mouse press after it, which would take the cursor back out
       doc.addEventListener('touchend', (t) => { t.preventDefault(); tapped() }, {once: true, passive: false})
     }
-    const gone = () => { doc.removeEventListener('pointerup', done); doc.removeEventListener('pointercancel', gone) }
     doc.addEventListener('pointerup', done)
-    doc.addEventListener('pointercancel', gone)
+    doc.addEventListener('pointercancel', off)
+    if (!w || busy || !pe.canMove(id!)) return
+    doc.addEventListener('pointermove', far)
+    if (ev.pointerType !== 'mouse') timer = win.setTimeout(() => lift(), HOLD_MS)
   })
 }
 
@@ -550,83 +558,64 @@ const span = (w: HTMLElement) => {
   return rs.length ? {top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom))} : {top: 0, bottom: 0}
 }
 
-/*
-  The handle on the selected block. Only the handle takes a drag (touch-action none is on it alone), so a finger anywhere
-  else on a tall block scrolls the page as it does with nothing selected. It sits at the block's top right, 44px square,
-  and carries the page along while the finger is near the top or bottom of the screen.
-*/
-const GRIP_ICON = '<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2v12M2 8h12M8 2L6 4M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2"/></svg>'
-function syncGrip(doc: Document, ref: {current: PhoneEdit | null | undefined}) {
-  doc.querySelectorAll('[data-grip]').forEach((g) => g.remove())
-  const pe = ref.current
-  if (!pe?.selected || !pe.canMove(pe.selected) || doc.querySelector('[data-typing]')) return
-  const id = pe.selected
-  const w = doc.querySelector<HTMLElement>(`[data-bid="${CSS.escape(id)}"]`)
-  if (!w || !doc.body) return
+/* The block in the hand: it follows the pointer until it is let go, before the first other block whose middle is below it. */
+function carry(doc: Document, ref: {current: PhoneEdit | null | undefined}, w: HTMLElement, press: PointerEvent, first?: PointerEvent) {
+  const live = doc as any
   const win = doc.defaultView!
-  const s = span(w)
-  const g = doc.createElement('div')
-  g.setAttribute('data-grip', '')
-  g.setAttribute('role', 'button')
-  g.setAttribute('aria-label', 'Drag to move')
-  g.innerHTML = GRIP_ICON
-  g.style.cssText = `position:absolute;right:8px;top:${Math.round(s.top + win.scrollY + 8)}px;width:44px;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#002885;color:#fff;border:2px solid #fff;touch-action:none;z-index:50;cursor:grab;-webkit-user-select:none;user-select:none`
-  doc.body.appendChild(g)
+  const id = w.dataset.bid!
   const frame = win.frameElement as HTMLElement | null
-  g.addEventListener('pointerdown', (ev) => {
-    ev.preventDefault()
-    try { g.setPointerCapture(ev.pointerId) } catch { /* the events still reach the handle */ }
-    const kids = [...w.children] as HTMLElement[]
-    const top0 = frame ? frame.getBoundingClientRect().top : 0
-    const startScreen = top0 + ev.clientY
-    let lastScreen = startScreen
-    let moved = false
-    const here = () => lastScreen - (frame ? frame.getBoundingClientRect().top : 0) // the finger, in the page's own coordinates
-    const apply = () => {
-      const dy = here() - (startScreen - top0)
-      if (Math.abs(dy) > 6) moved = true
-      kids.forEach((k) => { k.style.transform = `translateY(${dy}px)` })
-      g.style.transform = `translateY(${dy}px)`
+  const top = () => (frame ? frame.getBoundingClientRect().top : 0)
+  const kids = [...w.children] as HTMLElement[]
+  const start = top() + press.clientY
+  let last = start
+  let moved = false
+  live.__carried = true
+  if (ref.current?.selected !== id) ref.current?.onSelect(id) // the one carried is the one picked
+  const apply = () => {
+    if (Math.abs(last - start) > TAP_PX) moved = true
+    // the frame is carried up the screen as the page scrolls: the finger's place in the page takes that up
+    const dy = last - top() - press.clientY
+    kids.forEach((k) => { k.style.transform = `translateY(${dy}px)`; k.style.position = 'relative'; k.style.zIndex = '40'; k.style.opacity = '.85' })
+  }
+  // what scrolls the page: the window on a phone, the Rooms pane on a desktop
+  const scroller = (() => {
+    for (let el = frame?.parentElement ?? null; el; el = el.parentElement) {
+      const o = win.parent.getComputedStyle(el).overflowY
+      if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el
     }
-    // what scrolls the page: the window on a phone, the Rooms pane on a desktop
-    const scroller = (() => {
-      for (let el = frame?.parentElement ?? null; el; el = el.parentElement) {
-        const o = win.parent.getComputedStyle(el).overflowY
-        if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el
-      }
-      return null
-    })()
-    const tick = setInterval(() => {
-      const box = scroller ? scroller.getBoundingClientRect() : {top: 0, bottom: win.parent.innerHeight}
-      const bottomBar = scroller ? 0 : 60 // the phone's bottom bar
-      const dir = lastScreen < box.top + 110 ? -1 : lastScreen > box.bottom - 110 - bottomBar ? 1 : 0
-      if (!dir || !moved) return
-      if (scroller) scroller.scrollBy(0, dir * 14); else win.parent.scrollBy(0, dir * 14)
-      apply()
-    }, 16)
-    const move = (m: PointerEvent) => { lastScreen = (frame ? frame.getBoundingClientRect().top : 0) + m.clientY; apply() }
-    const stop = () => {
-      clearInterval(tick)
-      g.removeEventListener('pointermove', move)
-      g.removeEventListener('pointerup', up)
-      g.removeEventListener('pointercancel', stop)
-      kids.forEach((k) => { k.style.transform = '' })
-      g.style.transform = ''
-    }
-    const up = (u: PointerEvent) => {
-      lastScreen = (frame ? frame.getBoundingClientRect().top : 0) + u.clientY
-      const y = here()
-      const was = moved
-      stop()
-      if (!was) return
-      // the drop spot: before the first other block whose middle is below the finger, else after the last
-      const others = [...doc.querySelectorAll<HTMLElement>('[data-bid]')].filter((o) => o !== w).map((o) => ({id: o.dataset.bid!, ...span(o)}))
-      const below = others.find((o) => (o.top + o.bottom) / 2 > y)
-      if (below) ref.current?.onMove(id, below.id, 'before')
-      else if (others.length) ref.current?.onMove(id, others[others.length - 1].id, 'after')
-    }
-    g.addEventListener('pointermove', move)
-    g.addEventListener('pointerup', up)
-    g.addEventListener('pointercancel', stop)
-  })
+    return null
+  })()
+  const tick = setInterval(() => {
+    const box = scroller ? scroller.getBoundingClientRect() : {top: 0, bottom: win.parent.innerHeight}
+    const bottomBar = scroller ? 0 : 60 // the phone's bottom bar
+    const dir = last < box.top + 110 ? -1 : last > box.bottom - 110 - bottomBar ? 1 : 0
+    if (!dir || !moved) return
+    if (scroller) scroller.scrollBy(0, dir * 14); else win.parent.scrollBy(0, dir * 14)
+    apply()
+  }, 16)
+  const move = (m: PointerEvent) => { if (m.pointerId === press.pointerId) { last = top() + m.clientY; apply() } }
+  const stop = () => {
+    clearInterval(tick)
+    doc.removeEventListener('pointermove', move)
+    doc.removeEventListener('pointerup', up)
+    doc.removeEventListener('pointercancel', stop)
+    live.__carried = false
+    kids.forEach((k) => { k.style.transform = ''; k.style.position = ''; k.style.zIndex = ''; k.style.opacity = '' })
+  }
+  const up = (u: PointerEvent) => {
+    if (u.pointerId !== press.pointerId) return
+    last = top() + u.clientY
+    const y = last - top()
+    const was = moved
+    stop()
+    if (!was) return
+    const others = [...doc.querySelectorAll<HTMLElement>('[data-bid]')].filter((o) => o.dataset.bid !== id).map((o) => ({id: o.dataset.bid!, ...span(o)}))
+    const below = others.find((o) => (o.top + o.bottom) / 2 > y)
+    if (below) ref.current?.onMove(id, below.id, 'before')
+    else if (others.length) ref.current?.onMove(id, others[others.length - 1].id, 'after')
+  }
+  doc.addEventListener('pointermove', move)
+  doc.addEventListener('pointerup', up)
+  doc.addEventListener('pointercancel', stop)
+  if (first) move(first)
 }

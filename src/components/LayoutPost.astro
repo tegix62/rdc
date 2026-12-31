@@ -12,6 +12,7 @@ import { bodyRuns } from '../lib/bodyRuns';
 import type { Layout } from '../lib/layout/types';
 import { REFERENCE, roomAt } from '../lib/measure';
 import { postCells, pictureFit, LAYOUT_PX } from '../lib/layout/postFlow';
+import { altOf } from '../lib/assetText';
 import { setCellHtml, sizesFor } from '../lib/layout/postSet';
 import { imageUrl, hotspotPosition, imageDimensions, buildSrcSet } from '../lib/image';
 
@@ -37,12 +38,14 @@ const after = bodyRuns(rest.flatMap((p) => p.items));
   usual quality. The ladder always reaches 1600px (the file's own width at most) because the same picture is a small
   box on a wide screen and the full width when the post stacks on a phone: `sizes` says which, the browser picks.
 */
+// Every picture's alt text, read before the page is drawn: the place's own words, else the picture's.
+const alts = new Map<any, string>(await Promise.all(cells.flatMap((c) => c.piece.items).map(async (i: any) => [i, await altOf(i)] as [any, string])));
 const picture = (item: any, span = units) => {
   const boxPx = (span / units) * LAYOUT_PX;
   const src = imageUrl(item)?.width(1080).fit('max').url();
   const d = imageDimensions(item);
   return src ? {
-    src, alt: item.alt ?? '', position: hotspotPosition(item) ?? '50% 50%', width: d?.width, height: d?.height,
+    src, alt: alts.get(item) ?? '', position: hotspotPosition(item) ?? '50% 50%', width: d?.width, height: d?.height,
     srcset: buildSrcSet(item, 1600),
     sizes: sizesFor('calc(100vw - 3rem)', boxPx, (span / units) * 100),
   } : null;

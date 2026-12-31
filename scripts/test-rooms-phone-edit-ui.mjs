@@ -44,16 +44,8 @@ const sendPointer = (page, bid, type, dy = 0) => page.evaluate(([bid, type, dy])
   return false
 }, [bid, type, dy])
 // a finger tap as iOS gives it: a pointerdown and a pointerup, and NO click (iOS sends none for text and pictures)
-// the handle drag: the finger goes down on the handle drawn on the selected block
-const sendGrip = (page, type, dy = 0) => page.evaluate(([type, dy]) => {
-  for (const f of document.querySelectorAll('iframe')) {
-    const d = f.contentDocument; const g = d?.querySelector('[data-grip]'); if (!g) continue
-    const r = g.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
-    g.dispatchEvent(new d.defaultView.PointerEvent(type, {pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y + dy, button: 0, buttons: type === 'pointerup' ? 0 : 1}))
-    return true
-  }
-  return false
-}, [type, dy])
+// a finger held still picks the block up, then carries it; one that moves at once is a swipe and carries nothing
+const carry = async (page, bid, dy, held = 450) => { await sendPointer(page, bid, 'pointerdown'); if (held) await page.waitForTimeout(held); await sendPointer(page, bid, 'pointermove', dy); await sendPointer(page, bid, 'pointerup', dy) }
 const tap = async (page, bid) => { await sendPointer(page, bid, 'pointerdown'); await sendPointer(page, bid, 'pointerup'); await page.waitForTimeout(500) }
 
 for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, true], ['desktop', {width: 1440, height: 900}, false]]) {
@@ -62,14 +54,15 @@ for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, tru
   check(`${name}: the Phone preview marks its blocks for editing`, (await drawn(page)).join() === 'b1,b3,b4', (await drawn(page)).join())
   check(`${name}: nothing selected to begin with`, (await page.locator('[data-phone-blockbar]').count()) === 0)
   await tap(page, 'b1')
-  const barInView = () => page.evaluate(() => { const b = document.querySelector('[data-phone-blockbar]'); if (!b) return false; const r = b.getBoundingClientRect(); const bottom = document.querySelector('[data-phone-bar]')?.getBoundingClientRect().top ?? innerHeight; return r.top >= 0 && r.bottom <= Math.min(innerHeight, bottom + 2) })
+  const barInView = () => page.evaluate(() => { const b = document.querySelector('[data-phone-blockbar]'); if (!b) return false; const r = b.getBoundingClientRect(); const send = document.querySelector('[data-phone-bar]')?.getBoundingClientRect(); /* on a phone it stands over Send */ const hit = send && document.elementFromPoint(innerWidth / 2, send.top + send.height / 2); return r.top >= 0 && r.bottom <= innerHeight + 1 && (!send || b.contains(hit)) })
   check(`${name}: the tap alone (no click) selects the cover${mobile ? ', and the bar is on screen without scrolling to it' : ''}`, (await page.locator('[data-phone-blockbar]').count()) === 1 && (!mobile || (await barInView())), `count=${await page.locator('[data-phone-blockbar]').count()} rect=${JSON.stringify(await page.evaluate(() => { const b = document.querySelector('[data-phone-blockbar]'); const r = b?.getBoundingClientRect(); return r && [Math.round(r.top), Math.round(r.bottom), innerHeight] }))}`)
   check(`${name}: the cover is outlined`, await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const k = f.contentDocument?.querySelector('[data-bid="b1"]')?.firstElementChild; if (k) return getComputedStyle(k).outlineStyle !== 'none' } return false }))
-  await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Done'}).click()
+  await tap(page, 'b1')
+  check(`${name}: a second tap puts it down`, (await page.locator('[data-phone-blockbar]').count()) === 0)
   check(`${name}: pictures cannot be picked up as images and nothing is selectable text in the preview`, await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const w = f.contentDocument?.querySelector('[data-bid="b3"]'); if (w) { const k = w.firstElementChild; const img = w.querySelector('img'); return getComputedStyle(k).userSelect === 'none' && (!img || getComputedStyle(img).webkitUserDrag === 'none' || img.draggable === false) } } return false }))
   await tap(page, 'b3')
   const bar = page.locator('[data-phone-blockbar]')
-  check(`${name}: tapping a block selects it and shows what you can do with it`, (await bar.count()) === 1 && /Sketches/.test(await bar.innerText()) && (await bar.getByRole('button', {name: 'Move up'}).count()) === 1 && (await bar.getByRole('button', {name: 'Move down'}).count()) === 1, await bar.innerText().catch(() => 'no bar'))
+  check(`${name}: tapping a block selects it and shows what you can do with it`, (await bar.count()) === 1 && (await bar.getAttribute('aria-label')) === 'Sketches' && (await bar.getByRole('button', {name: 'Move up'}).count()) === 1 && (await bar.getByRole('button', {name: 'Move down'}).count()) === 1, await bar.innerText().catch(() => 'no bar'))
   check(`${name}: the selected block is outlined`, await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const k = f.contentDocument?.querySelector('[data-bid="b3"]')?.firstElementChild; if (k) return getComputedStyle(k).outlineStyle !== 'none' } return false }))
   check(`${name}: no dot-like character in the bar`, !DOTS.test(await bar.innerText()))
   check(`${name}: every button in the bar is at least 44px high`, await bar.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
@@ -80,12 +73,14 @@ for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, tru
   await bar.getByRole('button', {name: 'Move up'}).click()
   await page.waitForTimeout(1200)
   check(`${name}: Move up puts it back`, (await orderOf(S)).join() === 'cover,words,set,next')
-  // dragging the selected block down past the next panel
-  check(`${name}: the selected block has a handle, and it alone takes touch (the block itself scrolls)`, await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const d = f.contentDocument; const g = d?.querySelector('[data-grip]'); const k = d?.querySelector('[data-bid="b3"]')?.firstElementChild; if (g && k) return getComputedStyle(g).touchAction === 'none' && getComputedStyle(k).touchAction !== 'none' && g.getBoundingClientRect().width >= 44 } return false }))
-  await sendGrip(page, 'pointerdown'); await sendGrip(page, 'pointermove', 400); await sendGrip(page, 'pointerup', 400)
+  // dragging the block down past the next panel
+  check(`${name}: no handle stands on the block`, await page.evaluate(() => [...document.querySelectorAll('iframe')].every((f) => !f.contentDocument?.querySelector('[data-grip]'))))
+  await carry(page, 'b3', 400, 0)
+  await page.waitForTimeout(800)
+  check(`${name}: a swipe over a block moves nothing`, (await orderOf(S)).join() === 'cover,words,set,next', (await orderOf(S)).join())
+  await carry(page, 'b3', 400)
   await page.waitForTimeout(1200)
-  await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Done'}).click().catch(() => {})
-  check(`${name}: dragging the selected block down moves it after the next panel`, (await orderOf(S)).join() === 'cover,words,next,set', (await orderOf(S)).join())
+  check(`${name}: a block held and carried down moves after the next panel`, (await orderOf(S)).join() === 'cover,words,next,set', (await orderOf(S)).join())
   // a block's look can be chosen right there
   // a drag must not leave the picture behind: the frame is not redrawn while a finger is down
   const imgsBefore = await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const i = f.contentDocument?.querySelector('[data-bid="b3"] img'); if (i) return i.getAttribute('data-test-mark') ?? (i.setAttribute('data-test-mark', 'x'), 'set') } return null })
@@ -97,8 +92,9 @@ for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, tru
   await page.waitForTimeout(1000)
   const lay = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id)
   check(`${name}: choosing Ink saves it`, JSON.parse(lay.layout_json || '{}').phoneLooks?.next === 1)
-  await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Done'}).click()
-  check(`${name}: Done unselects`, (await page.locator('[data-phone-blockbar]').count()) === 0)
+  await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const d = f.contentDocument; if (!d?.querySelector('[data-bid]')) continue; const o = {pointerId: 9, pointerType: 'touch', bubbles: true, clientX: 2, clientY: 2}; d.body.dispatchEvent(new d.defaultView.PointerEvent('pointerdown', o)); d.body.dispatchEvent(new d.defaultView.PointerEvent('pointerup', o)) } })
+  await page.waitForTimeout(400)
+  check(`${name}: a tap off every block puts it down`, (await page.locator('[data-phone-blockbar]').count()) === 0)
   await tap(page, 'b1')
   await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Looks'}).click()
   check(`${name}: the cover offers its looks but no Move buttons`, (await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Move up'}).count()) === 0 && (await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Ink'}).count()) >= 1)

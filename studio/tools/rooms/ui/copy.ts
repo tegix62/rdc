@@ -41,7 +41,6 @@ export const COPY = {
     dealt: 'Dealt',
     button: 'Looks',
     words: 'Words',
-    coverStays: 'The cover stays on top.',
     cover: 'Cover',
     set: 'Sketches',
     board: 'Mood board',
@@ -116,7 +115,6 @@ export const COPY = {
     madeByHand: 'Made by hand',
     backToAuto: 'Back to automatic',
     arrangeTitle: 'Arrange this page',
-    pickBox: 'On this page, tap one to select it',
     smaller: 'Smaller',
     bigger: 'Bigger',
     snap: 'Snap to grid',
@@ -135,7 +133,6 @@ export const COPY = {
     swapTitle: 'Trade places with',
     mediaTitle: 'Sketches shown large',
     mediaBleed: 'Edge to edge',
-    dragHint: 'You can also drag a box on the page, or an edge to resize it. The buttons are for when your thumb is not that precise.',
   },
   bar: {
     edit: 'Content',

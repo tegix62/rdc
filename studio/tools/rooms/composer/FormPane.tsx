@@ -30,7 +30,7 @@ export function FormPane({env, u, narrow, wide, blocks, wordsFor, open, setOpen,
     <Box data-form style={narrow
       // one column: the Rooms pane scrolls, so Send sticks to its edge
       ? {display: 'flex', width: '100%', flex: 'none', flexDirection: 'column', scrollPaddingBottom: 90}
-      : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'calc(100vh - 150px - var(--manage, 0px))', scrollPaddingBottom: 90}}>
+      : {display: wide ? 'none' : 'flex', width: 'min(520px, 46%)', flex: 'none', overflow: 'auto', borderRight: '1px solid var(--card-border-color)', flexDirection: 'column', position: 'sticky', top: 0, maxHeight: 'var(--room-h, calc(100vh - 150px))', scrollPaddingBottom: 90}}>
       <Stack gap={4} style={{flex: '1 0 auto', padding: 16}}>
         <Flex align="center" gap={2} wrap="wrap">
           {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}

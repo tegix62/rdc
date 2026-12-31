@@ -5,7 +5,7 @@
   look · Close / turn off.
 */
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
-import {COLOR, FONT} from '../look'
+import {COLOR, FONT, NAVY} from '../look'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {RoomsTextArea} from './RoomsTextArea'
@@ -14,6 +14,7 @@ import type {Env} from './Composer'
 import {useTyping} from './BlockWording'
 import {useKeptDraft} from './keptDraft'
 import {WordsPanel} from './WordsPanel'
+import {SettingsRows} from './SettingsRows'
 import {PasteScope} from './PasteScope'
 import {parseLooseDate} from '../../../src/lib/rooms/looseDate'
 import {RButton} from '../button'
@@ -71,52 +72,33 @@ export function Field({label, value, onSave, multiline, rows = 3, placeholder}: 
   )
 }
 
-type Tab = 'people' | 'said' | 'details' | 'words' | 'close'
-const SETTINGS: [Tab, string][] = [['details', 'Room details'], ['words', 'Words and look'], ['close', 'Close / turn off']]
-
-const trayBtn = (on: boolean) => ({padding: '0 16px', margin: '8px 0 8px 8px', ...(on && SELECTED)})
+type Tab = 'said' | 'people' | 'details' | 'words' | 'close'
 
 /**
- * Manage, on desktop: What they said, People and Room settings as one row of tabs under the room header, shown only
- * while Manage is open; whichever tab is open shows its panel right under the row. The updates are chips in the header.
+ * Manage, on desktop: a panel on the right, as Pages' settings are, with What they said, People, Room details, Words and
+ * look and Close / turn off as rows, one open at a time, and Close. The updates are chips in the header.
  */
-export function Drawer({env, full, updateId, reload, onChanged, people, open: manageOpen}: {
+export function Drawer({env, full, updateId, reload, onChanged, people, open, onClose}: {
   env: Env; full: RoomFull; updateId: number | null; reload: () => Promise<unknown>; onChanged: () => void
   /** the People panel, given by the room screen (it shares the new-link card with the header) */
   people: ReactNode
-  /** Manage is open: the tabs (What they said, People, Room settings) show */
+  /** Manage is open */
   open: boolean
+  onClose: () => void
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
-  const settingsOpen = tab === 'details' || tab === 'words' || tab === 'close'
-  const [open, setOpen] = useState(false)
-  if (!manageOpen) return null
-  const pick = (k: Tab) => setTab(tab === k ? null : k)
+  if (!open) return null
   return (
-    <div data-drawer style={{borderBottom: '1px solid #1a1a1a'}}>
-      <Flex data-manage-strip align="stretch" wrap="wrap" style={{borderBottom: '1px solid #1a1a1a'}}>
-        <RButton data-rfocus aria-expanded={tab === 'said'} onClick={() => { pick('said'); setOpen(false) }} style={trayBtn(tab === 'said')}>What they said</RButton>
-        <RButton data-rfocus aria-expanded={tab === 'people'} onClick={() => { pick('people'); setOpen(false) }} style={trayBtn(tab === 'people')}>People ({full.people.filter((p) => !p.revoked).length})</RButton>
-        <RButton data-rfocus aria-expanded={open} onClick={() => { setOpen(!open); if (open) setTab(null); else setTab('details') }} style={trayBtn(open)}>
-          Room settings
-        </RButton>
-      </Flex>
-      {open && (
-        <Flex style={{borderBottom: '1px solid #1a1a1a'}}>
-          {SETTINGS.map(([k, name]) => (
-            <RButton key={k} data-rfocus aria-expanded={tab === k} onClick={() => pick(k)} style={trayBtn(tab === k)}>{name}</RButton>
-          ))}
-        </Flex>
-      )}
-      {tab && (
-        <Box padding={3} style={{maxHeight: '55vh', overflow: 'auto', background: COLOR.gray}}>
-          {tab === 'people' && people}
-          {tab === 'said' && <Said env={env} full={full} updateId={updateId} reload={reload} />}
-          {tab === 'details' && <Details env={env} full={full} reload={reload} onChanged={onChanged} />}
-          {tab === 'words' && <WordsPanel env={env} roomId={full.room.id} onChanged={reload} />}
-          {tab === 'close' && <CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />}
-        </Box>
-      )}
+    <div data-drawer onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }}
+      style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: 360, zIndex: 20, background: COLOR.white, borderLeft: `1px solid ${NAVY}`, boxSizing: 'border-box', padding: 12, overflowY: 'auto'}}>
+      <SettingsRows open={tab} onOpen={setTab} rows={[
+        ['said', 'What they said', () => <Said env={env} full={full} updateId={updateId} reload={reload} />],
+        ['people', `People (${full.people.filter((p) => !p.revoked).length})`, () => people],
+        ['details', 'Room details', () => <Details env={env} full={full} reload={reload} onChanged={onChanged} />],
+        ['words', 'Words and look', () => <WordsPanel env={env} roomId={full.room.id} onChanged={reload} />],
+        ['close', 'Close / turn off', () => <CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />],
+      ]} />
+      <RButton edge onClick={onClose} style={{marginTop: 8}}>Close</RButton>
     </div>
   )
 }

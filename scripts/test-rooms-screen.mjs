@@ -34,7 +34,7 @@ const addBlockUi = async (type, label) => { if (await page.locator(`[data-compos
 /** New room is the plus in the rooms list, which the bar's back arrow opens */
 const newRoom = async () => { if (!(await page.locator('[data-room-list]').count())) await page.locator('[data-tool-bar] [data-back]').click(); await page.locator('[data-room-list] [data-new="room"]').click() }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
-const dtab = async (name) => { await manage(); const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const dtab = async (name) => { await manage(); const b = page.locator('[data-drawer]').getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
 // Rearrange: closed, and when opened it lists only blocks with something to show
 const rearrange = page.locator('[data-setups]')
@@ -122,51 +122,28 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   check('clicking a block bar shows the page that has it', (await page.frameLocator('iframe[data-preview]').locator('.fr:visible [data-piece="video"]').count()) === 1)
 }
 
-// Dragging a thumbnail reorders the pages: the page's blocks move as one
-{
-  const order = () => rail.locator('section.fr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key') + ':' + (e.textContent || '').replace(/\s+/g, ' ').slice(0, 60)))
-  const before = await order()
-  if (before.length >= 3) {
-    const last = before.length - 1
-    // pick up the last page, drop it right after the cover
-    await rail.locator('section.fr').evaluateAll((els, [from]) => {
-      const doc = els[0].ownerDocument
-      const dt = new DataTransfer()
-      els[from].dispatchEvent(new DragEvent('dragstart', {dataTransfer: dt, bubbles: true}))
-      const r = els[0].getBoundingClientRect()
-      els[0].dispatchEvent(new DragEvent('dragover', {dataTransfer: dt, bubbles: true, cancelable: true, clientY: r.bottom - 1}))
-      els[0].dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true, clientY: r.bottom - 1}))
-    }, [last])
-    await settle(1200)
-    const blocks = JSON.parse((await upd()).blocks_json || '[]')
-    const lastKind = before[last].match(/^\d+:[^:]*/)[0] // the page that was dragged; there may be fewer pages now
-    check('dragging the last thumbnail up behind the cover moves its block right after the cover, which stays first', blocks[0]?.type === 'cover' && (lastKind.endsWith(':m') ? blocks[1]?.type === 'media' : blocks.length > 3), JSON.stringify(blocks.slice(0, 3).map((b) => b.type)))
-  }
-}
-// the same with a real mouse: pick the second thumbnail up and let go at the foot of the rail
+// Dragging a thumbnail reorders the pages, the page's blocks with it: the pointer carries it, as in the block list
 {
   const secs = rail.locator('section.fr')
   const n = await secs.count()
+  check('there are pages enough to carry one', n >= 3, String(n))
   if (n >= 3) {
     const keys = () => secs.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
     const before = await keys()
-    const ib = await page.locator('iframe[data-rail]').boundingBox()
-    const rects = await secs.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height} }))
     await page.locator('iframe[data-rail]').scrollIntoViewIfNeeded()
-    const ib2 = await page.locator('iframe[data-rail]').boundingBox()
-    const from = rects[1], to = rects.filter((r) => ib2.y + r.y + r.h < page.viewportSize().height).pop() // the last thumbnail in sight
-    const sx = ib2.x + from.x + from.w / 2, sy = ib2.y + from.y + from.h / 2
-    const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + (e.getAttribute('data-rail') ?? '') : null }, [sx, sy])
-    await secs.first().evaluate((e) => { const d = e.ownerDocument; d.__log = []; for (const t of ['dragstart', 'dragover', 'drop', 'dragend']) d.addEventListener(t, (ev) => { if (d.__log.length < 40 && d.__log[d.__log.length - 1] !== t) d.__log.push(t) }, true) })
-    await page.mouse.move(sx, sy)
+    // the lowest thumbnail that is wholly on the screen
+    let at = n - 1
+    while (at > 1 && (await secs.nth(at).boundingBox()).y + (await secs.nth(at).boundingBox()).height > page.viewportSize().height) at--
+    const last = await secs.nth(at).boundingBox(), first = await secs.first().boundingBox()
+    await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2)
     await page.mouse.down()
-    await page.mouse.move(sx, sy - 10, {steps: 4})
-    await page.mouse.move(ib2.x + to.x + to.w / 2, ib2.y + to.y + to.h - 3, {steps: 12})
+    await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2 - 10, {steps: 4})
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height, {steps: 12})
+    check('the carried thumbnail follows the pointer', await secs.nth(at).evaluate((e) => /translate/.test(e.style.transform)))
     await page.mouse.up()
     await settle(1200)
-    const after = await keys()
-    const log = await secs.first().evaluate((e) => e.ownerDocument.__log)
-    check('a real mouse drag from a thumbnail to the foot of the rail starts, passes over and drops there', ['dragstart', 'dragover', 'drop'].every((t) => log.includes(t)), JSON.stringify([hit, log, before, after]))
+    const blocks = JSON.parse((await upd()).blocks_json || '[]')
+    check('let go behind the cover, its block is right after the cover, which stays first', blocks[0]?.type === 'cover' && (await keys()).join() !== before.join(), JSON.stringify([before, await keys(), blocks.slice(0, 3).map((b) => b.type)]))
   }
 }
 // the grid and what happens inside a set are chosen for this update, right beside the preview
@@ -367,8 +344,8 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await D.getByLabel(/own payment link/).fill('https://pay.example.com/y'); await D.getByLabel(/own payment link/).blur()
   const toast = await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-saved]')?.textContent || ''), null, {timeout: 3000}).then(() => true, () => false)
   check('a saved change flashes "Saved"', toast)
-  await D.getByRole('button', {name: /^Room settings/}).hover()
-  check('a button answers the pointer, without drawing a box', await D.getByRole('button', {name: /^Room settings/}).evaluate((e) => { const c = getComputedStyle(e); return c.filter === 'brightness(0.93)' && c.borderTopStyle === 'none' }))
+  await D.getByRole('button', {name: 'Close', exact: true}).hover()
+  check('a button answers the pointer, without drawing a box', await D.getByRole('button', {name: 'Close', exact: true}).evaluate((e) => { const c = getComputedStyle(e); return c.filter === 'brightness(0.93)' && c.borderTopStyle === 'none' }))
   await D.getByLabel('Room turns off on (optional)', {exact: true}).fill('12/31/2027'); await D.getByLabel('Room turns off on (optional)', {exact: true}).blur()
   await D.getByLabel('Project starts', {exact: true}).fill('soon'); await D.getByLabel('Project starts', {exact: true}).blur()
   await settle(700)

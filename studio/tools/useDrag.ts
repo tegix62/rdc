@@ -1,6 +1,7 @@
 /*
   Putting things in order by dragging, one way for every tool: with a mouse at once, with a finger held still a moment;
-  Alt and an arrow key do the same. Held near the top or foot of what scrolls, it scrolls. Each thing that moves takes `on()` and `look()`; they are the children of one element.
+  Alt and an arrow key do the same. Held near the top or foot of what scrolls, it scrolls. The things may be inside a
+  frame (the Rooms page thumbnails): places are then measured on the screen around it. Each thing that moves takes `on()` and `look()`; they are the children of one element.
   A press that ends a drag opens nothing: ask `ended()`.
 */
 import {useRef, useState} from 'react'
@@ -21,13 +22,20 @@ export function useDrag(axis: 'y' | 'x' | 'grid' | 'cards' = 'y') {
   const hold = useHold()
   const [at, setAt] = useState<{key: string; keys: string[]; from: number; to: number; dx: number; dy: number; h: number; boxes: DOMRect[]} | null>(null)
   const just = useRef(false)
+  const holding = useRef(false)
   /* `first`: the movement that picked it up, which counts too (a quick flick may be the only one) */
   const lift = (el: HTMLElement, id: number, x0: number, y0: number, key: string, keys: string[], drop: (keys: string[], moved: string) => void, first?: PointerEvent) => {
-    const rows = [...el.parentElement!.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.matches('[data-order-row]'))
-    const boxes = rows.map((e) => e.getBoundingClientRect())
+    const rows = [...el.parentElement!.children].filter((c): c is HTMLElement => c.matches('[data-order-row]'))
+    const doc = el.ownerDocument, win = doc.defaultView ?? window
+    const frameEl = win !== window ? win.frameElement : null
+    const off = () => frameEl?.getBoundingClientRect().top ?? 0
+    const o0 = off()
+    const boxes = rows.map((e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x, r.y + o0, r.width, r.height) })
+    y0 += o0
     const mids = boxes.map((b) => ({x: b.left + b.width / 2, y: b.top + b.height / 2}))
     let scroller = el.parentElement
     while (scroller && !scrolls(scroller)) scroller = scroller.parentElement
+    for (scroller ??= frameEl?.parentElement ?? null; scroller && !scrolls(scroller);) scroller = scroller.parentElement
     const page = document.scrollingElement as HTMLElement, box = scroller ?? page
     const from = keys.indexOf(key), s0 = box.scrollTop
     /* the others move over by its width or height and the space between two */
@@ -44,7 +52,7 @@ export function useDrag(axis: 'y' | 'x' | 'grid' | 'cards' = 'y') {
       if (axis === 'cards') { const py = y + box.scrollTop - s0; to = Math.max(0, boxes.filter((b) => b.top <= py).length - 1) }
       setAt({key, keys, from, to, dx, dy, h: size, boxes})
     }
-    const move = (e: PointerEvent) => { if (e.pointerId === id) { x = e.clientX; y = e.clientY; place() } }
+    const move = (e: PointerEvent) => { if (e.pointerId === id) { x = e.clientX; y = e.clientY + off(); place() } }
     const creep = () => {
       frame = requestAnimationFrame(creep)
       if (axis === 'x' || !el.isConnected) return
@@ -55,26 +63,30 @@ export function useDrag(axis: 'y' | 'x' | 'grid' | 'cards' = 'y') {
       if (by) { box.scrollTop += by; if (box.scrollTop !== was) place() }
     }
     frame = requestAnimationFrame(creep)
-    const noSelect = document.body.style.userSelect
-    document.body.style.userSelect = 'none' // the pointer passes over words: they are not picked out
-    window.getSelection()?.removeAllRanges()
+    const noSelect = doc.body.style.userSelect
+    doc.body.style.userSelect = 'none' // the pointer passes over words: they are not picked out
+    win.getSelection()?.removeAllRanges()
+    holding.current = true
     const done = (e: Event) => {
-      if (e instanceof PointerEvent && e.pointerId !== id) return
-      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
-      if (e instanceof KeyboardEvent) e.stopPropagation()
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', done); window.removeEventListener('pointercancel', done); window.removeEventListener('keydown', done, true)
+      if ('pointerId' in e && (e as PointerEvent).pointerId !== id) return
+      if ('key' in e && (e as KeyboardEvent).key !== 'Escape') return
+      if ('key' in e) e.stopPropagation()
+      win.removeEventListener('pointermove', move); win.removeEventListener('pointerup', done); win.removeEventListener('pointercancel', done); window.removeEventListener('keydown', done, true)
       cancelAnimationFrame(frame)
-      document.body.style.userSelect = noSelect
+      holding.current = false
+      doc.body.style.userSelect = noSelect
       setAt(null)
       just.current = true; setTimeout(() => { just.current = false }, 50) // the press that ends a drag opens nothing
       if (e.type === 'pointerup' && to !== from) { const next = keys.filter((k) => k !== key); next.splice(to, 0, key); drop(next, key) }
     }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', done); window.addEventListener('pointercancel', done); window.addEventListener('keydown', done, true)
+    win.addEventListener('pointermove', move); win.addEventListener('pointerup', done); win.addEventListener('pointercancel', done); window.addEventListener('keydown', done, true)
     setAt({key, keys, from, to: from, dx: 0, dy: 0, h: size, boxes})
     if (first) move(first)
   }
   return {
     ended: () => just.current,
+    /** something is in the hand now */
+    holding: () => holding.current,
     /** `starts`: what in it may be pressed to pick it up (a handle, or anything but its buttons); without it, all of it */
     on: (key: string, keys: string[], drop: (keys: string[], moved: string) => void, starts?: (pressed: Element) => boolean) => ({
       'data-order-row': '',
@@ -82,10 +94,10 @@ export function useDrag(axis: 'y' | 'x' | 'grid' | 'cards' = 'y') {
       onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
         if (e.button || (starts && !starts(e.target as Element))) return
         if (e.pointerType !== 'mouse') return hold(e, (p) => lift(p.currentTarget, p.pointerId, p.clientX, p.clientY, key, keys, drop))
-        const el = e.currentTarget, id = e.pointerId, x0 = e.clientX, y0 = e.clientY
+        const el = e.currentTarget, id = e.pointerId, x0 = e.clientX, y0 = e.clientY, win = el.ownerDocument.defaultView ?? window
         const far = (m: PointerEvent) => { if (Math.abs(m.clientY - y0) > 4 || (across && Math.abs(m.clientX - x0) > 4)) { stop(); lift(el, id, x0, y0, key, keys, drop, m) } }
-        const stop = () => { window.removeEventListener('pointermove', far); window.removeEventListener('pointerup', stop) }
-        window.addEventListener('pointermove', far); window.addEventListener('pointerup', stop)
+        const stop = () => { win.removeEventListener('pointermove', far); win.removeEventListener('pointerup', stop) }
+        win.addEventListener('pointermove', far); win.addEventListener('pointerup', stop)
       },
       onKeyDown: (e: React.KeyboardEvent) => {
         if (starts && !starts(e.target as Element)) return // keys typed in a box of the row move nothing

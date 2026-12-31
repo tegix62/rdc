@@ -16,7 +16,7 @@
 */
 import { imageUrl, imageDimensions, buildSrcSet, originalUrl, isPassThrough, cappedWidth, hasAsset, hotspotPosition } from '../lib/image';
 import { isAnimatedSource } from '../lib/animated';
-import { assetAlt } from '../lib/assetText';
+import { altOf } from '../lib/assetText';
 
 interface Props {
   image: any;
@@ -118,7 +118,7 @@ const {
   The await costs one query for the whole build, not one per image: the
   module resolves a single lookup table and every caller shares it.
 */
-const alt = altProp || image?.alt || (await assetAlt(image)) || altFallback || '';
+const alt = altProp || (await altOf(image, altFallback || ''));
 
 /*
   How an image is named in a build warning. The document title alone is not

@@ -199,35 +199,19 @@ interface CaseStudyMeta {
   title?: unknown;
   category?: unknown;
   client?: unknown;
-  principalType?: unknown;
   creditsText?: unknown;
   seoDescription?: unknown;
-  oneLineSummary?: unknown;
   summary?: unknown;
 }
 
 /*
-  A project page's meta description.
+  A project page's meta description, in descending order of how much a person wrote:
 
-  It used to be `oneLineSummary` and nothing else. That field is empty on most
-  of the 13 projects, so those pages fell through to the layout's default and
-  shipped the string "Rumeau Design Co" as the description of every one of them.
-  Duplicate meta descriptions across a site are the one SEO fault Google names
-  outright, and the search result then says nothing about the project either.
-
-  Four levels, in descending order of how much a person wrote:
-
-    seoDescription  written for search, and for nothing else. The only one of
-                    these that can be tuned without changing what the page says
-                    - the others all appear on the page too, so rewriting one
-                    to read better in Google changes the design.
-    oneLineSummary  the field whose stated job this is.
-    summary         the longer paragraph shown on the page. Its first sentence
-                    is a real description; better than anything generated.
-    derived         assembled from category, client and principal type. Not as
-                    good as a written line, but true, and different per page:
-                    "Brand Identity work for Chateau Seven by Rumeau Design Co.
-                    Principal type: Caslon."
+    seoDescription  written for search, and for nothing else.
+    summary         the paragraph shown on the page. Its first sentence is a real
+                    description; better than anything generated.
+    derived         assembled from category, client and the "Principal Type" credit,
+                    so it is true and different per page.
 
   Nothing here invents a fact. Every clause is a field, dropped when empty -
   the same rule the JSON-LD follows, and for the same reason.
@@ -241,17 +225,13 @@ export function caseStudyDescription(
   const forSearch = stripStega(study?.seoDescription);
   if (forSearch) return forSearch.trim();
 
-  const written = stripStega(study?.oneLineSummary);
-  if (written) return firstSentence(written);
-
   const paragraph = proseOf(study?.summary);
   if (paragraph) return firstSentence(paragraph);
 
   const name = stripStega(siteName) ?? DEFAULT_SITE_NAME;
   const category = stripStega(study?.category);
   const subject = stripStega(study?.client) ?? stripStega(study?.title);
-  // From the rich Credits field's "Principal Type" line when there is one,
-  // the old principalType string otherwise - see lib/credits.ts.
+  // From the Credits field's "Principal Type" line - see lib/credits.ts.
   const type = stripStega(principalTypeOf(study as Record<string, any>));
 
   const opener = category

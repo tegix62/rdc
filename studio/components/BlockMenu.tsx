@@ -1,7 +1,6 @@
-import {Flex} from '@sanity/ui'
 import {useEffect, useState} from 'react'
 import {ArrayOfObjectsFunctions, type ArrayOfObjectsInputProps, type ArrayInputFunctionsProps} from 'sanity'
-import {splitBlockTypes} from '../lib/blockMenu'
+import {addableTypes} from '../lib/blockMenu'
 
 /*
   THE PAGE BUILDER'S ADD BUTTON, NARROWED (Studio stage 1, lib/blockMenu.ts).
@@ -9,51 +8,10 @@ import {splitBlockTypes} from '../lib/blockMenu'
   Sanity's own insert menu always lists every block type under "All", so
   hiding blocks means handing its add button a schema type whose `of` holds
   only the addable ones. The field's real `of` is untouched.
-
-  The specialty blocks sit behind a small "Rarely used" chooser beside it - a
-  native <select>, because the pop-up menu it replaced opened below the
-  bottom of a phone's screen and so seemed to do nothing (Chris, on mobile).
-  A phone shows a native select as its own picker, which always fits.
 */
 function Functions(props: ArrayInputFunctionsProps<any, any>) {
-  const {schemaType, onItemAppend, onValueCreate, readOnly} = props
-  const {addable, rare} = splitBlockTypes(schemaType.of as Array<{name: string; title?: string}>)
-  return (
-    <Flex gap={2} align="flex-start" wrap="wrap">
-      <div style={{flex: 1, minWidth: 0}}>
-        <ArrayOfObjectsFunctions {...props} schemaType={{...schemaType, of: addable} as any} />
-      </div>
-      {rare.length > 0 && !readOnly && (
-        <select
-          aria-label="Add a rarely used block"
-          value=""
-          onChange={(e) => {
-            const type = rare.find((t) => t.name === e.currentTarget.value)
-            if (type) onItemAppend(onValueCreate(type as any))
-          }}
-          style={{
-            font: 'inherit',
-            fontSize: 13,
-            minHeight: 40,
-            padding: '0 10px',
-            border: '1px solid var(--card-border-color)',
-            borderRadius: 0,
-            background: 'var(--card-bg-color)',
-            color: 'var(--card-fg-color)',
-          }}
-        >
-          <option value="" disabled>
-            Rarely used ▾
-          </option>
-          {rare.map((type) => (
-            <option key={type.name} value={type.name}>
-              {type.title ?? type.name}
-            </option>
-          ))}
-        </select>
-      )}
-    </Flex>
-  )
+  const {schemaType} = props
+  return <ArrayOfObjectsFunctions {...props} schemaType={{...schemaType, of: addableTypes(schemaType.of as Array<{name: string}>)} as any} />
 }
 
 /*

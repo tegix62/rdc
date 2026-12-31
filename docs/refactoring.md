@@ -99,7 +99,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D9, then D11 and D10.
+1. D11, then D10.
 2. Found 31 Dec: a post laid out in boxes (`LayoutPost.astro`) does not use the alt text written on the picture itself; its pictures go out with none.
 
 Ask Chris before doing: D15 (the three tap cases).
@@ -116,7 +116,7 @@ column on a computer only when a change to /video is published.
 | ~~D6~~ | **Done 30 Dec** (not yet seen in the real Studio): video, homepage pin, magnifier scan and real width, black and white alternate and credits are in the Pieces panel (`PieceMore.tsx`). Edit stays, only because turning a piece into a case study (Page Type) is still in the form. | | | |
 | D7 | **Waiting on a content change Chris skipped for now (31 Dec):** Adelante's Achievements block becomes a picture row and Text, Hug a Mug's blurb its summary, the Merch Portfolio page is deleted (by hand in Pages, or `studio/migration/retire-old-fields-dec-2026.mjs` with a token). Then re-apply the reverted commit (`git revert` the revert), which removes the four blocks, the blurb and the old credit drawing. | | | Small |
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
-| D9 | **Some Pages entries do not look like the page.** Portfolio, Merchfolio and Collage draw their grids or series outside Pages, so what you see while editing is not the live page. | The live page | Draw those parts in Pages, at least as a still; headings typed on the page. | Medium |
+| ~~D9~~ | **Done 31 Dec** (not yet seen in the real Studio): Collage and Portfolio show a still of the series and the grid above their pieces (`StillTop.tsx`), and the Collage heading is typed on the page. The still is not the grid's script: the shuffled order differs, video-only pieces and the All and Projects views are not drawn. | | | |
 | D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
 | D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, the small add chooser, a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
 | ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |

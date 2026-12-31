@@ -50,3 +50,11 @@ export function bySeriesOrder<T extends {title?: unknown}>(a: T, b: T): number {
   const B = collageName(b.title);
   return (A.year || '9999').localeCompare(B.year || '9999') || A.name.localeCompare(B.name);
 }
+
+/** The series as the Collage page shows it: the pieces with a picture, oldest first, each with its name and year (the Year field, else the title's). */
+export function collageSeries<T extends {title?: unknown; year?: unknown}>(pieces: T[]) {
+  return [...pieces].sort(bySeriesOrder).map((p) => {
+    const named = collageName(p.title);
+    return {...p, ...named, year: Number.isInteger(p.year) ? String(p.year) : named.year};
+  });
+}

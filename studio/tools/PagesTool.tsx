@@ -27,6 +27,7 @@ import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import {CaseTop} from './pages/CaseTop'
+import {StillTop, stillTopOf} from './pages/StillTop'
 import type {PageTop} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList, pageName} from './pages/PageList'
@@ -120,7 +121,7 @@ function PagesTool() {
   const live = picks.filter((p) => sections.some((s) => s._key === p.rowKey))
   /* a case study's top stands over its pieces: one or the other is picked, never both */
   const [topPicked, setTopPicked] = useState(false)
-  const top = doc?._type === 'caseStudy' ? (t: PageTop) => <CaseTop {...t} doc={doc} write={write} onPick={(on) => { if (t.quiet) return; setTopPicked(on); if (on) setPicks([]) }} /> : undefined
+  const top = doc?._type === 'caseStudy' ? (t: PageTop) => <CaseTop {...t} doc={doc} write={write} onPick={(on) => { if (t.quiet) return; setTopPicked(on); if (on) setPicks([]) }} /> : stillTopOf(doc) ? (t: PageTop) => <StillTop {...t} doc={doc} write={write} /> : undefined
 
   /* one change, one patch; nothing when the edit changed nothing */
   const specNow = useRef<unknown>(undefined)

@@ -25,6 +25,7 @@ import {useOwnPress} from './pages/useOwnPress'
 import {contentOf, usePageDoc, type Change} from './pages/usePageDoc'
 import {copyPage, deletePage, heldBy, madeStep, takeOff} from './pages/wholePage'
 import {AssetPanel, PiecePanel} from './pieces/Panel'
+import type {PictureField} from './pieces/PieceMore'
 import {publishAll} from './pieces/publishing'
 import {uploadPicture} from './pieces/upload'
 import {useWall} from './pieces/useWall'
@@ -62,7 +63,7 @@ function PiecesTool() {
   const {doc, hasDraft, published, write, error, idle} = usePageDoc(openId)
   const problem = useProblem(client, doc)
   const [blocked, setBlocked] = useState(false) // Publish was pressed with something missing
-  const [choosing, setChoosing] = useState<{id: string; write: Write} | null>(null) // a picture for this piece
+  const [choosing, setChoosing] = useState<{id: string; write: Write; field?: PictureField} | null>(null) // a picture for this piece
   const [going, setGoing] = useState<(Going & {sketch: boolean})[]>([])
   const [dragging, setDragging] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -329,7 +330,7 @@ function PiecesTool() {
         {dragging && <div data-dropping style={{position: 'absolute', inset: 0, border: `4px solid ${NAVY}`, pointerEvents: 'none', zIndex: 70}} />}
         {view !== 'alt' && doc && openId && (
           <PiecePanel key={openId} doc={doc} published={published} projects={projects} others={others} parentName={parentName(doc) || 'Another piece'} picture={picture} alt={shot ? altOf(shot) : ''} bad={blocked ? problem : null} phone={phone}
-            onWrite={(change) => edit(openId, write, change)} onAlt={describe} onPicture={() => setChoosing({id: openId, write})}
+            onWrite={(change) => edit(openId, write, change)} onAlt={describe} onPicture={() => setChoosing({id: openId, write})} onChoose={(field) => setChoosing({id: openId, write, field})}
             onParent={(id) => edit(openId, write, {parentBrand: id ? refTo(id) : undefined})}
             onClose={close} onEdit={() => (router as any).navigateIntent('edit', {id: openId, type: 'caseStudy'})}
             onCopy={copy}
@@ -341,7 +342,7 @@ function PiecesTool() {
             onAlt={describe} onNext={() => { const i = cells.findIndex((c) => c.key === asset); openCell(cells[i + 1]?.key ?? null) }} onClose={close} />
         )}
         {choosing && <Pictures phone={phone} onClose={() => setChoosing(null)} onPick={(assetId) => edit(choosing.id, choosing.write, (d) => {
-          const {field} = pictureOf(d)
+          const field = choosing.field ?? pictureOf(d).field
           return {[field]: newPicture(assetId, d[field])}
         })} />}
       </div>

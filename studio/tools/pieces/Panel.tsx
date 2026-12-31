@@ -14,6 +14,7 @@ import {Choices, FIELD, FIELD_LABEL, SITS, useTitleAddress} from '../pages/PageS
 import {useKeyboard} from '../pages/PhoneChrome'
 import type {Change} from '../pages/usePageDoc'
 import {ALERT, COLOR, FONT, INK, NAVY} from '../look'
+import {PieceMore, type PictureField} from './PieceMore'
 
 const PICTURE: CSSProperties = {display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 240, padding: 0, border: 0, borderRadius: 0, background: COLOR.gray, color: NAVY, overflow: 'hidden', flex: 'none'}
 const IMG: CSSProperties = {display: 'block', width: '100%', height: '100%', objectFit: 'contain'}
@@ -35,7 +36,7 @@ function useKept(commit: () => void) {
   useLayoutEffect(() => () => now.current(), [])
 }
 
-export function PiecePanel({doc, published, projects, others, parentName, picture, alt, bad, phone, onWrite, onAlt, onPicture, onParent, onClose, onEdit, onCopy, onTakeOff, onDelete}: {
+export function PiecePanel({doc, published, projects, others, parentName, picture, alt, bad, phone, onWrite, onAlt, onPicture, onChoose, onParent, onClose, onEdit, onCopy, onTakeOff, onDelete}: {
   doc: any; published: boolean
   projects: {id: string; title: string}[]
   /** the pieces this one can hang off (never itself, a sketch, or what hangs off it) */ others: (Piece & {ref: string | null})[]
@@ -46,6 +47,7 @@ export function PiecePanel({doc, published, projects, others, parentName, pictur
   onWrite: (change: Change) => void
   onAlt: (assetId: string, text: string) => void
   onPicture: () => void
+  /** one of its other pictures */ onChoose: (field: PictureField) => void
   onParent: (id: string | null) => void
   onClose: () => void; onEdit: () => void; onCopy: () => void; onTakeOff?: () => void; onDelete: () => void
 }) {
@@ -146,6 +148,8 @@ export function PiecePanel({doc, published, projects, others, parentName, pictur
         <input id="pc-addr" ref={boxes.address} data-field="address" aria-invalid={bad === 'address' || undefined} autoCapitalize="none" autoCorrect="off" spellCheck={false} style={red(bad === 'address')} value={shownAddr} onChange={(e) => typeAddr(e.target.value)} onFocus={(e) => { if (follows) e.currentTarget.select() }} onBlur={commitAddr} onKeyDown={enter} />
         {bad === 'address' && slugNow && <div data-address-taken role="alert" style={{marginTop: 2, font: `700 14px/20px ${FONT.body}`, color: ALERT}}>Already used by another piece</div>}
       </>}
+
+      <PieceMore doc={doc} box={box} picture={picture} enter={enter} onWrite={onWrite} onChoose={onChoose} />
 
       <div style={{display: 'flex', gap: 8, marginTop: 16}}>
         <RButton edge data-panel-close onClick={onClose}>Close</RButton>

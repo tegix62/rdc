@@ -8,7 +8,8 @@
   Never a sketch: any picture a Sketch uses, draft or published, is left out, because a public page would show the
   original. A client room's pictures are not in Sanity at all (Rooms keeps them in its own private bucket).
 */
-import {RButton} from '../button'
+import {IconButton, RButton} from '../button'
+import {useDrag} from '../useDrag'
 import {createContext, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {Field, videoProblem} from './BlockFace'
@@ -26,6 +27,10 @@ export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800
 const QUERY = `*[_type == "sanity.imageAsset" && count(*[category == "Sketch" && references(^._id)]) == 0] | order(_createdAt desc){_id, originalFilename, altText}`
 /** the pictures of the pieces that belong to a case study, or to a piece of it */
 const PIECES = `*[_type == "caseStudy" && pageType != "Case Study" && category != "Sketch" && !(_id in path("drafts.**")) && (parentBrand._ref == $of || parentBrand->parentBrand._ref == $of)] | order(_createdAt desc){title, "id": select(defined(thumbnail.asset) => thumbnail.asset._ref, mainImage.asset._ref)}`
+/** The pieces a Gather can hold: published, with a picture, never a sketch. */
+const GATHERABLE = `*[_type == "caseStudy" && category != "Sketch" && !(_id in path("drafts.**")) && defined(coalesce(thumbnail.asset, mainImage.asset))] | order(title asc){_id, title, "img": select(defined(thumbnail.asset) => thumbnail.asset._ref, mainImage.asset._ref)}`
+/** A block's list of pictures (a Mosaic) or of pieces (a Gather), kept at the top of the panel. `id`: the picture's or the piece's. */
+export interface PictureList {of: 'pictures' | 'pieces'; items: {key: string; id?: string}[]; onAdd: (id: string) => void; onChange: (key: string, id: string) => void; onRemove: (key: string) => void; onOrder: (keys: string[]) => void}
 /** The case study whose page is open: its id. */
 export const PicturesOf = createContext<string | null>(null)
 const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
@@ -72,7 +77,7 @@ export function sendVideo(file: File, token: string | undefined, then: (address:
   uploadVideo(file, token, far).then((url) => { say(''); then(url) }, (e: Error) => say(e.message))
 }
 
-export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnly = false}: {/** a video is being changed: no pictures */ videoOnly?: boolean; /** the picture there now */ now?: string; onPick: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
+export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, videoOnly = false, list}: {list?: PictureList; /** a video is being changed: no pictures */ videoOnly?: boolean; /** the picture there now */ now?: string; onPick?: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
   const client = useClient({apiVersion: '2024-01-01'})
   const {projectId, dataset, token} = client.config()
   const [all, setAll] = useState<{_id: string; originalFilename?: string; altText?: string}[]>([])
@@ -80,6 +85,19 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnl
   const [pieces, setPieces] = useState<{id: string; title?: string}[]>([])
   const [search, setSearch] = useState('')
   const file = useRef<HTMLInputElement>(null)
+  const ofPieces = list?.of === 'pieces'
+  const [gatherable, setGatherable] = useState<{_id: string; title?: string; img: string}[]>([])
+  useEffect(() => {
+    if (!ofPieces) return
+    let live = true
+    Promise.resolve(client.fetch(GATHERABLE)).then((rows: any) => { if (live) setGatherable(rows ?? []) }).catch(() => {})
+    return () => { live = false }
+  }, [client, ofPieces])
+  const drag = useDrag('grid')
+  const [changing, setChanging] = useState<string | null>(null) // the one in the list the next pick replaces
+  const changed = list?.items.find((i) => i.key === changing)
+  const now = list ? (ofPieces ? undefined : changed?.id) : nowIn
+  const faceOf = (id?: string) => (ofPieces ? gatherable.find((g) => g._id === id)?.img : id)
   useEffect(() => {
     let live = true
     Promise.resolve(client.fetch(QUERY)).then((rows: any) => { if (live) setAll(rows ?? []) }).catch(() => {})
@@ -91,16 +109,22 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnl
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
   }, [onClose])
-  const take = (id: string) => { onClose(); onPick(id) }
+  /* a list stays open: one pick after another. A piece is in a Gather once. */
+  const take = (id: string) => {
+    if (!list) { onClose(); onPick?.(id); return }
+    if (changed) { list.onChange(changed.key, id); setChanging(null) } else list.onAdd(id)
+  }
   const upload = (f: File) => {
-    onClose()
+    if (!list) onClose()
     if (onVideo && isVideoFile(f)) return sendVideo(f, token, onVideo)
-    Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => onPick(asset._id)).catch(() => say('The picture was not added. Try it again'))
+    Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => (list ? take(asset._id) : onPick?.(asset._id))).catch(() => say('The picture was not added. Try it again'))
   }
   const q = search.trim().toLowerCase()
   const nameOf = new Map(pieces.map((p) => [p.id, p.title ?? '']))
   const shown = q ? all.filter((a) => `${a.originalFilename ?? ''} ${a.altText ?? ''} ${nameOf.get(a._id) ?? ''}`.toLowerCase().includes(q)) : all
   const first = pieces.map((p) => shown.find((a) => a._id === p.id)).filter((a) => !!a), rest = shown.filter((a) => !nameOf.has(a._id))
+  const used = new Set((list?.items ?? []).map((i) => i.id))
+  const pieceSquares = gatherable.filter((g) => !used.has(g._id) && (g.title ?? '').toLowerCase().includes(q))
   const square = (a: (typeof all)[number]) => (
     <button key={a._id} type="button" data-picture={a._id} aria-label={a.altText || nameOf.get(a._id) || a.originalFilename || 'Picture'} onClick={() => take(a._id)} style={SQUARE}>
       <img src={cdnSrc(a._id, projectId as string, dataset as string, 240) ?? undefined} alt="" loading="lazy" decoding="async" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />
@@ -115,6 +139,21 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnl
         </label>}
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
+      {list && list.items.length > 0 && (
+        <div data-picture-list style={{flex: 'none', maxHeight: '40%', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', alignContent: 'start', gap: 4, margin: '0 16px 12px', paddingBottom: 12, borderBottom: `1px solid ${NAVY}`}}>
+          {list.items.map((i) => {
+            const keys = list.items.map((x) => x.key), ref = faceOf(i.id)
+            return (
+              <div key={i.key} data-listed={i.key} {...drag.on(i.key, keys, (next) => list.onOrder(next), (pressed) => !pressed.closest('[data-list-remove]'))} style={{minWidth: 0, ...drag.look(i.key)}}>
+                <button type="button" data-list-change aria-label="Change image" aria-pressed={changing === i.key} onClick={() => { if (!drag.ended()) setChanging((was) => (was === i.key ? null : i.key)) }} style={{...SQUARE, touchAction: 'pan-y', boxShadow: changing === i.key ? `inset 0 0 0 2px ${NAVY}` : undefined}}>
+                  {ref && <img src={cdnSrc(ref, projectId as string, dataset as string, 200) ?? undefined} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />}
+                </button>
+                <div data-list-remove style={{display: 'flex', justifyContent: 'center'}}><IconButton icon="remove" label="Remove" onPress={() => { setChanging(null); list.onRemove(i.key) }} /></div>
+              </div>
+            )
+          })}
+        </div>
+      )}
       {onVideo && (
         <div style={{margin: '0 16px 12px'}}>
           <Field name="video" say="YouTube or Vimeo link" value="" paste problem={videoProblem} onFocus={() => {}} onDone={(v) => { if (v.trim() && !videoProblem(v)) { onClose(); onVideo(v) } }} />
@@ -126,7 +165,15 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now, videoOnl
           <div style={{flex: 1, minWidth: 0}}><AltText id={now} /></div>
         </div>
       )}
-      {videoOnly ? <div style={{margin: '0 16px'}}><RButton data-video-upload onClick={() => file.current?.click()}>Upload a video</RButton></div> : <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
+      {ofPieces ? <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>
+          {pieceSquares.map((g) => (
+            <button key={g._id} type="button" data-piece-pick={g._id} aria-label={g.title || 'Piece'} title={g.title} onClick={() => take(g._id)} style={SQUARE}>
+              <img src={cdnSrc(g.img, projectId as string, dataset as string, 240) ?? undefined} alt="" loading="lazy" decoding="async" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />
+            </button>
+          ))}
+        </div>
+      </div> : videoOnly ? <div style={{margin: '0 16px'}}><RButton data-video-upload onClick={() => file.current?.click()}>Upload a video</RButton></div> : <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>
           <button type="button" data-picture-upload aria-label="Upload" onClick={() => file.current?.click()} style={{...SQUARE, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, background: '#fff'}}><Plus /></button>
           {first.map(square)}

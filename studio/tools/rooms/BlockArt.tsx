@@ -30,3 +30,6 @@ const ART: Record<BlockType, ReactNode> = {
 }
 
 export const blockItems = (types: BlockType[]): AddItem[] => types.map((t) => ({id: t, label: BLOCK_NAME[t], art: ART[t]}))
+
+/* What the page itself offers (ElementChooser.tsx): the same drawings, by the names it uses. */
+export const elementArt = {text: ART.words, image: ART.media, sketches: ART.set, page: ART.newpage}

@@ -59,12 +59,10 @@ const state = (page) =>
     // Columns a visitor SEES: the grid's width over an ordinary resting
     // tile's. The sizer is the underlying column, which in the merch view is
     // half a tile, so it would report six.
-    // Not a hero either: in the main grid a hero spans two columns.
     const ordinary = shown.find(
       (el) =>
         !el.classList.contains('is-expanded') &&
-        !el.classList.contains('is-minor') &&
-        !el.classList.contains('pf-item--hero'),
+        !el.classList.contains('is-minor'),
     )
     return {
       cols: ordinary ? Math.round(grid.clientWidth / ordinary.getBoundingClientRect().width) : 0,

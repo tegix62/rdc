@@ -151,7 +151,7 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
       </Group>
 
       <Group title="Words around the pictures" hint="The Menu button and the rest of what the room says that no block owns. Leave one as it is to keep the default.">
-        <RoomsTextInput fontSize={1} padding={2} placeholder="Find a word" aria-label="Find a word" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+        <RoomsTextInput placeholder="Find a word" aria-label="Find a word" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
         <Stack gap={3} style={{maxHeight: 420, overflow: 'auto'}}>
           {CHROME.filter((k) => !q || k.toLowerCase().includes(q) || DEFAULT_LABELS[k].toLowerCase().includes(q)).map((k) => (
             <WordingField key={k} labelKey={k} value={labels[k] ?? ''} suggestions={suggestionsFor(k, saved)} onChange={(v) => setLabel(k, v)}

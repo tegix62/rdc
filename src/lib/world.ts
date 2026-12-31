@@ -47,7 +47,7 @@ export interface WorldPiece {
     less important tiles are getting more area".
   */
   weight?: number;
-  /** A piece that should stand out - a case study, a hero tile: never small. */
+  /** A piece that should stand out - a case study: never small. */
   big?: boolean;
   /** Where its ink is, 24 x 24 (or 12 x 12), as hex (src/data/shapes.json) - only a picture with transparency has one. */
   mask?: string;

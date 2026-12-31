@@ -2,19 +2,6 @@ import { sanityClient } from './sanity';
 import { tileImage } from './image';
 
 /*
-  Uploaded video files have to be projected explicitly.
-
-  A bare `*[_type == "x"][0]` returns a file field as an unresolved reference -
-  `{_type: 'file', asset: {_ref: 'file-abc-mp4'}}` - with no URL anywhere in it.
-  Nothing errors; the video simply never plays, which is the worst kind of bug
-  because the page still looks fine. So every video-bearing field gets `asset->`.
-
-  `items[]` reaches inside a Media Row, whose slots each carry their own video.
-  Sections with no `items` array just come back without one.
-*/
-const VIDEO_FILES = `videoFile{asset->{url}}, videoWebm{asset->{url}}`;
-
-/*
   A piece in a Gather block (studio gatherSection): its picture, what kind of
   piece it is (merch, a mark, anything else), the piece it hangs off (so the
   opened piece's own shots lead), its sub-brand, and the project page it
@@ -38,8 +25,7 @@ export const GATHER_PIECE = `
 
 const SECTIONS = `sections[]{
   ...,
-  ${VIDEO_FILES},
-  items[]{ ..., ${VIDEO_FILES}, "linkHref": select(linkTo->pageType == "Case Study" => "/work/" + linkTo->slug.current) },
+  items[]{ ..., "linkHref": select(linkTo->pageType == "Case Study" => "/work/" + linkTo->slug.current) },
   pieces[]->{ ${GATHER_PIECE} },
   layout->{ spec }
 }`;
@@ -105,8 +91,7 @@ export function getBlogPost(slug: string) {
       mainImage{..., "hasAlpha": asset->metadata.hasAlpha},
       body[]{
         ...,
-        _type == "image" => { "hasAlpha": asset->metadata.hasAlpha },
-        _type != "block" => { ${VIDEO_FILES}, items[]{ ..., ${VIDEO_FILES} } }
+        _type == "image" => { "hasAlpha": asset->metadata.hasAlpha }
       }
     }`,
     { slug },
@@ -255,7 +240,7 @@ const IN_PROJECT = (id: string) => `(parentBrand._ref == ${id} || parentBrand->p
 */
 const TILE = `
   _id,
-  title, slug, pageType, thumbnail, mainImage, category, archiveMark, heroTile, orderRank,
+  title, slug, pageType, thumbnail, mainImage, category, archiveMark, orderRank,
   tileSize, homePin,
   tileTreatment, assetType, merchPlacement, medium, year,
   // A grid item that is a video (the Video panel on its Tile tab): it plays in the All view.
@@ -344,10 +329,6 @@ export function getAllGridItems() {
 */
 export const PEEK_COLUMNS = 4;
 
-/** A hero tile occupies two cells, here exactly as on the Portfolio grid. */
-export const cellsUsedBy = (items: any[]) =>
-  items.reduce((n, item) => n + (item?.heroTile ? 2 : 1), 0);
-
 /*
   Make a list of tiles fill whole rows.
 
@@ -372,7 +353,7 @@ export const displayedRef = (item: any): string | null =>
   tileImage(item)?.asset?._ref ?? null;
 
 export function fitToRows(items: any[], filler: any[] = [], columns = PEEK_COLUMNS) {
-  const cells = cellsUsedBy(items);
+  const cells = items.length;
   const shortfall = (columns - (cells % columns)) % columns;
   if (shortfall === 0) return items;
 
@@ -400,7 +381,6 @@ export function fitToRows(items: any[], filler: any[] = [], columns = PEEK_COLUM
 
     Filler must be:
 
-      not a hero       two cells would overshoot the row it completes
       a new image      compared on displayedRef, because distinct documents can
                        show one picture
       a new caption    what the tile actually says, so the grid never repeats a
@@ -412,7 +392,7 @@ export function fitToRows(items: any[], filler: any[] = [], columns = PEEK_COLUM
   const seenParents = new Set(items.map(captionOf).filter(Boolean));
   const usable: any[] = [];
   for (const f of filler) {
-    if (!f || f.heroTile) continue;
+    if (!f) continue;
     const ref = displayedRef(f);
     if (!ref || seenImages.has(ref)) continue;
     const parent = captionOf(f);
@@ -428,7 +408,7 @@ export function fitToRows(items: any[], filler: any[] = [], columns = PEEK_COLUM
   if (keep === 0) return items;
   const trimmed: any[] = [];
   for (const item of items) {
-    if (cellsUsedBy([...trimmed, item]) > keep) break;
+    if (trimmed.length >= keep) break;
     trimmed.push(item);
   }
   return trimmed.length ? trimmed : items;
@@ -501,7 +481,7 @@ export async function getFeaturedWork(limit = 8) {
     sits right beside the heading.
   */
   const shortfall =
-    (PEEK_COLUMNS - (cellsUsedBy(studies) % PEEK_COLUMNS)) % PEEK_COLUMNS;
+    (PEEK_COLUMNS - (studies.length % PEEK_COLUMNS)) % PEEK_COLUMNS;
   if (shortfall === 0) return studies;
 
   const pool: any[] = await sanityClient.fetch(

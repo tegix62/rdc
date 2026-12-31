@@ -19,7 +19,7 @@
     removed      the five dead fields really are gone
     hidden       page-only fields on caseStudy carry a `hidden` predicate, and
                  the tile fields deliberately do not
-    alt          every image field still offers alt text
+    alt          no image field asks for alt text of its own (the picture's own serves)
 
   Usage: node scripts/test-schema-shape.mjs
 */
@@ -101,7 +101,7 @@ check(
 
 // --- compression is still available everywhere, just folded away ------------
 const imagesMissingCompression = []
-const imagesMissingAlt = []
+const imagesWithAlt = []
 for (const type of types) {
   walk(type, (field, _parent, trail) => {
     if (field.type !== 'image') return
@@ -110,7 +110,7 @@ for (const type of types) {
     // site's image pipeline, so it legitimately has neither.
     if (trail.join('.') === 'siteSettings.favicon') return
     if (!names.includes('noRecompress')) imagesMissingCompression.push(trail.join('.'))
-    if (!names.includes('alt')) imagesMissingAlt.push(trail.join('.'))
+    if (names.includes('alt')) imagesWithAlt.push(trail.join('.'))
   })
 }
 check(
@@ -119,9 +119,9 @@ check(
   imagesMissingCompression.join(', ') || 'all of them',
 )
 check(
-  'every image still offers alt text',
-  imagesMissingAlt.length === 0,
-  imagesMissingAlt.join(', ') || 'all of them',
+  'no image field asks for alt text of its own: it is written on the picture itself',
+  imagesWithAlt.length === 0,
+  imagesWithAlt.join(', ') || 'none',
 )
 
 // --- the dead fields are gone ----------------------------------------------
@@ -162,11 +162,11 @@ const PAGE_ONLY = [
   // creditsText left this list in December 2026: a piece may carry its own credits (see caseStudy.ts).
   'client', 'clientLogo', 'sections',
   'body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid',
-  'filmEmbed', 'accentColor',
+  'accentColor',
 ]
 const TILE_ALWAYS = [
   'title', 'slug', 'pageType', 'category', 'thumbnail', 'mainImage',
-  'archiveMark', 'heroTile', 'assetType', 'tileTreatment',
+  'archiveMark', 'assetType', 'tileTreatment',
   // A grid item that is a video. Chris: "it would be nice if these could become grid items".
   'heroVideo', 'heroVideoSrc',
 ]
@@ -197,7 +197,7 @@ const badPredicate = PAGE_ONLY.filter((n) => {
   // Legacy fields also hide while empty (stage 1), so give them a value.
   const value = ['body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid'].includes(n)
     ? [{_key: 'a'}]
-    : n === 'filmEmbed' ? 'https://youtu.be/x' : undefined
+    : undefined
   return !(f.hidden({document: asGrid, value}) === true && f.hidden({document: asStudy, value}) === false)
 })
 check(

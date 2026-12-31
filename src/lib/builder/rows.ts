@@ -173,7 +173,7 @@ function mediaRow(sec: any, width: number, viewport: {width: number; height: num
     const boxed = roomIn !== undefined && !edge && panel === 'none'
     /* clips that play by themselves have no height limit on the site (Video.astro, data-autoplay), so a row of nothing
        but those shares its whole width; one alone stays as it was, since it is no wider than its own file */
-    const playing = n > 1 && items.every((i) => i._type === 'mediaVideo' && i.videoPlayback === 'autoplay' && (i.videoSrc || i.videoFile || i.videoWebm))
+    const playing = n > 1 && items.every((i) => i._type === 'mediaVideo' && i.videoPlayback === 'autoplay' && i.videoSrc)
     const ceiling = boxed || playing ? Infinity : n <= 1 ? plateFitAt(viewport.height) : rowMaxAt(n, viewport.height)
     const fill = rowFill(ratios, ceiling, gap, playing ? room : inner) // on a panel too, as equal slots do below
     const sum = ratios.reduce((a, b) => a + b, 0)
@@ -250,7 +250,7 @@ function box(sec: any, width: number, viewport: {width: number; height: number},
   }
   if (sec._type === 'gatherSection') {
     const pieces = (Array.isArray(sec.pieces) ? sec.pieces : []).map((p: any, i: number) => ({id: String(p?._key ?? i), aspect: itemAspect(p?.image ? p : {image: p?.image ?? p}) ?? 1, kind: 'other' as const}))
-    const h = pieces.length ? Math.round(gatherLayout(pieces, {width: room, phone: false, viewportH: viewport.height}).height) : Math.round(room / 3)
+    const h = sec.tall ?? (pieces.length ? Math.round(gatherLayout(pieces, {width: room, phone: false, viewportH: viewport.height}).height) : Math.round(room / 3))
     return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x, w: room, h, kind: 'image'}]}
   }
   if (sec._type === 'workSection') return {key, kind: 'block', type: sec._type, h: workHeight(room), ...none, items: [{key, x, w: room, h: workHeight(room), kind: 'image'}]}

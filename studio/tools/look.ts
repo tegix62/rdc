@@ -24,3 +24,6 @@ export const NAVY = COLOR.navy
 export const NAVY_DARK = COLOR.navyDark
 export const INK = COLOR.ink
 export const ALERT = COLOR.alert
+
+/* The one typed-into box: Page settings, Pieces, and every box in Rooms. A many-line box sets its own height. */
+export const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const

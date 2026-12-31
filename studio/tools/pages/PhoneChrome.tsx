@@ -79,12 +79,3 @@ export function PhoneTools({picked, slotRef, children}: {picked: boolean; slotRe
     </div>
   )
 }
-
-/* a grid: its picture, and its name under it */
-export function GridButton({grid, on, onPress, ...data}: {grid: 'gerstner' | 'six' | 'times' | 'tufte' | 'free'; on: boolean; onPress: () => void} & {[k: `data-${string}`]: string | undefined}) {
-  return (
-    <RButton aria-pressed={on} onClick={onPress} style={{flex: '1 1 0', minWidth: 0, maxWidth: 72, height: 52, padding: 0, flexDirection: 'column', gap: 2, fontSize: 13}} {...data}>
-      <Icon name={grid} size={grid === 'free' ? 29 : undefined} />{grid[0].toUpperCase() + grid.slice(1)}
-    </RButton>
-  )
-}

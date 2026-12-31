@@ -20,7 +20,7 @@ import {getPage} from '../lib/queries';
 import {sanityClient} from '../lib/sanity';
 import {renderPortableText} from '../lib/portableText';
 import {tileImage} from '../lib/image';
-import {COLLAGE_FILTER, bySeriesOrder, collageName} from '../lib/collage';
+import {COLLAGE_FILTER, collageSeries} from '../lib/collage';
 import {realSize, sizeText} from '../lib/museumLabel';
 import {stripStegaKey} from '../lib/stega';
 import SectionsOrLayout from '../components/SectionsOrLayout.astro';
@@ -34,19 +34,8 @@ const pieces: any[] = await sanityClient.fetch(
      "scan": fullScan.asset->{url, "w": metadata.dimensions.width, "h": metadata.dimensions.height}
    }`,
 );
-const series = pieces
-  .filter((p) => tileImage(p))
-  .sort(bySeriesOrder)
-  .map((p) => {
-    const named = collageName(p.title);
-    return {
-      ...p,
-      ...named,
-      // The Year field when Chris has set one, else the year in the title.
-      year: Number.isInteger(p.year) ? String(p.year) : named.year,
-      hasScan: Boolean(p.scan?.url && p.scan?.w && p.scan?.h),
-    };
-  });
+const series = collageSeries(pieces.filter((p) => tileImage(p)))
+  .map((p) => ({...p, hasScan: Boolean(p.scan?.url && p.scan?.w && p.scan?.h)}));
 
 const anyScan = series.some((p) => p.hasScan);
 

@@ -36,6 +36,9 @@ import {carry} from './carry'
 import {useHold, type Press, TAP_PX, touchScreen} from './hold'
 import {PlaceHere, Plus, PlusButton} from './Plus'
 import {cdnSrc, Pictures} from './Pictures'
+import type {PictureList} from './Pictures'
+import {GatherFace, LIST_FIELD, MosaicFace, usePieces} from './BlockTiles'
+import {newKey} from '../../../src/lib/blocks'
 import {useDeleteKey} from './useDeleteKey'
 import {BESIDE_W, OnPiece, PanelChoice} from './PhoneChrome'
 import {Group, IconButton} from '../button'
@@ -83,7 +86,7 @@ const BLOCK_NAMES: Record<string, string> = {
 export const blockName = (type: string) => BLOCK_NAMES[type] ?? type
 /* Edit opens a block's form in Structure; a Button and an Embed have their fields here, the contact form has none. */
 /* as tall as it is drawn, not worked out before */
-const isMeasured = (type: string) => isOwnBlock(type) || type === 'contactFormSection'
+const isMeasured = (type: string) => isOwnBlock(type) || type === 'contactFormSection' || type === 'gatherSection'
 const hasEdit = (type: string) => !hasFields(type) && !isOwnBlock(type) && type !== 'contactFormSection'
 
 /* a text section's heading: typed in place like a paragraph, at the size the site draws it */
@@ -116,6 +119,8 @@ export interface CanvasApi {
   onPoster?: (rowKey: string, itemKey: string, assetId: string) => void
   /** One field of one item of a row (a video's settings). */
   onSetItem?: (rowKey: string, itemKey: string, field: string, value: unknown) => void
+  /** A Mosaic's pictures or a Gather's pieces, changed from how they are now. */
+  onList?: (rowKey: string, edit: (list: any[]) => any[]) => void
   onMoveRow: (rowKey: string, to: number) => void
   onMoveItem: (fromRow: string, itemKey: string, toRow: string, index: number) => void
   onMoveItemToNewRow: (fromRow: string, itemKey: string, at: number) => void
@@ -192,7 +197,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const [asked, setAsked] = useState<(Pick & {poster?: boolean; video?: boolean}) | null>(null) // the box the pictures are shown for
   const [fresh, setFresh] = useState<string | null>(null) // the Button or Embed just placed: its first field takes the cursor
   const [typingField, setTypingField] = useState(false)
-  const closePictures = useCallback(() => setAsked(null), [])
+  const [listOf, setListOf] = useState<string | null>(null) // the Mosaic or Gather whose pictures are shown
+  const closePictures = useCallback(() => { setAsked(null); setListOf(null) }, [])
   const [ownPicks, setOwnPicks] = useState<Pick[]>([])
   const picks = picksIn ?? ownPicks
   const setPicks = onPicks ?? setOwnPicks
@@ -216,6 +222,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* Home's own pieces: how tall each is drawn, and the line of one being typed */
   const [tall, setTall] = useState<Record<string, number>>({})
   const [line, setLine] = useState<{rowKey: string; name: string} | null>(null)
+  const pieces = usePieces(sections)
   const measured = useMemo(() => (sections.some((s: any) => isMeasured(s._type)) ? sections.map((s: any) => (isMeasured(s._type) ? {...s, tall: tall[s._key]} : s)) : sections), [sections, tall])
   /* words being typed take the room they need; a new heading or caption takes a line at once */
   const sized = useMemo(() => !rowTyping ? measured : measured.map((s: any) => (s._key !== rowTyping.row ? s : rowTyping.item === null ? {...s, heading: rowTyping.now || s.heading || 'x'}
@@ -313,7 +320,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const panelPad = (r: RowBox) => (r.panel === 'none' ? 0 : 32)
   const padOf = (r: RowBox) => (r.head ?? 0) + panelPad(r)
   const present = picks.filter((p) => rowOf(p.rowKey)?.items.some((i) => i.key === p.itemKey))
-  useDeleteKey(live && !quiet && !editing && !rowTyping && !line && !drag && !asked && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
+  useDeleteKey(live && !quiet && !editing && !rowTyping && !line && !drag && !asked && !listOf && present.length ? () => { api!.onRemovePicks(present); setPicks([]) } : null)
   const left = Math.round((width - room) / 2)
 
   const toPage = (e: {clientX: number; clientY: number}) => {
@@ -544,6 +551,21 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* a heading being typed: however the typing ends (a click beside the page, another page), what was typed is kept */
   const headingOn = useRef<{end: () => void} | null>(null)
   useLayoutEffect(() => () => headingOn.current?.end(), [editing])
+  /* a Mosaic keeps pictures, a Gather points at pieces; either way the panel sees a key and an id */
+  const listFor = (sec: any): PictureList => {
+    const mosaic = sec._type === 'gridSection'
+    const made = (id: string, key: string, was?: any) => (mosaic ? {...was, _type: 'gridPicture', _key: key, image: newPicture(id, was?.image)} : {_type: 'reference', _key: key, _ref: id})
+    const change = (edit: (list: any[]) => any[]) => api!.onList?.(sec._key, edit)
+    return {
+      of: mosaic ? 'pictures' : 'pieces',
+      items: (sec[LIST_FIELD[sec._type]] ?? []).map((i: any) => ({key: i._key, id: mosaic ? i.image?.asset?._ref : i._ref})),
+      onAdd: (id) => change((all) => [...all, made(id, newKey())]),
+      /* another picture is another picture: the old one's caption goes with it */
+      onChange: (key, id) => change((all) => all.map((i) => (i._key === key ? made(id, key, mosaic ? {image: i.image} : undefined) : i))),
+      onRemove: (key) => change((all) => all.filter((i) => i._key !== key)),
+      onOrder: (keys) => change((all) => keys.map((k) => all.find((i) => i._key === k)).filter(Boolean)),
+    }
+  }
   const askPicture = (rowKey: string, itemKey: string, poster = false, video = false) => setAsked({rowKey, itemKey, poster, video})
 
   /* words on the page's own white, shown by the lines they stand on; where the first of those is, from the top of the piece */
@@ -599,6 +621,9 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     if (isOwnBlock(sec?._type)) return <HomeFace item={sec} phone={phoneView} width={it.w} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} typing={line?.rowKey === r.key ? line!.name : null}
       onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))}
       onWords={(name, text) => { setLine((l) => (l?.rowKey === r.key && l.name === name ? null : l)); if (text !== null) api?.onSetHome?.(r.key, name, text) }} />
+    if (sec?._type === 'gridSection') return <MosaicFace item={sec} width={it.w} height={it.h} phone={phoneView} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} onAdd={api && (() => setListOf(r.key))} />
+    if (sec?._type === 'gatherSection') return <GatherFace item={sec} pieces={pieces} width={it.w} viewportH={viewport.height} phone={phoneView} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} onAdd={api && (() => setListOf(r.key))}
+      onTall={(h) => setTall((t) => (t[r.key] !== h ? {...t, [r.key]: h} : t))} />
     if (sec?._type === 'workSection') return <WorkFace item={sec} columns={phoneView ? 2 : 4} src={(ref) => cdnSrc(ref, projectId, dataset, 600)} />
     const ref = it.kind === 'image' ? item?.image?.asset?._ref : item?.videoPoster?.asset?._ref
     const src = r.kind === 'pictures' ? cdnSrc(ref, projectId, dataset) : null
@@ -641,6 +666,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const made = api!.onPlace(at, k)
     if (hasFields(made?._type)) { setPicked({rowKey: made._key, itemKey: made._key}); setFresh(made._key) }
     if (k === 'video' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); setFresh(made.items[0]._key) }
+    if (LIST_FIELD[made?._type]) { setPicked({rowKey: made._key, itemKey: made._key}); setListOf(made._key) }
     if (k === 'image' && made?.items?.[0]) { setPicked({rowKey: made._key, itemKey: made.items[0]._key}); askPicture(made._key, made.items[0]._key) }
     if (k === 'text' && made?.body?.[0]) { setPicked({rowKey: made._key, itemKey: made._key}); setEditing({rowKey: made._key, itemKey: made._key, para: made.body[0]._key}) }
   }
@@ -707,7 +733,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       onCaption={own && (own.image?.asset || video) && !captionWords(own.caption) ? () => typeRow(null, pickedRow, pickedItem.key) : undefined}
       onHeading={media && !secOf(pickedRow.key).heading ? () => typeRow(null, pickedRow, null) : undefined}
       video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onChange: () => askPicture(pickedRow.key, pickedItem.key, false, true)} : undefined}
-      onPicture={(picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
+      onPicture={LIST_FIELD[pickedRow.type] ? () => setListOf(pickedRow.key) : (picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
       link={own && picture && own._type === 'mediaImage' && own.image?.asset ? {of: pickedItem.key, value: own.linkTo?._ref, self: api!.self, onSet: (v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, 'linkTo', v)} : undefined}
       rowShape={media ? {of: pickedRow.key, layout: secOf(pickedRow.key).rowLayout, shape: secOf(pickedRow.key).cellShape, onSet: (f, v) => api!.onSetRow(pickedRow.key, f, v)} : undefined}
       onEdit={pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
@@ -856,6 +882,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
       </div>
     </div>
+    {listOf && api && secOf(listOf) && LIST_FIELD[secOf(listOf)._type] && <Pictures list={listFor(secOf(listOf))} phone={onPhone} onClose={closePictures} />}
     {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && secOf(asked.rowKey)?._type === 'mediaRowSection' ? (address) => api.onVideo?.(asked.rowKey, asked.itemKey, address) : undefined} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', newPicture(id)) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
     </>
   )

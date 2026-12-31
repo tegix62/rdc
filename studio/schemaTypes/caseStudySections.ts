@@ -141,9 +141,9 @@ export const achievementsSection = defineType({
     labelField(),
   ],
   preview: {
-    select: {label: 'label', alt: 'imageLeft.alt', assetAlt: 'imageLeft.asset.altText', media: 'imageLeft'},
-    prepare: ({label, alt, assetAlt, media}) => ({
-      ...describe('Achievements', label || alt || assetAlt),
+    select: {label: 'label', assetAlt: 'imageLeft.asset.altText', media: 'imageLeft'},
+    prepare: ({label, assetAlt, media}) => ({
+      ...describe('Achievements', label || assetAlt),
       media,
     }),
   },
@@ -277,7 +277,7 @@ export const mediaImage = defineType({
     }),
   ],
   preview: {
-    select: {media: 'image', title: 'caption', alt: 'image.alt'},
+    select: {media: 'image', title: 'caption', alt: 'image.asset.altText'},
     prepare: ({media, title, alt}) => ({title: captionPlain(title) || alt || 'Image', media}),
   },
 })
@@ -570,7 +570,7 @@ const gridPicture = defineType({
     defineField({name: 'caption', title: 'Caption (optional)', type: 'string', description: 'The only words a Mosaic shows. Left empty, the picture has none.'}),
   ],
   preview: {
-    select: {media: 'image', alt: 'image.alt', caption: 'caption'},
+    select: {media: 'image', alt: 'image.asset.altText', caption: 'caption'},
     prepare: ({media, alt, caption}) => ({title: caption || alt || 'Picture', media}),
   },
 })

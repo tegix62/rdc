@@ -56,7 +56,7 @@ export function FormPane({env, u, narrow, wide, blocks, wordsFor, open, setOpen,
           <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
           <Flex gap={2} align="center">
             <Text size={1}>Preview as a client who picked</Text>
-            <RoomsTextInput fontSize={1} padding={2} type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
+            <RoomsTextInput type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
             <Text size={1}>sketches</Text>
           </Flex>
         </Section>

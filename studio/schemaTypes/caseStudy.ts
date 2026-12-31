@@ -383,22 +383,6 @@ export default defineType({
       description: 'Large, and its project shown first on the homepage, ahead of everything else. Use for one or two pieces at most.',
     }),
     defineField({
-      name: 'heroTile',
-      title: 'Hero Tile - spans two columns',
-      type: 'boolean',
-      group: ['piece', 'details'],
-      fieldset: 'tileOptions',
-      description:
-        'Spans two columns AND crops to landscape, so it reads as a spread ' +
-        'among the usual vertical tiles. Works on the Portfolio grid and the ' +
-        'homepage grid alike. Clicking it does not grow it further. ' +
-        'IMPORTANT: set the hotspot on the thumbnail, and turn Compression OFF ' +
-        'on it - cropping needs the CDN, so a pass-through image ignores the ' +
-        'crop and keeps its own shape. Without a hotspot Sanity crops from the ' +
-        'centre, which cuts the top off a logo or a face. Use sparingly; one or ' +
-        'two per screenful is what makes them work.',
-    }),
-    defineField({
       name: 'tileTreatment',
       title: 'Tile Layout - override how it sits in the grid',
       type: 'string',
@@ -949,18 +933,7 @@ export default defineType({
       hidden: true,
       of: [imageSpec()],
     }),
-    defineField({
-      name: 'filmEmbed',
-      title: 'Video further down the page (below the intro)',
-      type: 'url',
-      group: 'details',
-      hidden: onlyWhileFilled,
-      description:
-        'A YouTube or Vimeo link, embedded below the project intro. Distinct ' +
-        'from the top-of-page video on the Project page tab, which replaces the ' +
-        'hero image. For anything new, a Video block in the Page Builder gives ' +
-        'you the same thing with control over where it sits.',
-    }),
+
   ],
   /*
     `featured` used to sit here - a boolean set on 74 of 75 documents that

@@ -26,9 +26,9 @@ import {VideoPosterPicker} from '../components/VideoPosterPicker'
   self-hosted autoplay clip is silent by definition - which is fine, because
   the ones that want autoplay are the ones that have nothing to hear.
 
-  The video file URL field (Cloudflare R2, any CDN) is the primary way to add
-  self-hosted video. Sanity's uploader stalls on anything but the smallest
-  files, so the upload fields are kept as a fallback only.
+  Self-hosted video is a file on the video store (Cloudflare R2, any CDN), named by
+  the video file URL field. Nothing is uploaded through Sanity: its uploader stalls
+  on anything but the smallest files.
 
   ---
 
@@ -44,8 +44,7 @@ import {VideoPosterPicker} from '../components/VideoPosterPicker'
 
   The block IS a video (Video Embed, Video Hero, the Video item in a Media
   Row), so the source stays in the open. What folds away is presentation
-  (poster, playback, mute) and the two slow Sanity uploads that are only ever a
-  fallback. Three controls visible instead of nine.
+  (poster, playback, mute).
 
   DELIBERATELY NOT CONDITIONALLY HIDDEN. The obvious version of this hides the
   panel until a video is set. That is a trap: the fields that SET a video are
@@ -56,9 +55,6 @@ import {VideoPosterPicker} from '../components/VideoPosterPicker'
 
 /** The one fieldset name every video field references. */
 const VIDEO_FIELDSET = 'video'
-
-/** The fallback uploads, folded away separately. */
-const UPLOAD_FIELDSET = 'videoUpload'
 
 /*
   Declared here rather than at the call sites, for the same reason imageSpec()
@@ -71,11 +67,6 @@ export const videoFieldsets = () => [
   {
     name: VIDEO_FIELDSET,
     title: 'Poster & playback',
-    options: {collapsible: true, collapsed: true},
-  },
-  {
-    name: UPLOAD_FIELDSET,
-    title: 'Upload through Sanity instead (slow)',
     options: {collapsible: true, collapsed: true},
   },
 ]
@@ -182,25 +173,6 @@ export function videoBehaviourFields() {
         'Drop a video or paste a URL. Uploads go straight to R2 — ' +
         'no Sanity upload stalls.',
     }),
-    defineField({
-      name: 'videoFile',
-      title: 'Or upload via Sanity (MP4) — slow for large files',
-      type: 'file',
-      fieldset: UPLOAD_FIELDSET,
-      options: {accept: '.mp4,.mov,.m4v,video/mp4,video/quicktime'},
-      description:
-        'Uploads through Sanity, which can stall on larger files. ' +
-        'Prefer the URL field above.',
-    }),
-    defineField({
-      name: 'videoWebm',
-      title: 'Or upload via Sanity (WebM)',
-      type: 'file',
-      fieldset: UPLOAD_FIELDSET,
-      options: {accept: '.webm,video/webm'},
-      description:
-        'Same clip as WebM — usually smaller than MP4. Also uploads ' +
-        'through Sanity. Prefer the URL field above.',
-    }),
+
   ]
 }

@@ -33,7 +33,7 @@ type Props = {
 export function RButton({variant = 'quiet', small, edge, takesAway, busy, progress, disabledReason, confirm, children, style, disabled, ...rest}: Props) {
   const [pressed, setPressed] = useState(false)
   const off = !!disabledReason || !!disabled
-  const chosen = String(rest['aria-pressed']) === 'true' || (!!rest['aria-current'] && rest['aria-current'] !== 'false')
+  const chosen = String(rest['aria-pressed']) === 'true' || String(rest['aria-checked']) === 'true' || (!!rest['aria-current'] && rest['aria-current'] !== 'false')
   const state: BtnState = off ? 'disabled' : confirm ? 'confirm' : busy ? 'busy' : pressed ? 'pressed' : 'rest'
   const btn = (
     <button

@@ -27,7 +27,7 @@ export function ForYou({updateId, questions, sent, onAdd, onAnswer, onRemove}: {
     <Stack gap={2} data-for-you>
       <Flex gap={2}>
         <Box flex={1}>
-          <RoomsTextInput fontSize={1} padding={2} aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
+          <RoomsTextInput aria-label="New question" placeholder="A yes / no question, e.g. Keep the half-moon inside the name?" value={text}
             onChange={(e) => set({text: e.currentTarget.value})} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         </Box>
         <RButton small disabled={!text.trim()} onClick={add}>Add question</RButton>

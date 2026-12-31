@@ -51,11 +51,11 @@ export function withCode(item: any, code: string): any {
 const videoAddress = (v: string) => { const t = v.trim(); return t && !/^https?:/i.test(t) ? `https://${t}` : t }
 const isFile = (v: string) => /^https:\/\/[^\s?#]+\.(mp4|webm|mov|m4v)([?#]\S*)?$/i.test(v)
 export const videoProblem = (v: string) => { const a = videoAddress(v); return !a || embedUrl(a) || isFile(a) ? null : 'A YouTube or Vimeo link, or a link to a video file (.mp4)' }
-/** The video with this address and no other: one video, so an upload it had gives way. An address that cannot play changes nothing. */
+/** The video with this address and no other: one video, An address that cannot play changes nothing. */
 export function withVideo(item: any, v: string): any {
   if (videoProblem(v)) return item
-  const a = videoAddress(v), {url: _u, videoSrc: _s, videoFile, videoWebm, ...rest} = item
-  if (!a) return {...rest, ...(videoFile && {videoFile}), ...(videoWebm && {videoWebm})}
+  const a = videoAddress(v), {url: _u, videoSrc: _s, ...rest} = item
+  if (!a) return rest
   return {...rest, ...(embedUrl(a) ? {url: a} : {videoSrc: a})}
 }
 

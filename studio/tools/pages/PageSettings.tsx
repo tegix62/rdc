@@ -20,11 +20,10 @@ import {newPicture} from '../../../src/lib/builder/edit'
 import {Plus} from './Plus'
 import {PostSettings} from './PostSettings'
 import {useKeyboard} from './PhoneChrome'
-import {ALERT, COLOR, INK, LABEL as NAME, NAVY} from '../look'
+import {ALERT, COLOR, FIELD, INK, LABEL as NAME, NAVY} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-export const FIELD = {display: 'block', width: '100%', height: 40, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, background: '#fff', color: INK, fontFamily: '"Gothic A1", sans-serif', fontSize: 16, borderRadius: 0} as const
 export const FIELD_LABEL = {...NAME, display: 'block', margin: '16px 0 4px'} as const
 /* a colour as typed, the way the site can read it: #rgb or #rrggbb, the # added; '' for none, null for what is no colour */
 const hexOf = (s: string): string | null => { const v = s.trim(); return !v ? '' : /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? `#${v.replace('#', '')}` : null }

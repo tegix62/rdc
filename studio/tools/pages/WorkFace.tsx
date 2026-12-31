@@ -15,7 +15,7 @@ export function WorkFace({item, columns, src}: {item: any; columns: number; src:
   const [picks, setPicks] = useState<any[]>([])
   useEffect(() => {
     let live = true
-    Promise.resolve(client.fetch(`*[_type == "siteSettings"][0].featuredWork[]->{_id, heroTile, tileTreatment, assetType, thumbnail, mainImage}`))
+    Promise.resolve(client.fetch(`*[_type == "siteSettings"][0].featuredWork[]->{_id, tileTreatment, assetType, thumbnail, mainImage}`))
       .then((rows: any) => { if (live && Array.isArray(rows)) setPicks(rows.map((r) => r && {...r, ref: r.thumbnail?.asset?._ref ?? r.mainImage?.asset?._ref}).filter((r) => r?.ref)) }).catch(() => {})
     return () => { live = false }
   }, [client])
@@ -26,8 +26,8 @@ export function WorkFace({item, columns, src}: {item: any; columns: number; src:
       <div style={{display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: WORK_GAP}}>
         {workRow(picks).map((p) => {
           const m = refSize(p.ref)
-          const whole = !p.heroTile && (treatmentOf(p) === 'mark' || (!!m && m.width >= m.height * 2))
-          return <img key={p._id} data-work-pick src={src(p.ref) ?? undefined} alt="" draggable={false} style={{display: 'block', width: '100%', boxSizing: 'border-box', aspectRatio: p.heroTile ? '3 / 2' : '1', gridColumn: p.heroTile ? 'span 2' : undefined, objectFit: whole ? 'contain' : 'cover', padding: whole ? '8%' : 0}} />
+          const whole = (treatmentOf(p) === 'mark' || (!!m && m.width >= m.height * 2))
+          return <img key={p._id} data-work-pick src={src(p.ref) ?? undefined} alt="" draggable={false} style={{display: 'block', width: '100%', boxSizing: 'border-box', aspectRatio: '1', objectFit: whole ? 'contain' : 'cover', padding: whole ? '8%' : 0}} />
         })}
       </div>
     </div>

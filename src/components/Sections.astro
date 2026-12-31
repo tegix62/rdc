@@ -319,7 +319,7 @@ function mediaAspect(item: any): number {
 function isSelfHostedVideo(item: any): boolean {
   return (
     item?._type === 'mediaVideo' &&
-    Boolean(item.videoFile || item.videoWebm || item.videoSrc)
+    Boolean(item.videoSrc)
   );
 }
 
@@ -654,12 +654,10 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
     case 'videoHeroSection':
       return (
         <div class="work-section work-section--video-hero">
-          {(section.url || section.videoFile || section.videoWebm || section.videoSrc) && (
+          {(section.url || section.videoSrc) && (
             <div class="work-video-hero__bg">
               <Video
                 url={section.url}
-                file={section.videoFile}
-                webm={section.videoWebm}
                 videoSrc={section.videoSrc}
                 poster={section.videoPoster}
                 posterField={`${section._type} → videoPoster`}
@@ -688,7 +686,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
     case 'mediaRowSection': {
       const items = withTextAspects((section.items ?? []).filter(
         (i: any) =>
-          (i._type === 'mediaVideo' && (i.url || i.videoFile || i.videoWebm || i.videoSrc)) ||
+          (i._type === 'mediaVideo' && (i.url || i.videoSrc)) ||
           (i._type === 'mediaImage' && i.image) ||
           hasText(i),
       ));
@@ -903,8 +901,6 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                   <div class="work-video-frame" style={!isSelfHostedVideo(item) && linkShape(item.url) < 1 ? `--video-ar:${linkShape(item.url)}` : undefined}>
                     <Video
                       url={item.url}
-                      file={item.videoFile}
-                      webm={item.videoWebm}
                       videoSrc={item.videoSrc}
                       poster={item.videoPoster}
                       posterField={`mediaRowSection → items[${i}].videoPoster`}

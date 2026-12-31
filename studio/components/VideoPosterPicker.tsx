@@ -42,17 +42,6 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Box, Button, Card, Flex, Spinner, Stack, Text} from '@sanity/ui'
 import {set, setIfMissing, useClient, useFormValue, type ObjectInputProps} from 'sanity'
 
-/*
-  A Sanity file reference carries everything needed to build its URL:
-  `file-<hash>-<ext>`. Resolving it with a query would mean a round trip
-  and a loading state for something that is pure string manipulation.
-*/
-export function fileRefToUrl(ref: string, projectId: string, dataset: string): string | null {
-  const m = /^file-([a-f0-9]+)-(\w+)$/.exec(ref)
-  if (!m) return null
-  return `https://cdn.sanity.io/files/${projectId}/${dataset}/${m[1]}.${m[2]}`
-}
-
 export function VideoPosterPicker(props: ObjectInputProps) {
   const {onChange, readOnly, path} = props
   const client = useClient({apiVersion: '2024-10-01'})
@@ -69,15 +58,7 @@ export function VideoPosterPicker(props: ObjectInputProps) {
   */
   const parentPath = useMemo(() => path.slice(0, -1), [path])
   const videoSrc = useFormValue([...parentPath, 'videoSrc']) as string | undefined
-  const videoFile = useFormValue([...parentPath, 'videoFile']) as
-    | {asset?: {_ref?: string}}
-    | undefined
-
-  const src = useMemo(() => {
-    if (videoSrc && /^https?:\/\//i.test(videoSrc)) return videoSrc
-    const ref = videoFile?.asset?._ref
-    return ref && projectId && dataset ? fileRefToUrl(ref, projectId, dataset) : null
-  }, [videoSrc, videoFile, projectId, dataset])
+  const src = videoSrc && /^https?:\/\//i.test(videoSrc) ? videoSrc : null
 
   /*
     A YouTube or Vimeo link is not a video file. Offering a scrubber for

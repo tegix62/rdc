@@ -27,6 +27,7 @@ import type {DealShot} from './pages/DealsStrip'
 import {Bar} from './pages/Bar'
 import {PageCanvas} from './pages/PageCanvas'
 import {CaseTop} from './pages/CaseTop'
+import {StillTop, stillTopOf} from './pages/StillTop'
 import type {PageTop} from './pages/PageCanvas'
 import type {CanvasApi, GridId, Pick} from './pages/PageCanvas'
 import {PageList, pageName} from './pages/PageList'
@@ -34,10 +35,12 @@ import type {PageEntry} from './pages/PageList'
 import {newPage, publishProblem} from './pages/newPage'
 import type {NewType} from './pages/newPage'
 import {PublishButton, useProblem} from './PublishButton'
-import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
+import {BESIDE_W, PhoneTools} from './pages/PhoneChrome'
+import {GridButton} from './GridButton'
 import {IconButton, RButton, R_CSS} from './button'
 import {PicturesOf, sendVideo} from './pages/Pictures'
 import {videoInRow} from './pages/BlockFace'
+import {LIST_FIELD} from './pages/BlockTiles'
 import {isVideoFile} from '../lib/uploadVideo'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff} from './pages/wholePage'
 import {ListOver} from './DocList'
@@ -119,7 +122,7 @@ function PagesTool() {
   const live = picks.filter((p) => sections.some((s) => s._key === p.rowKey))
   /* a case study's top stands over its pieces: one or the other is picked, never both */
   const [topPicked, setTopPicked] = useState(false)
-  const top = doc?._type === 'caseStudy' ? (t: PageTop) => <CaseTop {...t} doc={doc} write={write} onPick={(on) => { if (t.quiet) return; setTopPicked(on); if (on) setPicks([]) }} /> : undefined
+  const top = doc?._type === 'caseStudy' ? (t: PageTop) => <CaseTop {...t} doc={doc} write={write} onPick={(on) => { if (t.quiet) return; setTopPicked(on); if (on) setPicks([]) }} /> : stillTopOf(doc) ? (t: PageTop) => <StillTop {...t} doc={doc} write={write} /> : undefined
 
   /* one change, one patch; nothing when the edit changed nothing */
   const specNow = useRef<unknown>(undefined)
@@ -228,6 +231,7 @@ function PagesTool() {
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
     onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
+    onList: (rowKey, edit) => later((all) => all.map((s: any) => { const field = LIST_FIELD[s._type]; return s._key === rowKey && field ? {...s, [field]: edit(s[field] ?? [])} : s })),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),

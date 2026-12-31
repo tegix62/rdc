@@ -112,6 +112,13 @@ export default defineType({
         through the same Sections component - what it did not have was the
         full set of blocks to choose from.
 
+        Four were missing here and nowhere else: videoHeroSection,
+        textSection, statCalloutSection and achievementsSection. All four
+        have had working renderers in Sections.astro the whole time; they
+        were simply absent from this array, so they could be built but not
+        placed. The video hero is the one that matters for /video - a
+        full-bleed autoplay clip is the obvious way to open that page.
+
         Listed explicitly rather than spread from caseStudySectionTypes
         because that array also carries mediaImage and mediaVideo, which are
         the item types INSIDE a media row and must not appear as things you
@@ -122,11 +129,15 @@ export default defineType({
       // Add menu as pictures of each block, with a list view too (stage 2).
       options: {collapseItemsAfter: 10, insertMenu: {views: [{name: 'grid', previewImageUrl: blockPreviewUrl}, {name: 'list'}]}},
       of: [
+        {type: 'videoHeroSection'},
         {type: 'mediaRowSection'},
         {type: 'textSection'},
         {type: 'buttonSection'},
         {type: 'embed'},
         {type: 'contactFormSection'},
+        {type: 'statCalloutSection'},
+        {type: 'achievementsSection'},
+        {type: 'aestheticRangeSection'},
         {type: 'gridSection'},
         {type: 'gatherSection'},
         {type: 'workSection'},

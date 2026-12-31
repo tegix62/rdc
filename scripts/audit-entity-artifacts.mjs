@@ -58,7 +58,7 @@ const ENTITY_RE = /&(nbsp|amp|lt|gt|quot|apos|hellip|mdash|ndash|rsquo|lsquo|rdq
 const docs = await groq(`*[_type in ["caseStudy", "blogPost", "page"] && !(_id in path("drafts.**"))]{
   _type, _id, title, "slug": slug.current,
   "bodyText": array::join(body[].children[].text, " "),
-  summary, seoDescription, metaDescription, excerpt,
+  oneLineSummary, summary, seoDescription, metaDescription, excerpt,
   subtitle, headline, tagline
 }`)
 
@@ -74,6 +74,7 @@ for (const doc of docs) {
     subtitle: doc.subtitle,
     headline: doc.headline,
     tagline: doc.tagline,
+    oneLineSummary: doc.oneLineSummary,
     summary: doc.summary,
     seoDescription: doc.seoDescription,
     metaDescription: doc.metaDescription,

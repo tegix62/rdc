@@ -77,6 +77,7 @@ export function pageSize(areaWidth: number) {
 }
 
 const BLOCK_NAMES: Record<string, string> = {
+  videoHeroSection: 'Video hero', statCalloutSection: 'Stat callout', achievementsSection: 'Achievements', aestheticRangeSection: 'Icon tray',
   gridSection: 'Mosaic', gatherSection: 'Gather', workSection: 'Work', buttonSection: 'Button', embed: 'Embed', postListSection: 'Posts', contactFormSection: 'Contact form', layoutSection: 'Layout',
 }
 export const blockName = (type: string) => BLOCK_NAMES[type] ?? type

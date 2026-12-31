@@ -154,7 +154,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     ? <TypeWords key={name} body={body.length ? body : blank()} at={at} gap={gap} onStop={stop} onDone={(b) => write({[field]: wordsIn(b) ? b : undefined})} />
     : <DrawnWords body={body} gap={gap} />)
 
-  const summary = bodyOf(doc.summary)
+  const summary = bodyOf(wordsIn(doc.summary) || typeof doc.summary === 'string' ? doc.summary : doc.oneLineSummary)
   const credits = wordsIn(doc.creditsText) ? doc.creditsText : []
   const headline = String(doc.headline ?? doc.title ?? '')
   const show = (name: Part, has: boolean) => has || on === name

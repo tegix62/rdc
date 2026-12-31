@@ -273,7 +273,7 @@ export function caseStudyNode(
     '@id': `${canonical}#work`,
     name: clean(study.title),
     headline: clean(study.headline),
-    description: clean(study.seoDescription) ?? clean(study.summary),
+    description: clean(study.seoDescription) ?? clean(study.oneLineSummary) ?? clean(study.summary),
     url: canonical,
     image: licensableImage(ctx.image, origin, clean(study.title)),
     creator: {'@id': orgId},

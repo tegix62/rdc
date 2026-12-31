@@ -90,9 +90,23 @@ eq(
 eq('a role with no name credits nobody', parseCreditLines([line([span('Producer', ['strong'])])]), [])
 eq('a gap line credits nobody', parseCreditLines([gap()]), [])
 
-// --- a cleared rich field is not credits ----------------------------------
+// --- before the move: the old fields still answer --------------------------
+const legacy = {
+  credits: [
+    {name: 'Henry', role: 'Producer'},
+    {name: 'Adam', role: 'Audio Engineer', url: 'https://adam.example'},
+    {role: 'Nobody'},
+  ],
+  principalType: 'Caslon',
+}
+eq('without the new field, contributors come from the old list', contributorsOf(legacy).map((c) => c.name), ['Henry', 'Adam'])
+eq('and Principal Type from the old string', principalTypeOf(legacy), 'Caslon')
+eq('the old fields have no rich text', hasCreditsText(legacy), false)
+
+// --- a cleared rich field must not hide the fallback ----------------------
 eq('an empty array is not credits', hasCreditsText({creditsText: []}), false)
 eq('one empty block is not credits', hasCreditsText({creditsText: [gap()]}), false)
+eq('so a cleared field falls back to the old list', contributorsOf({...legacy, creditsText: [gap()]}).length, 2)
 
 // --- the rendering ----------------------------------------------------------
 const html = creditsHtml(panel)

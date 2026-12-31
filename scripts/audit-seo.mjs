@@ -87,8 +87,8 @@ const [settings, studies, posts, pages] = await Promise.all([
   groq(`*[_type == "caseStudy" && pageType == "Case Study" && defined(slug.current)
     && !(_id in path("drafts.**"))]
     | order(title asc){
-      "slug": slug.current, title, category, client,
-      seoDescription, summary
+      "slug": slug.current, title, category, client, principalType,
+      seoDescription, oneLineSummary, summary
     }`),
   /*
     `bodyText` is here so this audit can show the raw material, not just the
@@ -159,7 +159,9 @@ for (const page of pages) {
 for (const study of studies) {
   const source = study.seoDescription?.trim()
     ? 'written (search-only)'
-    : proseOf(study.summary)?.trim()
+    : study.oneLineSummary?.trim()
+      ? 'written (blurb)'
+      : proseOf(study.summary)?.trim()
         ? 'written (summary, first sentence)'
         : 'derived'
   rows.push({

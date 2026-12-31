@@ -158,7 +158,7 @@ check(
 */
 const PAGE_ONLY = [
   'heroVideoFile', 'heroVideoWebm', 'heroVideoPlayback',
-  'headline', 'subtitle', 'summary', 'resultStat',
+  'headline', 'subtitle', 'oneLineSummary', 'summary', 'resultStat',
   // creditsText left this list in December 2026: a piece may carry its own credits (see caseStudy.ts).
   'client', 'clientLogo', 'sections',
   'body', 'servicesRendered', 'merchGrid', 'flyerGrid', 'processGrid',
@@ -362,17 +362,18 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
 */
 {
   const ADDABLE = ['textSection', 'mediaRowSection', 'buttonSection', 'embed', 'contactFormSection', 'gridSection', 'gatherSection', 'workSection']
+  const RARE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   const RETIRED = ['layoutSection']
   /* Home's and Blog's own pieces (src/lib/homeBlocks.ts): on pages only, never offered in a menu */
   const HOME = ['homeTopSection', 'homeRowSection', 'homeWorkSection', 'homeEndSection', 'postListSection']
-  const GONE = ['achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection', 'fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
-  check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all')
+  const GONE = ['fullImageSection', 'mediaTextSection', 'videoSection', 'twoUpSection', 'threeUpSection', 'imageTextSection']
+  check('the retired block types are gone from the schema', GONE.every((t) => !byName.has(t)), GONE.filter((t) => byName.has(t)).join(', ') || 'all six')
   const blogBody = (byName.get('blogPost')?.fields ?? []).find((f) => f.name === 'body')
   check('and from blog posts', !(blogBody?.of ?? []).some((m) => GONE.includes(m.type)))
   for (const typeName of ['caseStudy', 'page']) {
     const field = (byName.get(typeName)?.fields ?? []).find((f) => f.name === 'sections')
     const members = (field?.of ?? []).map((m) => m.type)
-    const unclassified = members.filter((m) => [ADDABLE, RETIRED, ...(typeName === 'page' ? [HOME] : [])].filter((l) => l.includes(m)).length !== 1)
+    const unclassified = members.filter((m) => [ADDABLE, RARE, RETIRED, ...(typeName === 'page' ? [HOME] : [])].filter((l) => l.includes(m)).length !== 1)
     check(`${typeName}.sections: every block is classified once`, unclassified.length === 0, unclassified.join(', ') || members.length + ' blocks')
     check(`${typeName}.sections: uses the block menu input`, typeof field?.components?.input === 'function')
   }
@@ -452,7 +453,7 @@ check('no empty fieldset is left behind', !(csType?.fieldsets ?? []).some((f) =>
     const views = field?.options?.insertMenu?.views ?? []
     check(`${typeName}.sections: add menu offers grid and list`, JSON.stringify(views.map((v) => v.name)) === JSON.stringify(['grid', 'list']))
   }
-  const offered = ['mediaRowSection', 'textSection', 'gridSection']
+  const offered = ['mediaRowSection', 'textSection', 'gridSection', 'achievementsSection', 'videoHeroSection', 'statCalloutSection', 'aestheticRangeSection']
   const missing = offered.filter((n) => !existsSync(path.join(root, 'studio/static/blocks', `${n}.svg`)))
   check('every offered block has its picture', missing.length === 0, missing.join(', ') || `${offered.length} pictures`)
 }

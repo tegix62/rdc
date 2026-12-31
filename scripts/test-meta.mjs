@@ -114,7 +114,13 @@ eq('the suffix this module adds is stripped back off', bareTitle(pageTitle('Abou
 const {caseStudyDescription, firstSentence, proseOf} = meta
 
 eq(
-  'the summary is used, its first sentence',
+  'a written one-line summary wins',
+  caseStudyDescription({oneLineSummary: 'A heritage mark for a Hudson Valley winery.', category: 'Brand Identity', client: 'Chateau Seven'}),
+  'A heritage mark for a Hudson Valley winery.',
+)
+
+eq(
+  'the full summary is used when the short blurb is empty',
   caseStudyDescription({summary: 'Chateau Seven needed a mark that read as old. We drew it by hand over six weeks.', client: 'Chateau Seven'}),
   'Chateau Seven needed a mark that read as old.',
 )
@@ -134,7 +140,7 @@ eq(
 
 eq(
   'with neither, one is derived from the fields that are set',
-  caseStudyDescription({category: 'Brand Identity', client: 'Chateau Seven', creditsText: [{_type: 'block', _key: 'c', children: [{_type: 'span', _key: 'r', text: 'Principal Type - ', marks: ['strong']}, {_type: 'span', _key: 'n', text: 'Caslon', marks: []}], markDefs: []}]}),
+  caseStudyDescription({category: 'Brand Identity', client: 'Chateau Seven', principalType: 'Caslon'}),
   'Brand Identity work for Chateau Seven by Rumeau Design Co. Principal type: Caslon.',
 )
 
@@ -181,7 +187,7 @@ check(
   bare[0],
 )
 
-eq('stega markers never reach a description', caseStudyDescription({summary: `A heritage mark.${MARK}`}), 'A heritage mark.')
+eq('stega markers never reach a description', caseStudyDescription({oneLineSummary: `A heritage mark.${MARK}`}), 'A heritage mark.')
 
 // 160 characters is roughly where Google stops rendering a description.
 const long = `${'x'.repeat(400)}.`
@@ -245,13 +251,13 @@ check('a single over-long word is still capped', clamp(oneWord).length <= 160, `
 /*
   seoDescription on a case study: the override that appears nowhere on the page.
 
-  It sits above the summary because the two answer different questions - what
+  It sits above oneLineSummary because the two answer different questions - what
   belongs on the page, and what pulls a stranger in - and those are not always
   the same sentence.
 */
 eq(
-  'a case study search description outranks the summary',
-  caseStudyDescription({seoDescription: 'Written for Google.', summary: 'Written for the page.'}),
+  'a case study search description outranks the on-page blurb',
+  caseStudyDescription({seoDescription: 'Written for Google.', oneLineSummary: 'Written for the page.'}),
   'Written for Google.',
 )
 eq(
@@ -283,9 +289,9 @@ eq(
   longWritten.trim(),
 )
 eq(
-  'an empty search description falls through to the summary',
-  caseStudyDescription({seoDescription: '', summary: 'The summary.'}),
-  'The summary.',
+  'an empty search description falls through to the blurb',
+  caseStudyDescription({seoDescription: '', oneLineSummary: 'The blurb.'}),
+  'The blurb.',
 )
 
 /*

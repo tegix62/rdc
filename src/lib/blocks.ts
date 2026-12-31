@@ -25,8 +25,8 @@ export const isLine = (type: unknown): boolean => type === 'buttonSection' || ty
 
 /** Every type a page's or case study's `sections` may hold. */
 export const PAGE_BLOCK_TYPES: string[] = [
-  'mediaRowSection', 'textSection', 'buttonSection', 'embed', 'contactFormSection', 
-  'gridSection', 'gatherSection', 'workSection', 'layoutSection',
+  'videoHeroSection', 'mediaRowSection', 'textSection', 'buttonSection', 'embed', 'contactFormSection', 'statCalloutSection', 'achievementsSection',
+  'aestheticRangeSection', 'gridSection', 'gatherSection', 'workSection', 'layoutSection',
 ]
 
 let counter = 0

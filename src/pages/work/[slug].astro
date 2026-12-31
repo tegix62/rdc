@@ -72,11 +72,27 @@ const bandStyle = caseStudy.accentColor
 */
 const filmEmbed = embedUrl(caseStudy.filmEmbed);
 
+/*
+  `oneLineSummary` was the whole meta description, and it is empty on most of
+  the 13 projects - so those pages fell through to Layout's default and shipped
+  "Rumeau Design Co" as the description of every one of them. The fallback chain
+  is in lib/meta.ts with a test in front of it.
+*/
 const description = caseStudyDescription(caseStudy);
 
 /*
-  The intro paragraph: `summary`, rich text so it can hold a link, or a plain string on a document never retyped. A string
-  is escaped rather than trusted - it is CMS input going into set:html.
+  THE INTRO PARAGRAPH, from whichever field has one and in whichever shape.
+
+  Two independent reasons this cannot be a single expression any more:
+
+  1. `summary` is becoming rich text so it can hold a link. Documents convert
+     one at a time, so for a while some hold a string and some hold blocks.
+  2. The fallback, `oneLineSummary`, is a plain string and is staying one.
+
+  So the page has to render both shapes for good, not just during the
+  migration. A string is escaped rather than trusted - it is CMS input going
+  into set:html - and rich text goes through the same serialiser the rest of
+  the site's prose uses.
 */
 const escapeHtml = (s: string) =>
   s
@@ -85,9 +101,10 @@ const escapeHtml = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-const intro = caseStudy.summary;
+const intro = caseStudy.summary ?? caseStudy.oneLineSummary;
 
-// The credits panel from the one rich field, or ''. Serialised through the shared link
+// The credits panel from the one rich field, or '' to fall back to the old
+// collaborator list and Principal Type. Serialised through the shared link
 // rule, so set:html is never handed raw CMS input. See lib/credits.ts.
 const creditsPanel = hasCreditsText(caseStudy) ? creditsHtml(caseStudy.creditsText) : '';
 const summaryHtml = Array.isArray(intro)
@@ -266,7 +283,7 @@ const markStyle =
         */}
         {caseStudy.resultStat && <p class="work-identity__stat">{caseStudy.resultStat}</p>}
       </div>
-      {(caseStudy.clientLogo || creditsPanel) && (
+      {(caseStudy.clientLogo || creditsPanel || caseStudy.credits?.length > 0 || caseStudy.principalType) && (
         <div class="work-identity__aside">
           {caseStudy.clientLogo && (
             <div class="work-identity__mark" style={markStyle}>
@@ -284,6 +301,45 @@ const markStyle =
             see lib/credits.ts. They never render alongside it.
           */}
           {creditsPanel && <div class="work-identity__credits" set:html={creditsPanel} />}
+          {!creditsPanel && caseStudy.credits?.length > 0 && (
+            <div class="work-identity__credits">
+              {/*
+                The name links out when a URL is given, the same treatment
+                Principal Type already gets. Deliberately a normal followed
+                link rather than nofollow: Chris credits collaborators partly
+                so the credit is worth something to them, and a nofollow credit
+                passes nothing on.
+              */}
+              {caseStudy.credits.map((c: any) => (
+                <p>
+                  <strong>{c.role}</strong>
+                  {c.name && ' - '}
+                  {c.name && (c.url ? (
+                    <a href={c.url} target="_blank" rel="noopener noreferrer">{c.name}</a>
+                  ) : c.name)}
+                </p>
+              ))}
+            </div>
+          )}
+          {/*
+            Principal type, credited the way a typography book does it. Sits
+            with the credits because that is what it is - crediting the
+            typographers the work borrows from, whether or not they know it.
+          */}
+          {!creditsPanel && caseStudy.principalType && (
+            <div class="work-identity__credits work-identity__type">
+              <p>
+                <strong>Principal Type</strong>{' - '}
+                {caseStudy.principalTypeUrl ? (
+                  <a href={caseStudy.principalTypeUrl} target="_blank" rel="noopener noreferrer">
+                    {caseStudy.principalType}
+                  </a>
+                ) : (
+                  caseStudy.principalType
+                )}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -51,7 +51,7 @@ const pic = (k) => ({_type: 'mediaImage', _key: k})
 const row = (k, n, extra = {}) => ({_type: 'mediaRowSection', _key: k, items: Array.from({length: n}, (_, i) => pic(`${k}i${i}`)), ...extra})
 const base = () => frozen([
   {_type: 'textSection', _key: 'tx', body: [blk('p1', 'First'), blk('p2', 'Bold words', ['strong'])]},
-  row('r1', 2), row('r4', 4), {_type: 'workSection', _key: 'st'},
+  row('r1', 2), row('r4', 4), {_type: 'statCalloutSection', _key: 'st'},
 ])
 const keysOf = (s) => s.map((x) => x._key).join()
 

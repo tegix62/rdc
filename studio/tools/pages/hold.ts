@@ -26,15 +26,16 @@ export function useHold(): (e: React.PointerEvent, lift: (press: Press) => void)
   return (e, lift) => {
     now.current?.stop()
     const press: Press = {target: e.target, currentTarget: e.currentTarget as HTMLElement, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY}
+    const win = press.currentTarget.ownerDocument.defaultView ?? window // a thing inside a frame: its own window hears the finger
     const move = (ev: PointerEvent) => { if (!me.held && Math.hypot(ev.clientX - press.clientX, ev.clientY - press.clientY) > STILL) stop() }
     const stop = () => {
       clearTimeout(timer)
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop)
+      win.removeEventListener('pointermove', move); win.removeEventListener('pointerup', stop); win.removeEventListener('pointercancel', stop)
       if (now.current === me) now.current = null
     }
     const me = {held: false, stop}
     const timer = setTimeout(() => { me.held = true; lift(press) }, HOLD_MS)
     now.current = me
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop)
+    win.addEventListener('pointermove', move); win.addEventListener('pointerup', stop); win.addEventListener('pointercancel', stop)
   }
 }

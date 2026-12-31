@@ -25,7 +25,8 @@ site gets a better version of a thing while the others keep the old one.
    left edge.
 8. **What is drawn while editing is what the site draws.** If the site shows a color, a crop or a size, so does the editor.
 9. **The same on a phone.** Buttons are at least 44px and a picked piece's buttons are in the bar at the bottom, above the
-   keyboard while typing. Nothing scrolls sideways. The bar with Publish never leaves the screen. Buttons never cover the
+   keyboard while typing. Nothing scrolls sideways. The bar with Publish never leaves the screen (in Rooms, a picked
+   piece's row and the arranging rows stand over the Send bar while they are up: Chris, 31 Dec). Buttons never cover the
    words they are for.
 10. **What failed is said once, in plain words, with what happens next.** Nothing is said when all went well.
 
@@ -55,7 +56,7 @@ site gets a better version of a thing while the others keep the old one.
 | Publish, for one document or a tab's two | `studio/tools/PublishButton.tsx` |
 | Undo and Redo; a list's own steps | `studio/tools/undo.ts` |
 | Title and the address that follows it | `useTitleAddress` in `studio/tools/pages/PageSettings.tsx` |
-| Things put in order by dragging: down, side by side, or tiles | `studio/tools/useDrag.ts` |
+| Things put in order by dragging: down, side by side, or tiles (also inside a frame) | `studio/tools/useDrag.ts` |
 | A piece of a page or post carried by mouse or finger | `studio/tools/pages/carry.ts` (held finger: `pages/hold.ts`) |
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Words drawn on the page when not typed in (headings, lists, quotes, links) | `DrawnWords`, `wordsCss` in `studio/tools/pages/DrawnWords.tsx` |
@@ -80,9 +81,9 @@ Improve the part; never make a second version beside it. If a place cannot use i
 | Part | Pages | Rooms |
 |---|---|---|
 | Choosing a grid on a computer (name beside the picture) | `pages/Bar.tsx` | `rooms/LayoutBar` (name under it, the shared button) |
-| A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` | `rooms/PhoneBlockBar`, `PhonePageBar` |
-| The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |
-| Dragging | `pages/feel.ts` | `rooms/Preview.tsx` |
+| A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` (`PhoneTools`) | `rooms/PhoneBlockBar`, `ArrangeSheet` (same buttons and look, their own holder); `PhonePageBar` |
+| The panel of settings | `pages/PageSettings.tsx` (one long form) | `rooms/Drawer`, `SettingsRows` (the same right-hand panel, in rows) |
+| Carrying a piece | `pages/carry.ts`, `pages/feel.ts` | `rooms/Preview.tsx` `carry` in the Phone preview (same hold); thumbnails on `useDrag` |
 
 Not on the shared parts at all (Sanity's own look): the plain form. The four tabs plan
 (`docs/superpowers/specs/2026-12-25-studio-four-tabs-design.md`) replaces them.

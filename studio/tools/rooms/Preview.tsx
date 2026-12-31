@@ -13,6 +13,7 @@ import {moveHandBox, resizeHandBox, resizeHandCorner, overlaps} from '../../../s
 import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../../src/lib/rooms/deck/grid'
 import roomCss from '../../../src/styles/room.css?raw'
 import {passUndoKeys} from '../undo'
+import {useDrag} from '../useDrag'
 import {HOLD_MS, TAP_PX} from '../pages/hold'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
@@ -92,9 +93,8 @@ type Props = {
 
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
-.room-deck .fr[draggable=true]{cursor:grab}.room-deck .fr.dragging{opacity:.35}
-.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}
-.room-deck .fr.drop-before{box-shadow:0 -7px 0 -1px #0066ff}.room-deck .fr.drop-after{box-shadow:0 7px 0 -1px #0066ff}`
+.room-deck .fr[data-order-row]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}`
 
 /* not instanceof: an element of a frame is not this window's Element */
 const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('input,textarea,select,[contenteditable]')
@@ -122,6 +122,16 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   nav.current = {selected, n: pages.length, onSelect}
   const moveRef = useRef(onMovePage)
   moveRef.current = onMovePage
+  const drag = useDrag()
+  const dragRef = useRef(drag)
+  dragRef.current = drag
+  const railDoc = useRef<Document | null>(null)
+  // the thumbnails are in a frame, so what the drag shows (the carried one, the others making room) is put on them here
+  useEffect(() => {
+    railDoc.current?.querySelectorAll<HTMLElement>('section.fr[data-order-row]').forEach((el) => {
+      Object.assign(el.style, {position: '', zIndex: '', transform: '', transition: '', outline: '', cursor: '', touchAction: ''}, drag.look(el.dataset.key!))
+    })
+  })
   const sel = pages[Math.max(0, Math.min(selected, pages.length - 1))]
 
   // up and down step through the pages, wherever the focus is but a field
@@ -157,7 +167,7 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
             doc.querySelectorAll<HTMLElement>('section.fr').forEach((el, i) => {
               el.classList.toggle('sel', el.dataset.key === sel?.key)
               el.title = `Page ${i + 1}`
-              el.addEventListener('click', () => nav.current.onSelect(i))
+              el.addEventListener('click', () => { if (!dragRef.current.ended()) nav.current.onSelect(i) })
               // the plus under the thumbnail: a new page after this one (a drawn plus, no words on it)
               if (addRef.current) {
                 const b = doc.createElement('button')
@@ -170,45 +180,25 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
                 el.after(b)
               }
               if (i === 0) return // the cover stays first
-              el.draggable = true
-              el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/plain', String(i)); el.classList.add('dragging'); (doc as any).__from = i })
-              el.addEventListener('dragend', () => { el.classList.remove('dragging'); doc.querySelectorAll('.drop-before,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after')) })
+              // carried as the block list's blocks are (useDrag): a mouse at once, a finger held still a moment
+              const key = el.dataset.key!
+              el.setAttribute('data-order-row', '')
+              el.addEventListener('dragstart', (ev) => ev.preventDefault())
+              el.addEventListener('pointerdown', (ev) => {
+                const keys = pages.slice(1).map((p) => p.key)
+                dragRef.current.on(key, keys, (next, moved) => {
+                  const from = pages.findIndex((p) => p.key === moved), now = next.indexOf(moved) + 1
+                  moveRef.current?.(from, now > from ? now + 1 : now) // "before pages[to]", as the move counts
+                }).onPointerDown(ev as any)
+              })
             })
-            // the pages are drawn again after every change, but the frame stays: listeners go on the frame once and read the pages as they are now
             const live = doc as any
-            live.__secs = [...doc.querySelectorAll<HTMLElement>('section.fr')]
+            railDoc.current = doc
+            // while a thumbnail is carried the finger does not scroll, and a held one brings up no menu of the phone's
             if (!live.__wired) {
               live.__wired = true
-              const secs = () => live.__secs as HTMLElement[]
-              const clear = () => secs().forEach((x) => x.classList.remove('drop-before', 'drop-after'))
-              // anywhere in the rail is a drop spot (the gaps and the empty space below too): the slot is where the pointer is among the pages
-              const slot = (y: number) => { const l = secs(); for (let j = 0; j < l.length; j++) { const r = l[j].getBoundingClientRect(); if (y < r.top + r.height / 2) return j } return l.length }
-              const mark = (to: number) => { clear(); const l = secs(); if (to < 1 || !l.length) return; if (to < l.length) l[to].classList.add('drop-before'); else l[l.length - 1].classList.add('drop-after') }
-              // the rail scrolls in the Studio around this frame, so carry it along when the pointer nears its top or bottom edge
-              const carry = (ev: DragEvent) => {
-                const fr = doc.defaultView?.frameElement as HTMLElement | null
-                const col = fr?.closest<HTMLElement>('[data-rail-col]')
-                if (!fr || !col) return
-                const y = fr.getBoundingClientRect().top + ev.clientY
-                const c = col.getBoundingClientRect()
-                if (y < c.top + 48) col.scrollBy(0, -16)
-                else if (y > c.bottom - 48) col.scrollBy(0, 16)
-              }
-              doc.addEventListener('dragover', (ev) => {
-                if (live.__from == null) return
-                ev.preventDefault()
-                mark(slot(ev.clientY))
-                carry(ev)
-              })
-              doc.addEventListener('drop', (ev) => {
-                const from = live.__from as number | undefined
-                if (from == null) return
-                ev.preventDefault()
-                clear()
-                live.__from = null
-                const to = slot(ev.clientY)
-                if (to >= 1) moveRef.current?.(from, to)
-              })
+              doc.addEventListener('touchmove', (ev) => { if (dragRef.current.holding() && ev.cancelable) ev.preventDefault() }, {passive: false})
+              doc.addEventListener('contextmenu', (ev) => ev.preventDefault())
             }
             // the rail alone scrolls to the picked page: scrollIntoView would move the whole Studio under the pointer
             const on = doc.querySelector<HTMLElement>('section.fr.sel')

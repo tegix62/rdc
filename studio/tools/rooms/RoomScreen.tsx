@@ -8,7 +8,7 @@ import {useNarrow} from './narrow'
 import {useRetry} from './retry'
 import {RoomHeader} from './RoomHeader'
 import {ToolBar} from '../ToolBar'
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
@@ -47,11 +47,8 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   // on a phone the room's menu opens as screens that replace the room, never as an overlay
   const [screen, setScreen] = useState<'room' | 'manage' | 'said' | 'people' | 'settings'>('room')
   const [manageOpen, setManageOpen] = useState(false)
-  // Manage opens at the top of the room: half way down, the room goes up to show it, and closing it gives the place back
-  const scroller = useRef<HTMLDivElement>(null)
-  const place = useRef(0)
-  const toggleManage = () => { if (!manageOpen) place.current = scroller.current?.scrollTop ?? 0; setManageOpen(!manageOpen) }
-  useLayoutEffect(() => { if (!narrow && scroller.current) scroller.current.scrollTop = manageOpen ? 0 : place.current }, [manageOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Manage is a panel over the room's right side: the room keeps its place
+  const toggleManage = () => setManageOpen((o) => !o)
   // a wide window has no phone screens: back to the room, so rotating back does not bring a screen back by itself
   useEffect(() => { if (!narrow) setScreen('room') }, [narrow])
 
@@ -228,14 +225,16 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
     <Flex direction="column" style={narrow ? {minHeight: '100%'} : {height: '100%', minHeight: 0}}>
       {header}
       {whoDialog}
-      <Flex ref={scroller} direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
-      {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} />}
+      <div style={narrow ? {display: 'flex', flexDirection: 'column', flex: '1 0 auto'} : {position: 'relative', display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0}}>
+      <Flex direction="column" data-room-scroll style={narrow ? {flex: '1 0 auto'} : {flex: '1 1 0', minHeight: 0, overflow: 'auto'}}>
 
       {/* on a phone the composer fills what is left of the screen, so its bottom bar sits at the foot of the screen even when the form is short */}
-      <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : {['--manage' as any]: manageOpen ? '70px' : '0px'}}>
+      <Box flex={1} style={narrow ? {display: 'flex', flexDirection: 'column'} : undefined}>
         {selected != null && <Composer key={selected} env={env} roomId={id} updateId={selected} clientState={JSON.stringify([full.room.pay_url, full.payment, full.people.map((p) => [p.contract_url, p.contract_signed_at])])} onChanged={() => { reload() }} />}
       </Box>
       </Flex>
+      {!narrow && <Drawer env={env} full={full} updateId={selected} reload={reload} onChanged={onChanged} people={people} open={manageOpen} onClose={toggleManage} />}
+      </div>
     </Flex>
   )
 }

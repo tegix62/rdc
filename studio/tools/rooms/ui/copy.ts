@@ -41,7 +41,6 @@ export const COPY = {
     dealt: 'Dealt',
     button: 'Looks',
     words: 'Words',
-    coverStays: 'The cover stays on top.',
     cover: 'Cover',
     set: 'Sketches',
     board: 'Mood board',

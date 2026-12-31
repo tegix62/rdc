@@ -228,18 +228,18 @@ async function start(phone) {
   }
   await tap(words.locator('p').first())
   check('phone: one tap on his words types there', (await typing.count()) === 1 && (await typing.evaluate((e) => e === e.ownerDocument.activeElement)))
-  check('phone: nothing stands over them: no drag handle, no bar, no thick outline', (await prev.locator('[data-grip]').count()) === 0 && (await page.getByRole('button', {name: 'Done'}).count()) === 0 && (await words.evaluate((e) => getComputedStyle(e).outlineStyle)) === 'none')
+  check('phone: nothing stands over them: no drag handle, no bar, no thick outline', (await page.locator('[data-phone-blockbar]').count()) === 0 && (await words.evaluate((e) => getComputedStyle(e).outlineStyle)) === 'none')
   await page.keyboard.press('Control+End'); await page.keyboard.type(' From the phone.')
   await page.keyboard.press('Escape'); await wait()
   check('phone: the draft saves the plain string', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one. From the phone.', JSON.stringify((await stored()).words))
-  check('phone: then the block is picked, to be moved', (await prev.locator('[data-grip]').count()) === 1)
+  check('phone: then the block is picked, to be moved', (await page.locator('[data-phone-blockbar]').count()) === 1)
   await page.locator('[data-undo]').first().click(); await wait()
   check('phone: one Undo', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one.')
   await tap(prev.locator('[data-bid="b3"] .ph2'))
   await page.keyboard.press('Control+End'); await page.keyboard.type('!')
   // from one text straight into another: one tap, nothing opens over it, and both keep their words
   await tap(prev.locator('[data-bid="b6"] .pnext > p'))
-  check('phone: one tap goes on in other words', (await typing.count()) === 1 && (await prev.locator('[data-bid="b6"] [data-typing]').count()) === 1 && (await page.getByRole('button', {name: 'Done'}).count()) === 0)
+  check('phone: one tap goes on in other words', (await typing.count()) === 1 && (await prev.locator('[data-bid="b6"] [data-typing]').count()) === 1 && (await page.locator('[data-phone-blockbar]').count()) === 0)
   await page.keyboard.press('Control+End'); await page.keyboard.type(' Thanks.')
   await tap(prev.locator('[data-bid="b3"] .ph2')); await wait()
   check('phone: and both keep what was typed', (await stored()).next === 'Tell me your three by Friday. Thanks.' && (await note()).heading === 'About the colours!' && (await prev.locator('[data-bid="b3"] [data-typing]').count()) === 1, JSON.stringify([(await stored()).next, (await note()).heading]))
@@ -272,7 +272,6 @@ for (const phone of [false, true]) {
   const press = async () => { const b = await at.boundingBox(); if (phone) await page.touchscreen.tap(b.x + 20, b.y + 6); else await page.mouse.click(b.x + 20, b.y + 6); await wait(500) }
   await press(); await page.keyboard.press('Escape'); await wait()
   check(`${how}: looking changes nothing`, !(await stored()).words && (await call(`/rooms/${hm.id}`)).room.intro === intro)
-  if (phone) { await page.getByRole('button', {name: 'Done'}).click(); await wait() } // what is picked after the typing has its sheet open
   await press(); await page.keyboard.type('Round three.'); await page.keyboard.press('Escape'); await wait(900)
   check(`${how}: the first letter takes its place, in this update alone`, (await stored()).words === 'Round three.' && (await call(`/rooms/${hm.id}`)).room.intro === intro, JSON.stringify((await stored()).words))
   await ctx.close()

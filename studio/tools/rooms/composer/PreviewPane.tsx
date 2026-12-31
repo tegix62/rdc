@@ -100,14 +100,15 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           if (!files.length || (published && !(await liveOk())) || (imageUp && !imageUp.over() && imageUp.state().phase !== 'preflight')) return
           startJob({...imagePlace, env, phaseId: upd.phase_id, disclaimer, files, meta: {page: cur?.key, rect: imageRect.current, cell: imageCell.current, before: sketches.length}})
         }} />
-      <Box padding={2}>
+      {/* a tap beside the phone's preview puts the picked block down, as one in it off any block does */}
+      <Box padding={2} onClick={(e) => { if (phone && e.target === e.currentTarget) setPhoneSel(null) }}>
       <Preview words={{source: stored, type: (at, value) => setTyped(value === null ? null : {at, value}), done: typedOnPage, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
       </Box>
       {phone && phoneSel && selSpec && selAt >= 0 && (
-        <PhoneBlockBar stickyBottom={narrow ? 72 : 0} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
+        <PhoneBlockBar key={phoneSel} foot={narrow} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
           onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
           lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
-          onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { if (narrow) onWordsInForm(phoneSel); else focusBlock(phoneSel) }} onDone={() => setPhoneSel(null)} />
+          onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { if (narrow) onWordsInForm(phoneSel); else focusBlock(phoneSel) }} />
       )}
       {arrangeOn && edit && (
         <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}

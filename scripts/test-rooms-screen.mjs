@@ -34,7 +34,7 @@ const addBlockUi = async (type, label) => { if (await page.locator(`[data-compos
 /** New room is the plus in the rooms list, which the bar's back arrow opens */
 const newRoom = async () => { if (!(await page.locator('[data-room-list]').count())) await page.locator('[data-tool-bar] [data-back]').click(); await page.locator('[data-room-list] [data-new="room"]').click() }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
-const dtab = async (name) => { await manage(); const D = page.locator('[data-drawer]'); if (!(await D.getByRole('button', {name}).count())) await D.getByRole('button', {name: /^Room settings/}).click(); const b = D.getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const dtab = async (name) => { await manage(); const b = page.locator('[data-drawer]').getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
 // Rearrange: closed, and when opened it lists only blocks with something to show
 const rearrange = page.locator('[data-setups]')
@@ -367,8 +367,8 @@ await page.getByRole('button', {name: 'Cancel'}).click()
   await D.getByLabel(/own payment link/).fill('https://pay.example.com/y'); await D.getByLabel(/own payment link/).blur()
   const toast = await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-saved]')?.textContent || ''), null, {timeout: 3000}).then(() => true, () => false)
   check('a saved change flashes "Saved"', toast)
-  await D.getByRole('button', {name: /^Room settings/}).hover()
-  check('a button answers the pointer, without drawing a box', await D.getByRole('button', {name: /^Room settings/}).evaluate((e) => { const c = getComputedStyle(e); return c.filter === 'brightness(0.93)' && c.borderTopStyle === 'none' }))
+  await D.getByRole('button', {name: 'Close', exact: true}).hover()
+  check('a button answers the pointer, without drawing a box', await D.getByRole('button', {name: 'Close', exact: true}).evaluate((e) => { const c = getComputedStyle(e); return c.filter === 'brightness(0.93)' && c.borderTopStyle === 'none' }))
   await D.getByLabel('Room turns off on (optional)', {exact: true}).fill('12/31/2027'); await D.getByLabel('Room turns off on (optional)', {exact: true}).blur()
   await D.getByLabel('Project starts', {exact: true}).fill('soon'); await D.getByLabel('Project starts', {exact: true}).blur()
   await settle(700)

@@ -52,7 +52,7 @@ import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
 import {PickButtons, PieceFields, underPiece} from './PickedPiece'
-import {newPicture, setHeading, setImage, setItemField} from '../../../src/lib/builder/edit'
+import {newPicture, setHeading, setImage, setItemField, setRow as setRowField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
@@ -385,7 +385,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
   }
   const selected: number | null = picked.length === 1 ? picked[0] : null
-  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean} | null>(null) // the box the pictures are shown for
+  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean; video?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
@@ -552,9 +552,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setRowTyping({row, item})
   }
   /* rubbed out, the field goes: on the post as it is now */
-  const setRow = (row: string, item: string | null, value: any) => write((d: any) => {
+  const setRow = (row: string, item: string | null, value: any, field = 'caption') => write((d: any) => {
     const all: any[] = Array.isArray(d.body) ? d.body : []
-    const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, 'caption', value)
+    const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, field, value)
     return next === all ? null : {body: next}
   })
   const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) },
@@ -837,14 +837,18 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const rowOfPick = one && pickedFirst?._type === 'mediaRowSection' && typeof pickedFirst._key === 'string' ? pickedFirst : null
   const media: any[] = (rowOfPick?.items ?? []).filter((i: any) => i?._type === 'mediaImage' || i?._type === 'mediaVideo')
   const forCaption = media.find((i) => i._key === pressed.current) ?? media.find((i) => !captionWords(i.caption))
+  /* the link is for the picture pressed, or the row's first */
+  const linked = media.find((i) => i._key === pressed.current) ?? media[0]
   const actions = rowTyping?.item === null && !phone ? null : rowTyping && !quiet && !out ? <PickButtons words={rowTyping.item === null ? undefined : {linkOnly: true}} keyboard={!!phone && !beside} /> : newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
     <PickButtons
       onCaption={forCaption && !captionWords(forCaption.caption) && (forCaption.image?.asset || forCaption._type === 'mediaVideo') ? () => typeRow(null, rowOfPick!._key, forCaption._key) : undefined}
       onHeading={media.length && !rowOfPick!.heading ? () => typeRow(null, rowOfPick!._key, null) : undefined}
-      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onEdit: () => onEdit(pickedFirst._key, pickedVideo._key)} : undefined}
+      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onChange: () => setAsked({key: pickedFirst._key, item: pickedVideo._key, video: true})} : undefined}
       onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
-      /* the form at this picture: its caption and alt text are typed there, as a video's are */
-      onEdit={one && pickedPicture && pickedPicture.item !== NEW_ITEM && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
+      link={linked?._type === 'mediaImage' && linked.image?.asset ? {of: linked._key, value: linked.linkTo?._ref, self: doc._id, onSet: (v) => setRow(rowOfPick!._key, linked._key, v, 'linkTo')} : undefined}
+      rowShape={media.length ? {of: rowOfPick!._key, layout: rowOfPick!.rowLayout, shape: rowOfPick!.cellShape, onSet: (f, v) => write((d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const next = setRowField(all, rowOfPick!._key, f, v); return next === all ? null : {body: next} })} : undefined}
+      /* a picture that is a piece of its own: its form */
+      onEdit={one && pickedPicture && !pickedPicture.item && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
       onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}
       words={text && editing ? {onAdd: plusInWords} : undefined}
       keyboard={text && !!editing && !!phone && !beside}
@@ -944,7 +948,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
         </div>
       </div>
       {phone && actions && slot && createPortal(actions, slot)}
-      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
+      {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
       {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
     </div>
     </EditContext.Provider>

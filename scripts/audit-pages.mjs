@@ -55,7 +55,6 @@ const staticPaths = [
   '/about',
   '/video',
   '/collage',
-  '/merchfolio',
   '/blog',
   '/privacy-policy',
   // Internal, and excluded from the sitemap - but it renders every layout

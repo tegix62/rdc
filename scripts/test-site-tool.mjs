@@ -90,7 +90,7 @@ for (const [width, height, phone] of [[1440, 900, false], [390, 844, true]]) {
   await page.waitForTimeout(200)
 
   check(at('opening writes nothing'), (await t.tx()) === 0 && !(await t.s()) && !(await t.f()))
-  check(at('the header and footer show the default links, and the pages\' columns'), (await t.entry('headerLinks').count()) === 3 && (await t.entry('footerLinks').count()) === 7 && (await page.locator('[data-work]').innerText()).includes('Mug'))
+  check(at('the header and footer show the default links, and the pages\' columns'), (await t.entry('headerLinks').count()) === 3 && (await t.entry('footerLinks').count()) === 6 && (await page.locator('[data-work]').innerText()).includes('Mug'))
   const sideways = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('[data-scrolls]').scrollWidth) - innerWidth)
   check(at('nothing scrolls sideways'), (await sideways()) <= 0, String(await sideways()))
   if (phone) {
@@ -134,8 +134,8 @@ for (const [width, height, phone] of [[1440, 900, false], [390, 844, true]]) {
   check(at('Undo puts the order back'), keys((await t.s()).headerLinks) === 'portfolio,about,video')
   await t.redo()
   check(at('Redo'), keys((await t.s()).headerLinks) === 'video,portfolio,about')
-  await t.drag(t.entry('footerLinks').nth(2), t.entry('footerLinks').nth(0), 'y')
-  check(at('a footer link drags up, and the footer\'s list is written whole'), ((await t.s()).footerLinks ?? []).map((l) => l.label).join() === 'Collage,Portfolio,Merch,Video,Blog,About,Contact')
+  await t.drag(t.entry('footerLinks').nth(1), t.entry('footerLinks').nth(0), 'y')
+  check(at('a footer link drags up, and the footer\'s list is written whole'), ((await t.s()).footerLinks ?? []).map((l) => l.label).join() === 'Collage,Portfolio,Video,Blog,About,Contact')
 
   /* social links */
   await t.press(page.locator('[data-add="socialLinks"]')); await t.type('Vimeo')

@@ -1,7 +1,7 @@
 /*
   PAGES: a picked video's settings in the bar, one click each, no menu inside a menu. The words are the field titles in
   Structure (schemaTypes/videoFields.ts), shortened. Its link is typed under it (BlockFace's
-  BlockFields); an upload and the caption stay in Structure: Edit opens it there.
+  BlockFields); Change video takes a new file or link.
   Each click is one change to that item only, made by the canvas that shows this.
 */
 import {Swatch} from './PhoneChrome'
@@ -15,7 +15,7 @@ export function PlaybackChoice({value, onSet}: {value: string; onSet: (v: string
   return <Group>{PLAYBACK.map((o) => <RButton key={o.value} data-video-playback={o.value} aria-label={o.label} title={o.label} aria-pressed={value === o.value} onClick={() => onSet(o.value)}>{o.short}</RButton>)}</Group>
 }
 
-export function VideoSettings({item, onSet, onPoster, onEdit, phone = false}: {item: any; onSet: (field: string, value: unknown) => void; onPoster: () => void; onEdit: () => void; phone?: boolean}) {
+export function VideoSettings({item, onSet, onPoster, onChange, phone = false}: {item: any; onSet: (field: string, value: unknown) => void; onPoster: () => void; onChange: () => void; phone?: boolean}) {
   const playback: string = item?.videoPlayback ?? 'click'
   const muted = item?.videoMuted === true
   const bg: string = item?.videoPosterBackground ?? 'none'
@@ -27,8 +27,8 @@ export function VideoSettings({item, onSet, onPoster, onEdit, phone = false}: {i
       <PlaybackChoice value={playback} onSet={(v) => onSet('videoPlayback', v)} />
       {!phone && background}
       <span style={{marginLeft: 'auto'}}><IconButton icon={muted ? 'muted' : 'sound'} label="Mute audio" on={muted} onPress={() => onSet('videoMuted', !muted)} data-video-muted="" /></span>
+      <IconButton icon="film" label="Change video" onPress={onChange} data-video-change="" />
       <IconButton icon="picture" label="Change poster" onPress={onPoster} data-video-poster="" />
-      <IconButton icon="edit" label="Edit" onPress={onEdit} data-bar-edit="" />
     </>
   )
 }

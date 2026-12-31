@@ -48,6 +48,7 @@ const ICONS = {
   down: <path d="M12 4.5v15M5.25 12.75L12 19.5l6.75 -6.75" />,
   left: <path d="M19.5 12H4.5M11.25 5.25L4.5 12l6.75 6.75" />,
   right: <path d="M4.5 12h15M12.75 5.25L19.5 12l-6.75 6.75" />,
+  rowshape: <path d="M3 6h8v12H3zM14 9h7v6h-7z" />,
   caption: <path d="M4 4h16v10H4zM4 19h16" />,
   check: <path d="M4.5 12.75l4.8 4.5L19.5 6.75" />,
   lock: <path d="M4.5 10.5h15v10.5H4.5zM7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3" />,

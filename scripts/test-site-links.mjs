@@ -7,7 +7,7 @@ const {check, done} = checker({detailOnOk: false})
 const say = (l) => l.map((x) => `${x.label}:${x.href}`).join()
 
 check('nothing set: the header as it was', say(linksOf(null, 'headerLinks')) === 'Portfolio:/portfolio?view=all,About:/about,Video:/video', say(linksOf(null, 'headerLinks')))
-check('nothing set: the footer as it was', say(linksOf({}, 'footerLinks', 'https://tally.so/r/x')) === 'Portfolio:/portfolio,Merch:/merchfolio,Collage:/collage,Video:/video,Blog:/blog,About:/about,Contact:https://tally.so/r/x')
+check('nothing set: the footer as it was', say(linksOf({}, 'footerLinks', 'https://tally.so/r/x')) === 'Portfolio:/portfolio,Collage:/collage,Video:/video,Blog:/blog,About:/about,Contact:https://tally.so/r/x')
 check('Contact stays here when no form elsewhere is set', linksOf({}, 'footerLinks').at(-1).href === '/contact')
 check('an emptied list is empty, not today\'s again', linksOf({headerLinks: []}, 'headerLinks').length === 0)
 const set = {headerLinks: [{label: 'Blog', link: '/blog'}, {label: 'Shop', link: 'shop.example.com'}, {label: ' ', link: '/about'}, {label: 'No', link: 'javascript:alert(1)'}, {label: 'Empty'}, null]}

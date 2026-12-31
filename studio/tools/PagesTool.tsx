@@ -217,6 +217,7 @@ function PagesTool() {
       const sec = all.find((s: any) => s._key === p.rowKey)
       return !sec || isOwnBlock(sec._type) ? all : removeItem(all, p.rowKey, sec._type === 'mediaRowSection' ? p.itemKey : undefined)
     }, now.current)),
+    self: openId ?? undefined,
     onHeading: (rowKey, text) => apply(setHeading(now.current, rowKey, text)),
     onWords: (rowKey, itemKey, body) => apply(setBody(now.current, rowKey, itemKey, body)),
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),
@@ -227,7 +228,6 @@ function PagesTool() {
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
     onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
-    onEditItem: (rowKey, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc?._type, path: `sections[_key=="${rowKey}"].items[_key=="${itemKey}"]`}),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),

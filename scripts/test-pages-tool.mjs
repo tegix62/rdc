@@ -177,7 +177,7 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
 {
   let before = await tx()
   await page.locator('[data-row="r3"] [data-item]').first().click(); await settle()
-  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Caption,Heading,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
+  check('click a piece: navy outline and the bar', (await page.locator('[data-pick]').count()) === 1 && (await labels('[data-bar]')) === 'Change image,Caption,Heading,Opens a case study,Row shape,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove', await labels('[data-bar]'))
   check('the picture has no second Change image on it', (await page.locator('[data-change-image]').count()) === 1)
   { const b = await box(page.locator('[data-bar]')), p = await box(page.locator('[data-pick]')); check('the controls stand on its top edge', Math.abs(b.x - p.x) <= 1 && p.y - b.y - b.height >= 2 && p.y - b.y - b.height <= 6, JSON.stringify([b, p])) }
   check('picking writes nothing', (await tx()) === before)
@@ -1152,7 +1152,7 @@ let latFile, specFile
   const item = () => cdoc().then((d) => d.sections[0].items[0])
   const t0 = await tx()
   await page.locator('[data-row="rv"] [data-item]').click(); await settle()
-  check('a picked video shows its settings on it', (await labels('[data-bar]')).startsWith('Click to play,Poster with play button,Autoplay,') && (await labels('[data-bar]')).endsWith('Mute audio,Change poster,Edit,Caption,Heading,Remove'), await labels('[data-bar]'))
+  check('a picked video shows its settings on it', (await labels('[data-bar]')).startsWith('Click to play,Poster with play button,Autoplay,') && (await labels('[data-bar]')).endsWith('Mute audio,Change video,Change poster,Caption,Heading,Row shape,Remove'), await labels('[data-bar]'))
   check('Poster background is not shown until the playback is Poster with play button', (await page.locator('[data-video-bg]').count()) === 0)
   const orig = JSON.stringify({url: 'https://youtu.be/abc', videoPoster: asset('vpv1', 1600, 900)})
   await page.locator('[data-video-playback="poster"]').click(); await settle()
@@ -1170,9 +1170,13 @@ let latFile, specFile
   await page.locator('[data-video-poster]').click()
   await page.setInputFiles('[data-file]', {name: 'poster.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('xx')}); await settle(150)
   check('Change poster: one patch, the poster is the new picture', (await item()).videoPoster.asset._ref === 'image-new123-800x1000-jpg' && (await tx()) === t0 + 6)
-  await page.locator('[data-bar-edit]').click(); await settle(100)
-  const vi = await page.evaluate(() => window.__intents?.at(-1))
-  check('Edit opens that item in Structure', vi && vi[1].path === 'sections[_key=="rv"].items[_key=="v1"]', JSON.stringify(vi))
+  check('a video has no pencil left', (await page.locator('[data-bar-edit]').count()) === 0)
+  await page.locator('[data-video-change]').click(); await settle(100)
+  check('Change video asks for a video and nothing else', (await page.locator('[data-pictures] [data-video-upload]').count()) === 1 && (await page.locator('[data-pictures] [data-picture], [data-pictures] [data-picture-upload]').count()) === 0 && (await page.locator('[data-pictures] [data-file]').getAttribute('accept')).startsWith('video/'))
+  await page.locator('[data-pictures] input[data-field="video"], [data-pictures] [data-field="video"] input').first().fill('https://youtu.be/xyz')
+  await page.keyboard.press('Enter'); await settle(200)
+  it = await item()
+  check('a new link swaps the video, the poster and settings stay', it._type === 'mediaVideo' && it.url === 'https://youtu.be/xyz' && !!it.videoPoster && it.videoPlayback === 'autoplay' && (await page.locator('[data-pictures]').count()) === 0, JSON.stringify(it))
   /* on a post */
   await page.evaluate(() => { window.__route = {docId: 'bp3'}; window.__rerender() }); await settle(300)
   const bdoc = () => page.evaluate(() => window.__docs['drafts.bp3'])
@@ -2208,7 +2212,7 @@ for (const size of SIZES) {
   /* picking: a tap picks one, a tap on another picks that one instead, a tap on a picked one drops it, an empty tap drops it */
   await item('r1', 0).tap(); await psettle(80)
   check('phone: a tap picks', (await picksNow()) === 1)
-  const picture = 'Change image,Caption,Heading,Edit,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
+  const picture = 'Change image,Caption,Heading,Opens a case study,Row shape,Normal width,Edge to edge,Panel None,Panel Light,Panel Dark,Remove'
   check('phone: a picked picture has its own bar: its image, its width, its panel, Remove', (await labels('[data-picked-actions] button')) === picture && !(await phone.locator('[data-tools-row]').isVisible()), await labels('[data-picked-actions] button'))
   check('phone: every one is whole, in reach and at least 44px, with nothing to swipe', (await reachable('[data-picked-actions] button')) && (await phone.locator('[data-picked-actions]').evaluate((e) => e.scrollWidth <= e.clientWidth)))
   await item('r1', 1).tap(); await psettle(80)

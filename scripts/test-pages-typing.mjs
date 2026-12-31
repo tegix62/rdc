@@ -220,12 +220,8 @@ for (const size of SIZES) for (const id of ['pf1', 'bf1']) {
     await t.tap('[data-item="one"]')
     if (!t.phone) check(`${name}: the buttons of the picked picture leave the row's heading clear`, await p.evaluate(() => document.querySelector('[data-bar]').getBoundingClientRect().bottom <= document.querySelector('[data-row-heading]').getBoundingClientRect().top))
   } else await t.tap('[data-block-pictures] img')
-  const edit = p.locator('[data-bar-edit]:visible')
-  check(`${name}: a picked picture has Edit`, (await edit.count()) === 1)
-  if (await edit.count()) await edit.click()
-  await t.wait()
-  const path = await p.evaluate(() => window.__intents?.at(-1)?.[1].path)
-  check(`${name}: Edit opens the form at that picture`, path === `${id === 'pf1' ? 'sections' : 'body'}[_key=="fr"].items[_key=="one"]`, String(path))
+  /* nothing on a picture in a row still needs the form (test-pages-captions, test-pages-picture-link) */
+  check(`${name}: a picked picture has its link button and no pencil`, (await p.locator('[data-bar-link]:visible').count()) === 1 && (await p.locator('[data-bar-edit]:visible').count()) === 0)
   await t.ctx.close()
 }
 

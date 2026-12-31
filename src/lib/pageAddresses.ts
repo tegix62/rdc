@@ -6,14 +6,14 @@
 */
 export const TAKEN_ADDRESSES: ReadonlySet<string> = new Set([
   // src/pages
-  '404', 'about', 'blog', 'collage', 'contact', 'image-license-info', 'index', 'merchfolio', 'portfolio', 'privacy-policy',
+  '404', 'about', 'blog', 'collage', 'contact', 'image-license-info', 'index', 'portfolio', 'privacy-policy',
   'robots.txt', 'room-shell', 'rss.xml', 'sitemap.xml', 'style-guide', 'video', 'work',
   // public
   '_headers', '_redirects', '_routes.json', 'parallax-demo', 'parts', 'rooms-admin', 'sw.js', 'vendor',
   // functions
   '_middleware', 'api', 'for', 'img',
   // public/_redirects
-  'case-studies', 'catalog', 'hello', 'home2026', 'merch-portfolio', 'next', 'portfolio-copy-3', 'post', 'project', 'turbo',
+  'case-studies', 'catalog', 'hello', 'home2026', 'merch-portfolio', 'merchfolio', 'next', 'portfolio-copy-3', 'post', 'project', 'turbo',
   // the home page's own document, the build's files, and the page Chris had removed
   'home', '_astro', 'ms-paint',
 ]);

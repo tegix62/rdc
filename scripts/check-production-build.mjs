@@ -66,7 +66,6 @@ const REQUIRED_SITEMAP_PATHS = [
   '/about',
   '/video',
   '/collage',
-  '/merchfolio',
   '/blog',
   '/privacy-policy',
 ]

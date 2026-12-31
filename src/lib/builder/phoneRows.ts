@@ -28,6 +28,7 @@ import {textItemAspect, TEXT_ITEM} from '../rowText'
 import {isLine} from '../blocks'
 import {isOwnBlock} from '../homeBlocks'
 import {workHeight} from '../workRow'
+import {aspectNumber, cellAspect, hasSlots} from '../slotShape'
 import {itemAspect, itemKind, setting, wordsHeight, headHeight, rowHeadHeight, captionHeight, lineSize, PARA_GAP_PHONE} from './rows'
 import type {RowBox, RowItem} from './rows'
 
@@ -87,7 +88,8 @@ function mediaRow(sec: any, width: number, height: number): Box {
   let y = 0
   const out: RowItem[] = items.map((it, i) => {
     const text = isText(it)
-    const ar = aspectOf(it)
+    /* one alone keeps its slot shape on a phone too; a pair is stacked at its own shapes (06-case-study.css) */
+    const ar = !text && n === 1 && hasSlots(sec) ? aspectNumber(cellAspect(sec, items)) : aspectOf(it)
     const w = text ? inner : n === 1 && !edge ? Math.min(inner, Math.floor(0.76 * height * ar)) : inner
     const h = text ? wordsH(it, w) : Math.round(w / ar)
     const cap = captionHeight(it, w)

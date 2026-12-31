@@ -54,11 +54,11 @@ await bar.locator('[data-add]').click(); await page.waitForTimeout(2500)
 check('the plus on the cover adds a page', (await count()) === before + 1 && !(await chooser.count()))
 await bar.getByRole('button', {name: 'Previous page'}).click(); await page.waitForTimeout(500)
 
-// the plus on a content page asks what: text, image, sketches, new page, as icons
+// the plus on a content page asks what: text, image, sketches, new page, each drawn with its name
 await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTimeout(600)
 await bar.locator('[data-add]').click()
-check('the plus opens four icons, no words', (await chooser.locator('button').count()) === 4 && (await chooser.innerText()).trim() === '')
-await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+check('the plus opens four drawings with their names', (await chooser.locator('button svg').count()) === 4 && (await chooser.locator('button').allInnerTexts()).join() === 'Text,Image,Sketches,New page', (await chooser.locator('button').allInnerTexts()).join())
+await chooser.locator('[data-choose="text"]').click(); await page.waitForTimeout(2500)
 { const prev = page.frameLocator('iframe[data-preview]'), typing = prev.locator('[data-typing]')
   check('a new text has the cursor at once', (await typing.count()) === 1 && (await typing.innerText()).trim() === 'New text')
   await page.keyboard.type('Colours'); await page.waitForTimeout(300)
@@ -92,7 +92,7 @@ await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x0
 await chooser.waitFor()
 check('drawing out an area opens the icons, three of them (no new page)', (await chooser.locator('button').count()) === 3)
 const nBefore = Object.values(await handOf()).reduce((n, h) => n + h.boxes.length, 0)
-await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+await chooser.locator('[data-choose="text"]').click(); await page.waitForTimeout(2500)
 const nAfter = Object.values(await handOf()).reduce((n, h) => n + h.boxes.length, 0)
 check('choosing text puts a box where the area was drawn', nAfter === nBefore + 1, `${nBefore} -> ${nAfter}`)
 const newest = Object.values(await handOf()).flatMap((h) => h.boxes).at(-1)
@@ -112,7 +112,7 @@ if (spot2) {
   await chooser.waitFor()
   const k0 = (await handOf())
   const n0 = Object.values(k0).reduce((n, h) => n + h.boxes.length, 0)
-  await chooser.locator('[data-element="text"]').click(); await page.waitForTimeout(2500)
+  await chooser.locator('[data-choose="text"]').click(); await page.waitForTimeout(2500)
   const nb = Object.values(await handOf()).flatMap((h) => h.boxes)
   check('a click on empty page adds a text box there, one cell', nb.length === n0 + 1 && nb.at(-1).h === 8 && nb.at(-1).w >= 8, JSON.stringify(nb) + ' n0=' + n0 + ' ' + JSON.stringify(spot2))
 } else check('there is an empty spot to click', false)
@@ -138,14 +138,14 @@ const drawOut = async () => {
 const boxesNow = async () => Object.values(await handOf()).flatMap((h) => h.boxes)
 if (await drawOut()) {
   const n0 = (await boxesNow()).length
-  await chooser.locator('[data-element="sketches"]').click(); await page.waitForTimeout(2500)
+  await chooser.locator('[data-choose="sketches"]').click(); await page.waitForTimeout(2500)
   const last = (await boxesNow()).at(-1)
   check('the grid icon puts a run of sketches in the area', (await boxesNow()).length === n0 + 1 && !!last.part && last.part[1] > last.part[0], JSON.stringify(last))
 }
 if (await drawOut()) {
   const n0 = (await boxesNow()).length
   const sketchCount = (await S.call(`/rooms/${S.hm.id}`)).items?.filter?.((i) => i.update_id === S.draft.id && i.kind === 'sketch').length
-  await chooser.locator('[data-element="image"]').click()
+  await chooser.locator('[data-choose="image"]').click()
   const png = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48); const b = await new Promise((r) => c.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())] })
   await page.locator('[data-image-input]').setInputFiles({name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png)})
   await page.locator('[data-upload-go]').click()

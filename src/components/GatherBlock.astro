@@ -8,9 +8,9 @@
   the pieces sit as a plain wrapping grid, every picture reachable.
 */
 import Img from './Img.astro';
-import { imageDimensions, hotspotPosition, hasAsset } from '../lib/image';
+import { hotspotPosition, hasAsset } from '../lib/image';
+import { gatherPiece, pieceImage } from '../lib/gatherPiece';
 import { stripStegaKey } from '../lib/stega';
-import { merchPlacement } from '../lib/tiles';
 
 interface Props {
   section: any;
@@ -18,23 +18,9 @@ interface Props {
 }
 const { section, where } = Astro.props;
 
-const picture = (p: any) => (hasAsset(p?.thumbnail) ? p.thumbnail : p?.mainImage);
+const picture = pieceImage;
 const pieces = (section.pieces ?? []).filter((p: any) => p && hasAsset(picture(p)));
-const kindOf = (p: any, aspect: number) =>
-  stripStegaKey(p.category) === 'Merch & Apparel' ? 'merch' : stripStegaKey(p.tileTreatment) === 'mark' || aspect >= 2 ? 'mark' : 'other';
-const groupOf = (p: any) => stripStegaKey(p.subBrand)?.toLowerCase() || undefined;
-const shown = pieces.map((p: any) => {
-  const dims = imageDimensions(picture(p));
-  const aspect = dims ? dims.width / dims.height : 1;
-  const kind = kindOf(p, aspect);
-  return {
-    p,
-    aspect,
-    kind,
-    clear: kind === 'merch' && merchPlacement(p) === 'lead',
-    title: stripStegaKey(p.title) || 'Piece',
-  };
-});
+const shown = pieces.map((p: any) => ({...gatherPiece(p), p, title: stripStegaKey(p.title) || 'Piece'}));
 const anchor = section.openFirst !== false && shown.length ? shown[0].p._id : '';
 const side = stripStegaKey(section.side) === 'right' ? 'right' : 'left';
 // The opened piece: across a phone, up to 60% of the block on a wide screen.
@@ -53,8 +39,8 @@ const first = shown.find((s: any) => s.p._id === anchor);
           data-aspect={s.aspect.toFixed(4)}
           data-kind={s.kind}
           data-clear={s.clear ? '' : undefined}
-          data-group={groupOf(s.p)}
-          data-parent={s.p.parent || undefined}
+          data-group={s.group}
+          data-parent={s.parent}
           data-title={s.title}
           data-href={s.p.href || undefined}
           data-project={stripStegaKey(s.p.project) || undefined}

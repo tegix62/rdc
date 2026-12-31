@@ -38,6 +38,7 @@ import {BESIDE_W, GridButton, PhoneTools} from './pages/PhoneChrome'
 import {IconButton, RButton, R_CSS} from './button'
 import {PicturesOf, sendVideo} from './pages/Pictures'
 import {videoInRow} from './pages/BlockFace'
+import {LIST_FIELD} from './pages/BlockTiles'
 import {isVideoFile} from '../lib/uploadVideo'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff} from './pages/wholePage'
 import {ListOver} from './DocList'
@@ -228,6 +229,7 @@ function PagesTool() {
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
     onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),
+    onList: (rowKey, edit) => later((all) => all.map((s: any) => { const field = LIST_FIELD[s._type]; return s._key === rowKey && field ? {...s, [field]: edit(s[field] ?? [])} : s })),
     onMoveRow: (rowKey, to) => apply(moveRow(now.current, rowKey, to)),
     onMoveItem: (from, itemKey, toRow, index) => apply(moveItem(now.current, from, itemKey, toRow, index)),
     onMoveItemToNewRow: (from, itemKey, at) => apply(moveItemToNewRow(now.current, from, itemKey, at)),

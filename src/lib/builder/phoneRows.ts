@@ -127,7 +127,7 @@ function box(sec: any, width: number, height: number): Box {
   else if (sec._type === 'workSection') h = workHeight(column, 2)
   else if (sec._type === 'gatherSection') {
     const pieces = (Array.isArray(sec.pieces) ? sec.pieces : []).map((p: any, i: number) => ({id: String(p?._key ?? i), aspect: itemAspect(p?.image ? p : {image: p?.image ?? p}) ?? 1, kind: 'other' as const}))
-    h = pieces.length ? Math.round(gatherLayout(pieces, {width: column, phone: true, viewportH: height}).height) : Math.round(column / 3)
+    h = sec.tall ?? (pieces.length ? Math.round(gatherLayout(pieces, {width: column, phone: true, viewportH: height}).height) : Math.round(column / 3))
   } else h = Math.round(column / 1.5)
   return {key, kind: 'block', type: sec._type, h, ...none, items: [{key, x: PHONE_MARGIN, w: column, h, kind: 'image'}]}
 }

@@ -99,8 +99,7 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D2 (large).
-2. Small ones that fit anywhere: D12.
+1. D12 (small), then D9, D11 and D10.
 
 Ask Chris before doing: D15 (the three tap cases).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
@@ -109,7 +108,7 @@ column on a computer only when a change to /video is published.
 | # | What you run into | Which should win | What it still lacks before the old one can go | Size |
 |---|---|---|---|---|
 | ~~D1~~ | **Done 30 Dec** (not yet seen in the real Studio): captions, row headings, a picture's case study link, row shapes and changing a video's file are done in Pages; neither a picture in a row nor a video has a pencil. | | | |
-| D2 | **Mosaic and Gather are in the plus menu, but you fill them in the old form.** Chris keeps none of Stat callout, Achievements, Icon tray and Video hero (31 Dec); their removal waits on D7. | Pages | Adding and ordering pictures on a Mosaic and a Gather. | Large |
+| ~~D2~~ | **Done 31 Dec** (not yet seen in the real Studio): a Mosaic and a Gather are drawn in Pages as the site lays them out (`BlockTiles.tsx`), and their pictures or pieces are added, ordered, changed and taken out in the picture panel. A Mosaic caption and a Gather's heading, side and "open with the first" are still in the form (the pencil); the heading is not drawn in Pages. | | | |
 | ~~D3~~ | **Done 30 Dec.** /video's words open in Pages as its first piece, as About, Blog and Contact do. Nothing on the site changes until a change to /video is published; then the words stand in the middle column on a computer. (Ms-paint was listed here by mistake: the site has no such page.) | | | |
 | ~~D4~~ | **Not a problem** (31 Dec): Chris wants both, and Site already offers them: "This site's form" or "Another address". | | | |
 | ~~D5~~ | **Done 30 Dec** (not yet seen in the real Studio): a post's card picture, excerpt, date, author and audio narration are in Page settings (`PostSettings.tsx`). | | | |

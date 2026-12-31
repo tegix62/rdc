@@ -25,7 +25,7 @@ const checks = buildChecks(types)
 const labels = new Set(checks.map((c) => c.label))
 const has = (l) => labels.has(l)
 
-check('every caseStudy field is counted', ['caseStudy.title', 'caseStudy.body', 'caseStudy.filmEmbed', 'caseStudy.accentColor'].every(has))
+check('every caseStudy field is counted', ['caseStudy.title', 'caseStudy.body', 'caseStudy.accentColor'].every(has))
 check('blog and site settings fields too', ['blogPost.audioNarration', 'siteSettings.footerText'].every(has))
 check(
   'each retired block is counted in project and page builders',
@@ -45,7 +45,7 @@ check('every query is a count', checks.every((c) => /^count\(|^\{.*count\(/.test
 {
   const q = (l) => checks.find((c) => c.label === l)?.query ?? ''
   check('list fields count entries', /count\(body\) > 0/.test(q('caseStudy.body')) && /count\(merchGrid\) > 0/.test(q('caseStudy.merchGrid')), q('caseStudy.body'))
-  check('text fields count non-blank values', /filmEmbed != ""/.test(q('caseStudy.filmEmbed')))
+  check('text fields count non-blank values', /accentColor != ""/.test(q('caseStudy.accentColor')))
 }
 
 done()

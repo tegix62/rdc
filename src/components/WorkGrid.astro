@@ -14,15 +14,14 @@
   What it keeps from the Portfolio grid is the part that matters - the tiles
   themselves. Same `pf-item` classes, so the mark/bleed treatment, the archive
   swap and the ink-mode rules all apply without a parallel set of styles to
-  keep in sync. `heroTile` spans two columns here exactly as it does there:
-  same field, same meaning, nothing to set twice.
+  keep in sync.
 
   Tiles are links rather than click-to-expand. Expanding is a browsing gesture
   and belongs on the Portfolio page; here the job is to get someone into the
   work in one click.
 */
 import Img from './Img.astro';
-import { treatmentOf, tileHref, heroHeight } from '../lib/tiles';
+import { treatmentOf, tileHref } from '../lib/tiles';
 import { tileImage, imageDimensions } from '../lib/image';
 
 interface Props {
@@ -85,17 +84,14 @@ const GATHER_LINKS = true;
         const slug = projectHref?.split('/').filter(Boolean).pop();
         const href =
           GATHER_LINKS && slug ? `/portfolio?project=${encodeURIComponent(slug)}` : projectHref;
-        const hero = Boolean(item.heroTile);
-
         /*
           Drawn whole rather than cropped: a mark by treatment, or a picture
           at least twice as wide as it is tall - a wordmark, whatever its
           treatment says. Cropping one to the square is what made the
           Adelante tile read "ELA / ELL". See .peek__item--inset for the look.
-          A hero tile is a spread and keeps its crop.
         */
         const dims = imageDimensions(img);
-        const inset = !hero && (treatmentOf(item) === 'mark' || Boolean(dims && dims.width >= dims.height * 2));
+        const inset = treatmentOf(item) === 'mark' || Boolean(dims && dims.width >= dims.height * 2);
 
         /*
           Both width and height are passed so Img crops rather than keeping the
@@ -111,9 +107,9 @@ const GATHER_LINKS = true;
             image={img}
             field={img === item.thumbnail ? 'thumbnail (Tile Image)' : 'mainImage (Main Project Image)'}
             alt={item.title}
-            width={hero ? 1200 : 600}
-            height={hero ? heroHeight(1200) : inset ? undefined : 600}
-            sizes={hero ? '(max-width: 40rem) 100vw, 44vw' : '(max-width: 40rem) 50vw, 22vw'}
+            width={600}
+            height={inset ? undefined : 600}
+            sizes="(max-width: 40rem) 50vw, 22vw"
           />
         );
 
@@ -123,7 +119,6 @@ const GATHER_LINKS = true;
               'pf-item',
               'peek__item',
               treatmentOf(item) === 'mark' && 'pf-item--mark',
-              hero && 'pf-item--hero',
               inset && 'peek__item--inset',
             ]}
           >

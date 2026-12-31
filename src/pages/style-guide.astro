@@ -368,8 +368,7 @@ const blockFixtures = [
             {
               _type: 'mediaVideo',
               _key: 'a',
-              videoFile: {asset: {url: uploaded.mp4}},
-              videoWebm: uploaded.webm ? {asset: {url: uploaded.webm}} : undefined,
+              videoSrc: uploaded.mp4,
               videoPlayback: 'autoplay',
               caption:
                 'Autoplay: muted, looping, no player script. With "reduce motion" on it holds still and the pill reads Play - that is the setting working, not a failure.',
@@ -377,7 +376,7 @@ const blockFixtures = [
             {
               _type: 'mediaVideo',
               _key: 'b',
-              videoFile: {asset: {url: uploaded.mp4}},
+              videoSrc: uploaded.mp4,
               videoPlayback: 'click',
               caption: 'Same file, click to play with the browser’s own controls',
             },

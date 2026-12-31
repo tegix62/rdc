@@ -3,7 +3,6 @@
   reference carries its own size and format (`image-<hash>-<w>x<h>-<ext>`),
   so neither a URL nor an aspect needs a query.
 */
-import {fileRefToUrl} from '../VideoPosterPicker'
 
 const IMAGE_REF = /^image-([a-f0-9]+)-(\d+)x(\d+)-(\w+)$/
 
@@ -38,7 +37,7 @@ export type VideoStill =
 export function videoStill(item: any, projectId: string, dataset: string): VideoStill {
   const poster = imageUrl(item?.videoPoster, projectId, dataset)
   if (poster) return {kind: 'image', url: poster}
-  const file = item?.videoSrc || (item?.videoFile?.asset?._ref && fileRefToUrl(item.videoFile.asset._ref, projectId, dataset))
+  const file = item?.videoSrc
   if (file) return {kind: 'frame', url: `${file}#t=0.1`}
   const still = providerStill(item?.url)
   if (still) return {kind: 'image', url: still}

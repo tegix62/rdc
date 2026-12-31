@@ -69,12 +69,12 @@ for (const d of where) out.push(`| ${d.title ?? '(untitled)'}${d._id.startsWith(
   NO page-builder blocks (src/pages/work/[slug].astro). Text only.
 */
 const legacy = await client.fetch(
-  `*[_type == "caseStudy" && (count(body) > 0 || count(servicesRendered) > 0 || count(merchGrid) > 0 || count(flyerGrid) > 0 || count(processGrid) > 0 || defined(filmEmbed) || defined(accentColor))]{_id, title, "slug": slug.current, pageType, "builderBlocks": count(sections), "body": count(body), "services": count(servicesRendered), "merch": count(merchGrid), "flyer": count(flyerGrid), "process": count(processGrid), "film": defined(filmEmbed), "accent": accentColor} | order(title)`,
+  `*[_type == "caseStudy" && (count(body) > 0 || count(servicesRendered) > 0 || count(merchGrid) > 0 || count(flyerGrid) > 0 || count(processGrid) > 0 || defined(accentColor))]{_id, title, "slug": slug.current, pageType, "builderBlocks": count(sections), "body": count(body), "services": count(servicesRendered), "merch": count(merchGrid), "flyer": count(flyerGrid), "process": count(processGrid), "accent": accentColor} | order(title)`,
 )
-out.push('', `## Projects holding legacy content (${legacy.length})`, '', '| project | address | type | page-builder blocks | body | services | merch | flyer | process | film | accent | legacy text and grids shown on the site? |', '|---|---|---|---|---|---|---|---|---|---|---|---|')
+out.push('', `## Projects holding legacy content (${legacy.length})`, '', '| project | address | type | page-builder blocks | body | services | merch | flyer | process | accent | legacy text and grids shown on the site? |', '|---|---|---|---|---|---|---|---|---|---|---|')
 for (const d of legacy) {
   const shown = d.pageType === 'Case Study' && !d.builderBlocks ? 'yes' : 'no (hidden)'
-  out.push(`| ${d.title ?? ''}${d._id.startsWith('drafts.') ? ' (draft)' : ''} | ${d.slug ?? ''} | ${d.pageType ?? ''} | ${d.builderBlocks ?? 0} | ${d.body ?? 0} | ${d.services ?? 0} | ${d.merch ?? 0} | ${d.flyer ?? 0} | ${d.process ?? 0} | ${d.film ? 'yes' : ''} | ${d.accent ?? ''} | ${shown} |`)
+  out.push(`| ${d.title ?? ''}${d._id.startsWith('drafts.') ? ' (draft)' : ''} | ${d.slug ?? ''} | ${d.pageType ?? ''} | ${d.builderBlocks ?? 0} | ${d.body ?? 0} | ${d.services ?? 0} | ${d.merch ?? 0} | ${d.flyer ?? 0} | ${d.process ?? 0} | ${d.accent ?? ''} | ${shown} |`)
 }
 
 /*
@@ -82,7 +82,7 @@ for (const d of legacy) {
   its link, whether it is a self-hosted file, whether it has a poster. Text only.
 */
 const vids = await client.fetch(
-  `*[_type in ["caseStudy", "page", "blogPost"] && !(_id in path("drafts.**"))]{title, "v": coalesce(sections, body)[_type == "mediaRowSection"].items[_type == "mediaVideo"]{url, videoSrc, "file": defined(videoFile), "poster": defined(videoPoster.asset), "caption": pt::text(caption)}}[count(v) > 0]`,
+  `*[_type in ["caseStudy", "page", "blogPost"] && !(_id in path("drafts.**"))]{title, "v": coalesce(sections, body)[_type == "mediaRowSection"].items[_type == "mediaVideo"]{url, videoSrc, "poster": defined(videoPoster.asset), "caption": pt::text(caption)}}[count(v) > 0]`,
 )
 out.push('', '## Videos in media rows', '', '| document | caption | link | self-hosted | file | poster |', '|---|---|---|---|---|---|')
 for (const d of vids) for (const v of d.v ?? []) out.push(`| ${d.title ?? ''} | ${(v.caption ?? '').slice(0, 40)} | ${v.url ?? ''} | ${v.videoSrc ?? ''} | ${v.file ? 'yes' : ''} | ${v.poster ? 'yes' : ''} |`)

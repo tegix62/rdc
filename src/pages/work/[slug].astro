@@ -59,20 +59,6 @@ const bandStyle = caseStudy.accentColor
   : undefined;
 
 /*
-  The film embed, resolved in advance.
-
-  `filmEmbed` is declared as a url but one migrated document holds an OBJECT,
-  which is truthy - so the block below rendered its frame, `Video` correctly
-  declined to render anything inside a frame it could not fill, and
-  /work/two-point-oh shipped an empty bordered gap. The build has been logging
-  `[Video] "[object Object]"` about it on every run.
-
-  Gating on the resolved URL instead of on the raw field means an unusable value
-  produces no block at all, which is the right amount of page for no video.
-*/
-const filmEmbed = embedUrl(caseStudy.filmEmbed);
-
-/*
   `oneLineSummary` was the whole meta description, and it is empty on most of
   the 13 projects - so those pages fell through to Layout's default and shipped
   "Rumeau Design Co" as the description of every one of them. The fallback chain
@@ -344,21 +330,6 @@ const markStyle =
       )}
     </div>
   </section>
-
-  {/*
-    Film Embed was likewise dead. It sits after the identity block so a case
-    study can lead with its story and then show the film, rather than
-    competing with the hero for the top of the page.
-  */}
-  {filmEmbed && (
-    <div class="work-section work-section--video">
-      <div class="work-video-frame">
-        {/* Through Video for the same reason as everything else: the 640 KB of
-            player script waits for someone to actually want it. */}
-        <Video url={filmEmbed} title={`${caseStudy.title} film`} width={1600} />
-      </div>
-    </div>
-  )}
 
   {caseStudy.sections?.length > 0 ? (
     <div class="work-band full-bleed" style={bandStyle}>

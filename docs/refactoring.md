@@ -99,7 +99,8 @@ Small: about one sitting. Medium: a few. Large: a project of its own.
 
 **Start here next** (30 Dec, merged up to D3 and D8):
 
-1. D12 (small), then D9, D11 and D10.
+1. D9, then D11 and D10.
+2. Found 31 Dec: a post laid out in boxes (`LayoutPost.astro`) does not use the alt text written on the picture itself; its pictures go out with none.
 
 Ask Chris before doing: D15 (the three tap cases).
 Not yet checked by eye: that "+ Create" and search are gone in the real Studio. /video's words move to the middle
@@ -118,7 +119,7 @@ column on a computer only when a change to /video is published.
 | D9 | **Some Pages entries do not look like the page.** Portfolio, Merchfolio and Collage draw their grids or series outside Pages, so what you see while editing is not the live page. | The live page | Draw those parts in Pages, at least as a still; headings typed on the page. | Medium |
 | D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
 | D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, the small add chooser, a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
-| D12 | **Fields that do nothing or duplicate a newer one, still in the forms:** "Video further down the page"; "Upload through Sanity" MP4 and WebM; per-picture Alt text; "Hero Tile". None is filled on any published page or piece. (Closing image went 31 Dec.) | The newer one | Delete the fields. | Small |
+| ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |
 | D13 | **Old second set of credits:** goes with D7. | | | Small |
 | ~~D14~~ | **Done 31 Dec:** /merchfolio is gone; its address goes to Portfolio's merch view. | | | |
 | D15 | **Pages and posts still answer a tap differently** in three rare cases (the questions under M6). Posts on the preview also set their paragraphs differently from the live site (a trial waiting on you). | Pages' way; you judge the trial | Your answer. | Small |

@@ -39,7 +39,7 @@ const outfile = await buildTo('peek-grid', 'queries.mjs', {
     'import.meta.env.PUBLIC_SANITY_STUDIO_URL': '"https://example.sanity.studio"',
   },
 })
-const {fitToRows, cellsUsedBy, PEEK_COLUMNS, displayedRef} = await import(outfile)
+const {fitToRows, PEEK_COLUMNS, displayedRef} = await import(outfile)
 
 /*
   Tiles carry a real image reference, because the duplicate rules compare on the
@@ -49,27 +49,15 @@ const {fitToRows, cellsUsedBy, PEEK_COLUMNS, displayedRef} = await import(outfil
 */
 const img = (ref) => ({asset: {_ref: `image-${ref}-800x800-webp`}})
 const tile = (id, ref = id) => ({_id: id, title: id, thumbnail: img(ref)})
-const hero = (id, ref = id) => ({_id: id, title: id, thumbnail: img(ref), heroTile: true})
 const list = (n, make = tile) => Array.from({length: n}, (_, i) => make(`t${i}`))
 const ids = (arr) => arr.map((t) => t._id).join(',')
 
 check('the grid is four columns', PEEK_COLUMNS === 4, String(PEEK_COLUMNS))
 
-// --- counting cells ----------------------------------------------------------
-check('a plain tile is one cell', cellsUsedBy([tile('a')]) === 1)
-check('a hero tile is two cells', cellsUsedBy([hero('a')]) === 2)
-check('mixed', cellsUsedBy([tile('a'), hero('b'), tile('c')]) === 4)
-
 // --- already full ------------------------------------------------------------
 const four = list(4)
 check('four tiles are left alone', fitToRows(four, list(4)) === four, 'no filler added')
 check('eight tiles are left alone', fitToRows(list(8), list(4)).length === 8)
-// Two heroes and four plain tiles is 8 cells - full, despite being 6 items.
-check(
-  'a full row counted in CELLS, not items, is left alone',
-  fitToRows([hero('h1'), hero('h2'), ...list(4)], list(4)).length === 6,
-)
-
 // --- the actual case ---------------------------------------------------------
 /*
   Five case studies, four columns. One orphan. With children available it should
@@ -77,7 +65,7 @@ check(
 */
 const five = list(5)
 const filled = fitToRows(five, [tile('c1'), tile('c2'), tile('c3'), tile('c4')])
-check('five tiles are topped up to a whole row', cellsUsedBy(filled) % 4 === 0, `${cellsUsedBy(filled)} cells`)
+check('five tiles are topped up to a whole row', filled.length % 4 === 0, `${filled.length} tiles`)
 check('the five originals are all kept', five.every((t) => filled.includes(t)))
 check('only the shortfall is added, not everything offered', filled.length === 8, ids(filled))
 
@@ -87,11 +75,11 @@ check('only the shortfall is added, not everything offered', filled.length === 8
   ragged one, and "All work" sits right beside the heading.
 */
 const trimmed = fitToRows(list(5), [tile('c1')])
-check('with too little filler it trims to a whole row', cellsUsedBy(trimmed) === 4, `${cellsUsedBy(trimmed)} cells`)
+check('with too little filler it trims to a whole row', trimmed.length === 4, `${trimmed.length} tiles`)
 check('trimming drops from the END', ids(trimmed) === 't0,t1,t2,t3', ids(trimmed))
 
 const noFiller = fitToRows(list(6), [])
-check('six with no filler trims to four', cellsUsedBy(noFiller) === 4, `${cellsUsedBy(noFiller)} cells`)
+check('six with no filler trims to four', noFiller.length === 4, `${noFiller.length} tiles`)
 
 /*
   Fewer items than one row must NOT be trimmed to nothing. An empty grid is the
@@ -103,34 +91,6 @@ check('three with no filler is kept, not trimmed away', three.length === 3, `${t
 const one = fitToRows(list(1), [])
 check('a single tile survives', one.length === 1)
 check('an empty list stays empty', fitToRows([], []).length === 0)
-
-// --- hero tiles as filler ----------------------------------------------------
-/*
-  A hero would use two cells and overshoot the row it is meant to complete,
-  turning a 1-cell gap into a 1-cell overflow - the same ragged row, one row
-  later.
-*/
-// Seven tiles, so the shortfall is exactly 1 and there IS a usable filler -
-// the case that actually distinguishes "skips the hero" from "gave up and
-// trimmed". My first version of this used five tiles, where the shortfall is 3
-// and one filler can never be enough, so it trimmed and the check passed for
-// the wrong reason.
-const heroFiller = fitToRows(list(7), [hero('h1'), tile('c1')])
-check('a hero is never used as filler', cellsUsedBy(heroFiller) === 8, `${cellsUsedBy(heroFiller)} cells`)
-check(
-  'the plain tile behind it is used instead',
-  heroFiller.some((t) => t._id === 'c1') && !heroFiller.some((t) => t._id === 'h1'),
-  ids(heroFiller),
-)
-// And with ONLY a hero on offer there is nothing usable, so it trims.
-const onlyHero = fitToRows(list(7), [hero('h1')])
-check('with only a hero offered it trims instead', cellsUsedBy(onlyHero) === 4, `${cellsUsedBy(onlyHero)} cells`)
-
-// --- heroes among the items --------------------------------------------------
-// One hero + four plain = 6 cells, so the shortfall is 2, not 3.
-const withHero = fitToRows([hero('h1'), ...list(4)], [tile('c1'), tile('c2'), tile('c3')])
-check('a hero in the list is counted as two cells', cellsUsedBy(withHero) === 8, `${cellsUsedBy(withHero)} cells`)
-check('so only two fillers are added', withHero.length === 7, ids(withHero))
 
 // --- filler must not repeat what is already on the grid ----------------------
 /*
@@ -150,7 +110,7 @@ check(
   !filledSafely.includes(dupImage),
   ids(filledSafely),
 )
-check('and the row is still filled from what is left', cellsUsedBy(filledSafely) === 8, `${cellsUsedBy(filledSafely)} cells`)
+check('and the row is still filled from what is left', filledSafely.length === 8, `${filledSafely.length} tiles`)
 
 // Two candidates carrying one picture: at most one may be used.
 const twinA = {_id: 'twin1', title: 'twin1', thumbnail: img('monogram')}

@@ -209,9 +209,6 @@ export default defineType({
       and a poor showcase: it puts whatever was uploaded last in front of a
       client instead of whatever is strongest. So this is a picker, and the
       recency fallback only runs while it is empty, so the grid is never blank.
-
-      Tiles marked "Hero tile" span two columns here exactly as they do on the
-      Portfolio page - same field, same meaning, so nothing has to be set twice.
     */
     /*
       THE CASE STUDY ROW - a plain row of 3 to 5 case studies right under the
@@ -239,8 +236,7 @@ export default defineType({
       group: 'homepage',
       description:
         'Currently EMPTY, so the homepage is falling back to most-recently-' +
-        'added work. Pick tiles here and it shows exactly these, in this order. ' +
-        'Mark a tile "Hero Tile" on the tile itself to make it span two columns.',
+        'added work. Pick tiles here and it shows exactly these, in this order.',
       components: {input: WorkGridInput},
       of: [{type: 'reference', to: [{type: 'caseStudy'}]}],
       validation: (Rule) =>

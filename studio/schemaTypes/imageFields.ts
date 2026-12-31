@@ -62,30 +62,6 @@ const deliveryFieldset = (tile: boolean) => ({
 })
 
 /*
-  First in the list so it is the first thing you see after choosing a file,
-  rather than buried under the technical toggles.
-
-  No image field on this site had one until recently - and Sections.astro was
-  reading `section.alt` on Full Image, a field that never existed, so every
-  image in every case study shipped with alt="". That is a page of portfolio
-  work that screen readers describe as nothing at all, and that image search
-  cannot read either.
-
-  Deliberately not required: a decorative texture or a background slab is
-  better with an empty alt than with a made-up description, and forcing the
-  field would just train you to type junk.
-*/
-const altField = defineField({
-  name: 'alt',
-  title: 'Alt text',
-  type: 'string',
-  description:
-    'What this image shows, for screen readers and image search. Describe ' +
-    'the work, not the file - "Hug a Mug wordmark in cream on a green mug" ' +
-    'rather than "logo.png". Leave blank if the image is purely decorative.',
-})
-
-/*
   OFF by default, as of 3 October. It was on, and that was a deliberate
   decision: Chris optimises his own files and would rather the CDN left them
   alone than second-guess him. The reasoning was never wrong - the default
@@ -198,7 +174,7 @@ const boxFitField = defineField({
 })
 
 /** Alt text, plus compression behind a collapsed panel. The default. */
-export const imageFields = [altField, noRecompressField]
+export const imageFields = [noRecompressField]
 
 /*
   The same, plus the print-mode treatment.
@@ -214,10 +190,10 @@ export const imageFields = [altField, noRecompressField]
   of a tile - asking how to auto-threshold an image that was thresholded by
   hand. That one was worse than merely useless.
 */
-export const tileImageFields = [altField, noRecompressField, inkModeField]
+export const tileImageFields = [noRecompressField, inkModeField]
 
 /** A blog body picture: the default, plus how it sits in a layout box. */
-export const blogImageFields = [altField, noRecompressField, boxFitField]
+export const blogImageFields = [noRecompressField, boxFitField]
 
 /*
   Builds an image field with the above already wired in, so a new image field

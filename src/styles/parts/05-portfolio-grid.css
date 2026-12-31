@@ -480,44 +480,6 @@
   width: calc(var(--pf-col-w, 16.666%) * 2);
 }
 
-/*
-  Hero tile: two columns wide, permanently.
-
-  Selecting one deliberately does NOT grow it. It is already at the expanded
-  width, so this rule mostly just pins that - but stating it explicitly means a
-  future change to the expanded width cannot start making hero tiles jump. The
-  tile already has the presence; growing on click would be movement for its own
-  sake, which is what made the old grid feel unruly.
-
-  The landscape crop lives in portfolio.astro, not here: it is done at the image
-  level so the CDN delivers an actually-landscape file rather than a portrait
-  one squashed by CSS.
-*/
-.pf-item--hero,
-.pf-item--hero.is-expanded {
-  width: calc(var(--pf-col-w, 16.666%) * 2);
-}
-
-/*
-  The landscape shape, held in CSS rather than left to the CDN.
-
-  The crop is normally baked into the file at build time - but an image marked
-  "serve exactly as uploaded" cannot be cropped at all, because cropping needs a
-  transform and pass-through sends none. Those images arrived at their own
-  aspect and a hero tile silently stopped being landscape. With "serve exactly
-  as uploaded" now the default for new images, that would have become the usual
-  case rather than the exception.
-
-  So the tile enforces its own shape. `cover` centre-crops in the browser, which
-  ignores the hotspot - the trade for a grid that holds together whatever the
-  compression setting says. Turn pass-through off on an image whose framing
-  matters and the CDN does it properly, hotspot and all.
-*/
-.pf-item--hero .pf-item__img {
-  aspect-ratio: 12 / 5;
-  object-fit: cover;
-}
-
 .pf-item--focus .pf-item__frame {
   outline: 2px solid var(--color-navy);
   outline-offset: -2px;
@@ -630,10 +592,6 @@
   width: calc(var(--pf-col-w) * 2);
 }
 
-.pf-grid.is-cluster .pf-item--hero {
-  width: calc(var(--pf-col-w) * 4);
-}
-
 /* A capped picture keeps its shape: the All grid's pictures have no fit of their own. */
 .pf-grid.is-cluster .pf-item.is-expanded .pf-item__img {
   object-fit: contain;
@@ -656,8 +614,7 @@
   width: var(--pf-col-w);
 }
 
-.pf-grid.is-merch-view .pf-item,
-.pf-grid.is-merch-view .pf-item--hero {
+.pf-grid.is-merch-view .pf-item {
   width: calc(var(--pf-col-w) * 2);
 }
 
@@ -680,8 +637,7 @@
   }
 }
 
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-expanded,
-:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item--hero.is-expanded {
+:is(.pf-grid.is-merch-view, .pf-grid.is-cluster) .pf-item.is-expanded {
   /* --pf-open-span: set by the gather - four of ten here, six of fourteen in
      the All grid's shared gather (eight for a wide piece), the whole width
      on a phone. */
@@ -1516,12 +1472,6 @@
 .peek__item .pf-item__img {
   aspect-ratio: 1;
   object-fit: cover;
-}
-
-.peek__item.pf-item--hero { grid-column: span 2; }
-
-.peek__item.pf-item--hero .pf-item__img {
-  aspect-ratio: 3 / 2;
 }
 
 /*

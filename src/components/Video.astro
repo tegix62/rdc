@@ -28,12 +28,8 @@ import {youTubePoster} from '../lib/youtubePoster';
 import Img from './Img.astro';
 
 interface Props {
-  /** A YouTube or Vimeo link. Ignored when a file is present. */
+  /** A YouTube or Vimeo link. Ignored when videoSrc is present. */
   url?: string | null;
-  /** Uploaded MP4, as resolved from Sanity (`videoFile{asset->{url}}`). */
-  file?: {asset?: {url?: string}} | null;
-  /** Uploaded WebM. Offered before the MP4, being usually smaller. */
-  webm?: {asset?: {url?: string}} | null;
   /** Direct URL to a hosted video file (R2, CDN). */
   videoSrc?: string | null;
   poster?: any;
@@ -63,8 +59,6 @@ interface Props {
 
 const {
   url,
-  file,
-  webm,
   poster,
   posterField,
   playback = 'click',
@@ -75,12 +69,10 @@ const {
   class: className,
 } = Astro.props;
 
-const mp4 = file?.asset?.url ?? null;
-const webmUrl = webm?.asset?.url ?? null;
 const directUrl = typeof Astro.props.videoSrc === 'string' ? Astro.props.videoSrc : null;
 const directType = directUrl?.endsWith('.webm') ? 'video/webm' : directUrl?.endsWith('.mov') ? 'video/quicktime' : directUrl ? 'video/mp4' : null;
 const forceMuted = Boolean(Astro.props.muted);
-const selfHosted = Boolean(mp4 || webmUrl || directUrl);
+const selfHosted = Boolean(directUrl);
 const autoplay = selfHosted && playback === 'autoplay';
 const posterPlay = playback === 'poster';
 // Only 'none' does nothing, and only 'poster' playback has a poster element
@@ -196,8 +188,6 @@ const hasPoster = Boolean(posterUrl);
       aria-label={title}
     >
       {directUrl && <source src={directUrl} type={directType!} />}
-      {webmUrl && <source src={webmUrl} type="video/webm" />}
-      {mp4 && <source src={mp4} type="video/mp4" />}
     </video>
     <button type="button" class="video__back" data-video-back hidden aria-label="Back to poster">
       <span class="video__back-icon" aria-hidden="true">&times;</span>
@@ -219,8 +209,6 @@ const hasPoster = Boolean(posterUrl);
       aria-label={title}
     >
       {directUrl && <source src={directUrl} type={directType!} />}
-      {webmUrl && <source src={webmUrl} type="video/webm" />}
-      {mp4 && <source src={mp4} type="video/mp4" />}
     </video>
 
     {autoplay && (

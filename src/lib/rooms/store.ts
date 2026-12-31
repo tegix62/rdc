@@ -10,7 +10,7 @@
 */
 import {derivedToken, hashToken, newToken} from './tokens.ts';
 import {parseDeck, validateDeck, validateLabels, validateLayout} from './deckData.ts';
-import {defaultOrder, parseBlocks, cleanHand, validateBlocks, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
+import {defaultOrder, parseBlocks, cleanHand, validateBlocks, stripCoverTitle, validateSetups, type BlockSpec, type Setup} from './deck/blocks.ts';
 import {layoutOf} from './deck/steer.ts';
 import {validateSuggestions} from './deck/suggestions.ts';
 
@@ -132,7 +132,7 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   if ('project_start' in patch) patch = {...patch, project_start: cleanDate(patch.project_start, 'The start date')};
   if ('labels_json' in patch) patch = {...patch, labels_json: validateLabels(String(patch.labels_json))};
   if ('deck_json' in patch) patch = {...patch, deck_json: validateDeck(String(patch.deck_json), {partial: false})};
-  if ('order_json' in patch) patch = {...patch, order_json: patch.order_json === '' ? '' : validateBlocks(String(patch.order_json))};
+  if ('order_json' in patch) patch = {...patch, order_json: patch.order_json === '' ? '' : JSON.stringify(stripCoverTitle(JSON.parse(validateBlocks(String(patch.order_json)))))};
   await db
     .prepare(`UPDATE rooms SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
     .bind(...keys.map((k) => (patch as any)[k]), id)
@@ -590,6 +590,32 @@ export async function deleteDraftQuestion(db: D1Like, noteId: number): Promise<v
   ]);
 }
 
+/** A question's wording, typed on the page. Until the update is sent: after that the client may have answered it. */
+export async function rewordQuestion(db: D1Like, noteId: number, body: string): Promise<void> {
+  if (!body.trim()) fail('body is required');
+  const n = await db
+    .prepare(
+      `SELECT n.id FROM room_notes n JOIN room_updates u ON u.id = n.update_id
+       WHERE n.id = ? AND n.is_question = 1 AND n.answer IS NULL AND u.status = 'draft'
+         AND NOT EXISTS (SELECT 1 FROM room_notes s WHERE s.supersedes_id = n.id)`,
+    )
+    .bind(noteId)
+    .first();
+  if (!n) fail('Only an unanswered question on a draft can be reworded.');
+  await db.prepare('UPDATE room_notes SET body = ? WHERE id = ?').bind(body.trim(), noteId).run();
+}
+
+/** A final file's name as the client sees and downloads it. The ending it came with stays. */
+export async function renameFile(db: D1Like, itemId: number, name: string): Promise<void> {
+  const item = await getItem(db, itemId);
+  if (!item || item.deleted || item.kind !== 'file') fail('Only a final file can be renamed.');
+  let caption = name.trim().slice(0, 160);
+  if (!caption) fail('a file needs a name');
+  const ending = item!.caption?.match(/\.[a-z0-9]{1,8}$/i)?.[0];
+  if (ending && !caption.toLowerCase().endsWith(ending.toLowerCase())) caption += ending;
+  await db.prepare('UPDATE room_items SET caption = ? WHERE id = ?').bind(caption, itemId).run();
+}
+
 export async function setNoteStatus(db: D1Like, noteId: number, status: 'open' | 'addressed'): Promise<void> {
   if (status !== 'open' && status !== 'addressed') fail('invalid status');
   const n = await getNote(db, noteId);
@@ -780,6 +806,7 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?:
     const status = room?.status === 'closed' ? 'closed' : room?.status === 'pitch' ? 'pitch' : 'active';
     blocksJson = JSON.stringify(own ?? defaultOrder(status));
   }
+  blocksJson = JSON.stringify(stripCoverTitle(parseBlocks(blocksJson!) ?? []));
   let hand: ReturnType<typeof cleanHand>;
   if (input.hand !== undefined) {
     try {

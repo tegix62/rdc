@@ -150,7 +150,7 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   }, [phone, onKey])
 
   const shownCtx = phone && only != null ? {...ctx, updates: ctx.updates.filter((u) => u.number === only)} : ctx
-  const mark = (doc: Document) => (phone ? markPhoneWords(doc, shownCtx) : markPageWords(doc, pages, ctx))
+  const mark = (doc: Document) => (phone ? markPhoneWords(doc, shownCtx, words) : markPageWords(doc, pages, ctx, words))
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
     return <DeckFrame key="phone" data="preview" words={words} mark={mark} hold={hold} html={`<div class="room-phone">${renderPhone(shownCtx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}

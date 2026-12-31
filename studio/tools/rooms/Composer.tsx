@@ -17,7 +17,7 @@ import {createPortal} from 'react-dom'
 import {IconButton} from '../button'
 import {isNarrow, useNarrow} from './narrow'
 import {Box, Flex, Text} from '@sanity/ui'
-import {parseBlocks, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {parseBlocks, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx} from '../../../src/lib/rooms/deck/fromView'
 import {layoutOf} from '../../../src/lib/rooms/deck/steer'
@@ -25,6 +25,7 @@ import {withoutBlock, type Rect} from '../../../src/lib/rooms/deck/elements'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import {waiting, type Fields} from './keptChanges'
 import {ownUploads, useJobAt, type Added as Uploaded, type Job} from './uploadJob'
+import {LABEL_MAX, type LabelKey} from '../../../src/lib/rooms/deckData'
 import type {WordsAt} from './previewWords'
 import {ALWAYS, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
 import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
@@ -84,7 +85,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
 
   const u = useUpdate({env, roomId, updateId, clientState})
-  const {full, upd, view, d, dRef, tpl, saved, setSaved, commit, reload, undo, redo, canUndo, canRedo} = u
+  const {full, upd, view, d, dRef, tpl, saved, setSaved, commit, direct, reload, undo, redo, canUndo, canRedo} = u
 
   const deckDraft = useMemo(() => {
     if (!d || !upd) return null
@@ -151,17 +152,41 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   }
 
   /* typing on the preview: one change, through commit, when it stops (Undo, saving and Send changes as for the panel) */
+  const questionOf = (at: WordsAt) => full.notes.find((n) => n.id === Number(at.split(':')[1]))
+  const fileOf = (at: WordsAt) => full.items.find((i) => !i.deleted && i.kind === 'file' && i.number === Number(at.split(':')[1]))
   const stored = (at: WordsAt, f: Fields = dRef.current!): string => {
     if (at === 'words' || at === 'next') return f[at]
-    const [, id, key] = at.split(':')
-    return f.blocks.find((b) => b.id === id)?.[key as 'heading' | 'text'] ?? ''
+    const [kind, id, key] = at.split(':')
+    if (kind === 'question') return questionOf(at)?.body ?? ''
+    if (kind === 'file') { const x = fileOf(at); return x ? x.caption || String(x.number) : '' }
+    const b = f.blocks.find((x) => x.id === id)
+    if (kind === 'title') return b?.heading ?? ''
+    if (kind === 'word') return b?.words?.[key as LabelKey] ?? ''
+    return b?.[key as 'heading' | 'text'] ?? ''
   }
   const shown = (at: WordsAt) => (typedNow?.at === at ? typedNow.value : stored(at, d))
+  /** a question's words can change until it is sent or answered */
+  const editable = (at: WordsAt) => !at.startsWith('question:') || (upd.status !== 'published' && !questionOf(at)?.answer)
   const typedOnPage = (at: WordsAt, value: string) => {
     if (value === stored(at)) return
     if (at === 'words' || at === 'next') return void commit({[at]: value})
-    const [, id, key] = at.split(':')
-    void commit({blocks: dRef.current!.blocks.map((b) => (b.id === id ? {...b, [key]: value} : b))})
+    const [kind, id, key] = at.split(':')
+    // a question and a file are not part of the update's own fields: they change at once, and emptied they stay as they were
+    if (kind === 'question') { const q = questionOf(at); return void (q && value.trim() && direct(() => api(`/notes/${q.id}`, {method: 'PATCH', json: {body: value}}))) }
+    if (kind === 'file') { const x = fileOf(at); return void (x && value.trim() && direct(() => api(`/items/${x.id}`, {method: 'PATCH', json: {caption: value}}))) }
+    const change = (b: BlockSpec): BlockSpec => {
+      if (kind === 'title') { const {heading: _h, ...rest} = b; return value.trim() ? {...rest, heading: value.trim().slice(0, TITLE_MAX)} : rest }
+      if (kind === 'word') {
+        const {words: was, ...rest} = b
+        const words = {...was}
+        const typed = value.trim().slice(0, LABEL_MAX)
+        if (typed) words[key as LabelKey] = typed
+        else delete words[key as LabelKey]
+        return Object.keys(words).length ? {...rest, words} : rest
+      }
+      return {...b, [key]: value}
+    }
+    void commit({blocks: dRef.current!.blocks.map((b) => (b.id === id ? change(b) : b))})
   }
 
   const live = full.items.filter((i) => !i.deleted)
@@ -206,7 +231,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {(!narrow || pane === 'preview') && (
       <PreviewPane env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={sketches} disclaimer={disclaimer}
         narrow={narrow} phone={phone} setPhone={setPhone} fmt={fmt} setFmt={setFmt} lines={lines} setLines={setLines} wide={wide} setWide={setWide} onlyOne={onlyOne} addNote={addNote} chooser={chooser}
-        imagePlace={imagePlace} imageUp={imageUp} imageInput={imageInput} imageRect={imageRect} imageCell={imageCell} begin={begin} stored={stored} setTyped={setTypedNow} typedOnPage={typedOnPage}
+        imagePlace={imagePlace} imageUp={imageUp} imageInput={imageInput} imageRect={imageRect} imageCell={imageCell} begin={begin} stored={stored} editable={editable} setTyped={setTypedNow} typedOnPage={typedOnPage}
         phoneSel={phoneSel} setPhoneSel={setPhoneSel} setSel={setSel} setArmClosed={setArmClosed} setArmSel={setArmSel} setAddNote={setAddNote} setChooser={setChooser}
         onWordsInForm={(block) => { setWordsFor(block); setPane('form') }} publish={publish} />
       )}

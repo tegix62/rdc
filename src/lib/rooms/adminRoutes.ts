@@ -319,6 +319,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         await S.deleteItem(db, item.id);
         return json(200, {ok: true});
       }
+      if (p.length === 2 && m === 'PATCH') {
+        await S.renameFile(db, item.id, String((await sent('caption')) ?? ''));
+        return json(200, {ok: true});
+      }
       if (p[2] === 'client' && m === 'PUT') {
         const client = (await request.formData()).get('client');
         if (!(client instanceof File)) return json(400, {error: 'client file required'});
@@ -375,6 +379,10 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
     }
     if (p[0] === 'notes' && p.length === 2 && m === 'DELETE') {
       await S.deleteDraftQuestion(db, id(p[1]));
+      return json(200, {ok: true});
+    }
+    if (p[0] === 'notes' && p.length === 2 && m === 'PATCH') {
+      await S.rewordQuestion(db, id(p[1]), String((await sent('body')) ?? ''));
       return json(200, {ok: true});
     }
     if (p[0] === 'notes' && p.length === 3 && m === 'POST') {

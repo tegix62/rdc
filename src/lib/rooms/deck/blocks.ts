@@ -19,7 +19,7 @@ export type BlockSpec = {
   own?: boolean;
   /** wording for this block's own fields */
   words?: Partial<Record<LabelKey, string>>;
-  /** a note's heading and text */
+  /** a note's heading and text; on the cover, this update's own title (none: the company or the stage, as dealt) */
   heading?: string;
   text?: string;
 };
@@ -49,6 +49,7 @@ const TYPES = Object.keys(WORDING) as BlockType[];
 export const REPEATABLE: BlockType[] = ['note', 'newpage'];
 export const MAX_BLOCKS = 60;
 export const NOTE_MAX = 2000;
+export const TITLE_MAX = 80;
 
 // Questions first: what the client must answer sits right under the cover (spec 2026-12-09, "For you").
 const ACTIVE: BlockType[] = ['cover', 'questions', 'video', 'words', 'set', 'board', 'media', 'quote', 'asked', 'agreed', 'files', 'ask', 'progress', 'next'];
@@ -104,6 +105,11 @@ export function validateBlocks(json: string): string {
       const w = wordingOf(b.type, raw.words);
       if (w && Object.keys(w).length) b.words = w;
     }
+    if (b.type === 'cover' && raw.heading !== undefined) {
+      if (typeof raw.heading !== 'string') throw new Error('A cover title must be text.');
+      if (raw.heading.trim().length > TITLE_MAX) throw new Error(`A cover title is at most ${TITLE_MAX} characters.`);
+      if (raw.heading.trim()) b.heading = raw.heading.trim();
+    }
     if (b.type === 'note') {
       for (const f of ['heading', 'text'] as const) {
         const v = raw[f];
@@ -132,6 +138,7 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
     if (raw.own === true) b.own = true;
     const w = raw.words === undefined ? null : wordingOf(b.type, raw.words);
     if (w && Object.keys(w).length) b.words = w;
+    if (b.type === 'cover' && typeof raw.heading === 'string' && raw.heading.trim()) b.heading = raw.heading.trim().slice(0, TITLE_MAX);
     if (b.type === 'note') {
       if (typeof raw.heading === 'string') b.heading = raw.heading.slice(0, NOTE_MAX);
       if (typeof raw.text === 'string') b.text = raw.text.slice(0, NOTE_MAX);
@@ -190,9 +197,20 @@ export function validateSetups(input: unknown): string {
   return JSON.stringify(out);
 }
 
+/** A cover title is one update's: nothing that starts another update carries it on. */
+export function stripCoverTitle(blocks: BlockSpec[]): BlockSpec[] {
+  return blocks.map((b) => {
+    if (b.type !== 'cover') return b;
+    const {heading: _h, ...rest} = b;
+    return rest;
+  });
+}
+/** This update's own cover title, if it has one. */
+export const coverTitle = (blocks: BlockSpec[] | null | undefined): string | undefined => blocks?.find((b) => b.type === 'cover')?.heading;
+
 /** A setup is shared by every room made from the template, so it keeps where a note sits but not what it says. */
 export function stripNotes(blocks: BlockSpec[]): BlockSpec[] {
-  return blocks.map((b) => {
+  return stripCoverTitle(blocks).map((b) => {
     if (b.type !== 'note') return b;
     const {heading: _h, text: _t, ...rest} = b;
     return rest;

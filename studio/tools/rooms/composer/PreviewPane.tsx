@@ -32,7 +32,7 @@ import type {Env} from './types'
 import type {Update} from './useUpdate'
 import {rand, type Chosen, type pageEdits} from './pageEdits'
 
-export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, wide, setWide, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, onWordsInForm, publish}: {
+export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, wide, setWide, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, onWordsInForm, publish}: {
   env: Env
   u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   pe: ReturnType<typeof pageEdits>
@@ -45,7 +45,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
   imagePlace: {roomId: number; updateId: number; slot: 'image'}; imageUp: Job | null
   imageInput: MutableRefObject<HTMLInputElement | null>; imageRect: MutableRefObject<Rect | undefined>; imageCell: MutableRefObject<boolean>
   begin: MutableRefObject<{at: `note:${string}:heading` | null}>
-  stored: (at: WordsAt) => string; setTyped: (t: {at: WordsAt; value: string} | null) => void; typedOnPage: (at: WordsAt, value: string) => void
+  stored: (at: WordsAt) => string; editable: (at: WordsAt) => boolean; setTyped: (t: {at: WordsAt; value: string} | null) => void; typedOnPage: (at: WordsAt, value: string) => void
   phoneSel: string | null; setPhoneSel: (id: string | null) => void
   setSel: (i: number) => void; setArmClosed: (v: boolean) => void; setArmSel: (i: number) => void; setAddNote: (v: string) => void; setChooser: (c: Chosen | null) => void
   onWordsInForm: (block: string) => void; publish: () => unknown
@@ -102,7 +102,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
         }} />
       {/* a tap beside the phone's preview puts the picked block down, as one in it off any block does */}
       <Box padding={2} onClick={(e) => { if (phone && e.target === e.currentTarget) setPhoneSel(null) }}>
-      <Preview words={{source: stored, type: (at, value) => setTyped(value === null ? null : {at, value}), done: typedOnPage, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
+      <Preview words={{source: stored, type: (at, value) => setTyped(value === null ? null : {at, value}), done: typedOnPage, editable, begin: begin.current}} phoneEdit={phone ? {selected: phoneSel && phoneIds.includes(phoneSel) ? phoneSel : null, onSelect: setPhoneSel, canMove: (id) => blocks.find((b) => b.id === id)?.type !== 'cover', onMove: movePhone} : null} ctx={ctx} pages={pages} phone={phone} compact={narrow} lines={lines} lattice={lattice} blob={env.blob} roomSlug={full.room.slug} edit={phone ? null : edit} selected={at} onSelect={(i) => { setSel(i); const id = pages[i] && pageBlockIds(pages[i], blocks, layout)[0]; if (id) focusBlock(id) }} onPiece={onPiece} only={me.number} onMovePage={moveCurrentPage} onAddAfter={(i) => addPage(i)} />
       </Box>
       {phone && phoneSel && selSpec && selAt >= 0 && (
         <PhoneBlockBar key={phoneSel} foot={narrow} name={blockLabel(selSpec)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}

@@ -16,7 +16,7 @@ import {gatherFit, gatherLeadFit} from './gatherSet.ts';
 type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
 const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
 const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
-import {wordsOnCover, type BlockSpec} from './blocks.ts';
+import {coverTitle, wordsOnCover, type BlockSpec} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
@@ -289,7 +289,7 @@ function coverOf(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, seed: nu
   const r = rng(seed);
   const top = r() < 0.5;
   const title = pick(r, ['company', 'phase'] as const);
-  const text = title === 'company' ? room.company : u.phase;
+  const text = coverTitle(u.blocks) ?? (title === 'company' ? room.company : u.phase);
   let small = settings.type !== 'display';
   let lines = Math.ceil(text.length / Math.floor(58 / (0.55 * 6.5)));
   if (!small && lines > 3) small = true;

@@ -54,7 +54,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {key !== 'other' && now(current)}
-      <RoomsTextArea fontSize={1} rows={3} aria-label={label} value={fields[key]} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, [key]: v})) }} />
+      <RoomsTextArea rows={3} aria-label={label} value={fields[key]} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, [key]: v})) }} />
     </Stack>
   )
 
@@ -65,7 +65,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
           <Stack gap={3}>
             <Text size={1} weight="semibold">Paste scope from contract</Text>
             <Text size={1} muted>Paste the scope section. You’ll see what it found and can change anything before it goes in the room. Prices and fees are kept out.</Text>
-            <RoomsTextArea fontSize={1} rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
+            <RoomsTextArea rows={10} aria-label="Contract scope" value={text} onChange={(e) => setText(e.currentTarget.value)} />
             <Flex gap={2} justify="flex-end">
               <RButton small onClick={onClose}>Cancel</RButton>
               <RButton small variant="primary" disabled={!text.trim()} onClick={read}>Read it</RButton>
@@ -80,7 +80,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
             {!room.project_start && (
               <Stack gap={2}>
                 <Text size={1} weight="medium">Project start date (optional, any format)</Text>
-                <RoomsTextInput fontSize={1} aria-label="Project start date" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
+                <RoomsTextInput aria-label="Project start date" value={start} onChange={(e) => setStart(e.currentTarget.value)} />
               </Stack>
             )}
             <Stack gap={2}>
@@ -90,10 +90,10 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
               {stages.map((s, i) => (
                 <Flex key={i} gap={2} align="center" data-proposed-stage>
                   <input type="checkbox" aria-label={`Use stage ${s.name}`} checked={s.on} onChange={(e) => set(i, {on: e.currentTarget.checked})} />
-                  <RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} name`} value={s.name} onChange={(e) => set(i, {name: e.currentTarget.value})} />
-                  <div style={{width: 56}}><RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} first week`} value={s.from} onChange={(e) => set(i, {from: e.currentTarget.value})} /></div>
-                  <div style={{width: 56}}><RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} last week`} value={s.to} onChange={(e) => set(i, {to: e.currentTarget.value})} /></div>
-                  <RoomsTextInput fontSize={1} aria-label={`Stage ${i + 1} what happens`} value={s.note} onChange={(e) => set(i, {note: e.currentTarget.value})} />
+                  <RoomsTextInput aria-label={`Stage ${i + 1} name`} value={s.name} onChange={(e) => set(i, {name: e.currentTarget.value})} />
+                  <div style={{width: 56}}><RoomsTextInput aria-label={`Stage ${i + 1} first week`} value={s.from} onChange={(e) => set(i, {from: e.currentTarget.value})} /></div>
+                  <div style={{width: 56}}><RoomsTextInput aria-label={`Stage ${i + 1} last week`} value={s.to} onChange={(e) => set(i, {to: e.currentTarget.value})} /></div>
+                  <RoomsTextInput aria-label={`Stage ${i + 1} what happens`} value={s.note} onChange={(e) => set(i, {note: e.currentTarget.value})} />
                 </Flex>
               ))}
             </Stack>
@@ -106,7 +106,7 @@ export function PasteScope({env, room, onClose, reload}: {env: Env; room: Record
             <Stack gap={2}>
               <Text size={1} weight="medium">Other notes</Text>
               <Text size={0} muted>Text it couldn’t place. Not saved; copy what you want somewhere first.</Text>
-              <RoomsTextArea fontSize={1} rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
+              <RoomsTextArea rows={3} aria-label="Other notes" value={fields.other} onChange={(e) => { const v = e.currentTarget.value; setFields((f) => ({...f, other: v})) }} />
             </Stack>
             <Flex gap={2} justify="flex-end">
               <RButton small onClick={onClose} disabled={busy}>Cancel</RButton>

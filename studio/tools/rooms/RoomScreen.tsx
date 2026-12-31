@@ -252,8 +252,8 @@ function AddPerson({onAdd}: {onAdd: (name: string, email: string) => void}) {
   const add = () => { if (!name.trim()) return; onAdd(name.trim(), email.trim()); setName(''); setEmail('') }
   return (
     <Flex gap={1} align="center" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); add() } }}>
-      <RoomsTextInput fontSize={1} padding={2} placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-      <RoomsTextInput fontSize={1} padding={2} placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+      <RoomsTextInput placeholder="Name" aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+      <RoomsTextInput placeholder="Email (optional)" aria-label="Email" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
       <RButton small disabled={!name.trim()} onClick={add}>Add person</RButton>
     </Flex>
   )

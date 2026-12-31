@@ -49,7 +49,7 @@ export function DateField({label, value, onSave, placeholder}: {label: string; v
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       <Flex gap={2} align="center">
-        <Box flex={1}><RoomsTextInput fontSize={1} aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
+        <Box flex={1}><RoomsTextInput aria-label={label} value={v} placeholder={placeholder ?? 'Type a date any way, or pick one'} onChange={(e) => setV(e.currentTarget.value)} onBlur={() => commit(v)} onKeyDown={(e) => e.key === 'Enter' && commit(v)} /></Box>
         <input type="date" aria-label={`${label}: calendar`} value={value} onChange={(e) => commit(e.currentTarget.value)} style={{width: 34, height: 32, border: '1px solid #1a1a1a', padding: 0, background: '#fff'}} />
       </Flex>
       {bad && <Text size={1} style={{color: COLOR.alert}}>That doesn’t read as a date. Try “Dec 21”, “12/21/2026” or “tomorrow”.</Text>}
@@ -63,9 +63,9 @@ export function Field({label, value, onSave, multiline, rows = 3, placeholder}: 
     <Stack gap={2}>
       <Text size={1} weight="medium">{label}</Text>
       {multiline ? (
-        <RoomsTextArea fontSize={1} rows={rows} aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
+        <RoomsTextArea rows={rows} aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
       ) : (
-        <RoomsTextInput fontSize={1} aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
+        <RoomsTextInput aria-label={label} value={t.value} placeholder={placeholder} onChange={(e) => t.set(e.currentTarget.value)} onBlur={() => t.hand()} />
       )}
     </Stack>
   )
@@ -138,7 +138,7 @@ export function Said({env, full, updateId, reload}: {env: Env; full: RoomFull; u
   const list = full.notes.filter((n) => !n.is_question && !n.supersededBy).slice().reverse()
   return (
     <Stack gap={3}>
-      <RoomsTextArea fontSize={1} rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => set({body: e.currentTarget.value})} />
+      <RoomsTextArea rows={3} aria-label="What they said" placeholder="What they said, in their words" value={body} onChange={(e) => set({body: e.currentTarget.value})} />
       <Flex gap={3} align="center" wrap="wrap">
         <Flex gap={2} role="radiogroup" aria-label="Where it came from">
           {SOURCES.map(([v, name]) => (
@@ -221,10 +221,10 @@ function PlanRow({env, phase, onSave}: {env: Env; phase: Phase; onSave: (plan: {
   return (
     <Flex gap={2} align="center" style={{paddingLeft: 12}}>
       <Text size={0} muted>Weeks</Text>
-      <div style={{width: 52}}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} first week`} value={from} onChange={(e) => setFrom(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <div style={{width: 52}}><RoomsTextInput aria-label={`${phase.name} first week`} value={from} onChange={(e) => setFrom(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
       <Text size={0} muted>to</Text>
-      <div style={{width: 52}}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} last week`} value={to} onChange={(e) => setTo(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
-      <Box flex={1}><RoomsTextInput fontSize={1} padding={2} aria-label={`${phase.name} what happens`} placeholder="What happens" value={note} onChange={(e) => setNote(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></Box>
+      <div style={{width: 52}}><RoomsTextInput aria-label={`${phase.name} last week`} value={to} onChange={(e) => setTo(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></div>
+      <Box flex={1}><RoomsTextInput aria-label={`${phase.name} what happens`} placeholder="What happens" value={note} onChange={(e) => setNote(e.currentTarget.value)} onBlur={() => save(from, to, note)} /></Box>
     </Flex>
   )
 }

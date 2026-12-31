@@ -118,7 +118,7 @@ column on a computer only when a change to /video is published.
 | ~~D8~~ | **Done 30 Dec** (not yet seen in the real Studio): "+ Create", search, and the plus in the forms lists are gone (`newDocumentChoices`, `StudioLook.tsx`). Left: the "Kept layouts" list in the forms. | | | |
 | ~~D9~~ | **Done 31 Dec** (not yet seen in the real Studio): Collage and Portfolio show a still of the series and the grid above their pieces (`StillTop.tsx`), and the Collage heading is typed on the page. The still is not the grid's script: the shuffled order differs, video-only pieces and the All and Projects views are not drawn. | | | |
 | D10 | **Rooms: words are typed on the page and also in the form beside it.** | Typing on the page | Cover title, button words, files, links and questions can't be done on the page yet. | Large |
-| D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, ~~the small add chooser~~ (done 31 Dec), a picked piece's buttons on a phone, the settings panel, text boxes, dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
+| D11 | **The same controls look and act differently in Pages and Rooms:** picking a grid, ~~the small add chooser~~ (done 31 Dec), a picked piece's buttons on a phone, the settings panel, ~~text boxes~~ (done 31 Dec), dragging, arranging by hand on a phone against a computer. | One part each (see `docs/ui-rules.md`, "Still in two versions") | Already R12 and P16. Show pictures first. | Large |
 | ~~D12~~ | **Done 31 Dec:** "Video further down the page", "Upload through Sanity" (MP4 and WebM), the Alt text box on each use of a picture, and Hero Tile are gone, with the code that only they used. No published page or piece had any of them filled (drafts not seen). The site still reads an old per-use alt text where a picture has one (the style guide's do). | | | |
 | D13 | **Old second set of credits:** goes with D7. | | | Small |
 | ~~D14~~ | **Done 31 Dec:** /merchfolio is gone; its address goes to Portfolio's merch view. | | | |
@@ -149,7 +149,7 @@ Second review, 2026-12-28, the skipped files (items tested in a stand-in Studio,
   differ stay: a page keeps hand moves in the thumbnail taken last, a post's thumbnails stay as made.
 - [x] P15 Setting a picture and building its address were each written twice. Now `newPicture` and `setImage`
   (`src/lib/builder/edit.ts`) and `cdnSrc` (`pages/Pictures.tsx`), for Pages, posts, Pieces and Site.
-- [ ] P16 Text boxes (40 and 44px), the site button and height watching are each drawn several times (read). Small;
+- [ ] P16 (text boxes done 31 Dec) The site button and height watching are each drawn several times (read). Small;
   visible size shifts.
 - [x] P17 Shuffle no longer builds a `measure` it never used.
 - [x] P18 The notes in `PageCanvas.tsx` now say what a tap does, and that bold and italic are typed on the page.

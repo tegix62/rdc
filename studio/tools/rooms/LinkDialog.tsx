@@ -33,7 +33,7 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
             <Text size={1} weight="semibold">{done.name}&rsquo;s link</Text>
             <Text size={1} muted>Shown once. Copy it and text or email it to them; it opens the room without a password.</Text>
             <Flex gap={2}>
-              <Box flex={1}><RoomsTextInput fontSize={1} readOnly value={done.link} onFocus={(e) => e.currentTarget.select()} /></Box>
+              <Box flex={1}><RoomsTextInput readOnly value={done.link} onFocus={(e) => e.currentTarget.select()} /></Box>
               <RButton small onClick={async () => { await navigator.clipboard.writeText(done.link); setCopied(true) }}>{copied ? 'Copied' : 'Copy'}</RButton>
             </Flex>
             <Flex justify="flex-end"><RButton small onClick={onClose}>Done</RButton></Flex>
@@ -43,8 +43,8 @@ export function LinkDialog({title, hint, action, onSubmit, onClose}: {
             <Stack gap={3}>
               <Text size={1} weight="semibold">{title}</Text>
               {hint && <Text size={1} muted>{hint}</Text>}
-              <RoomsTextInput fontSize={1} autoFocus aria-label="Their name" placeholder="Their name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-              <RoomsTextInput fontSize={1} aria-label="Their email" placeholder="Their email (optional)" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+              <RoomsTextInput autoFocus aria-label="Their name" placeholder="Their name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+              <RoomsTextInput aria-label="Their email" placeholder="Their email (optional)" value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
               <Flex gap={2} justify="flex-end">
                 <RButton small variant="quiet" disabled={busy} onClick={onClose}>Cancel</RButton>
                 <RButton small variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'One moment' : action}</RButton>

@@ -65,6 +65,7 @@ site gets a better version of a thing while the others keep the old one.
 | What a picked piece's button opens, over its bar | `BarPop` in `studio/tools/pages/BarPop.tsx` |
 | A picture row's way of sharing its width, and its slot shape | `RowShape` in `studio/tools/pages/RowShape.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
+| Text boxes | `FIELD` in `studio/tools/look.ts` (Rooms: `RoomsTextInput`, `RoomsTextArea`) |
 | What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block and the chooser on the page) |
 | Choosing or uploading a picture, or a box's video (Media); alt text; a Mosaic's or Gather's list of them | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
 | Sending a video file to the video store | `studio/lib/uploadVideo.ts` |
@@ -77,7 +78,6 @@ Improve the part; never make a second version beside it. If a place cannot use i
 
 | Part | Pages | Rooms |
 |---|---|---|
-| Text boxes | `pages/PageSettings.tsx` | `RoomsTextInput`, `RoomsTextArea` (Sanity's own on a computer) |
 | Choosing a grid | `pages/Bar.tsx`, `PhoneChrome.tsx` | `rooms/LayoutBar` |
 | A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` | `rooms/PhoneBlockBar`, `PhonePageBar` |
 | The panel of settings | `pages/PageSettings.tsx` | `rooms/Drawer` |

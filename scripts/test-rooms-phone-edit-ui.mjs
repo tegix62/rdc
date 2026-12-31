@@ -34,19 +34,20 @@ async function boot(viewport, mobile) {
 const orderOf = async (S) => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); try { return JSON.parse(r.blocks_json || '[]').map((b) => b.type) } catch { return [] } }
 // the blocks as drawn in the phone preview, top to bottom
 const drawn = (page) => page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const d = f.contentDocument; const els = [...(d?.querySelectorAll('[data-bid]') ?? [])]; if (els.length) return els.map((e) => e.getAttribute('data-bid')) } return [] })
-const sendPointer = (page, bid, type, dy = 0) => page.evaluate(([bid, type, dy]) => {
+const sendPointer = (page, bid, type, dy = 0, corner = false) => page.evaluate(([bid, type, dy, corner]) => {
   for (const f of document.querySelectorAll('iframe')) {
     const d = f.contentDocument; const w = d?.querySelector(`[data-bid="${bid}"]`); if (!w) continue
-    const kid = w.firstElementChild; const r = kid.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2
+    const kid = w.firstElementChild; const r = kid.getBoundingClientRect(); const x = corner ? r.left + 6 : r.left + r.width / 2, y = corner ? r.top + 6 : r.top + r.height / 2
     kid.dispatchEvent(new d.defaultView.PointerEvent(type, {pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y + dy, button: 0, buttons: type === 'pointerup' ? 0 : 1}))
     return true
   }
   return false
-}, [bid, type, dy])
+}, [bid, type, dy, corner])
 // a finger tap as iOS gives it: a pointerdown and a pointerup, and NO click (iOS sends none for text and pictures)
 // a finger held still picks the block up, then carries it; one that moves at once is a swipe and carries nothing
 const carry = async (page, bid, dy, held = 450) => { await sendPointer(page, bid, 'pointerdown'); if (held) await page.waitForTimeout(held); await sendPointer(page, bid, 'pointermove', dy); await sendPointer(page, bid, 'pointerup', dy) }
-const tap = async (page, bid) => { await sendPointer(page, bid, 'pointerdown'); await sendPointer(page, bid, 'pointerup'); await page.waitForTimeout(500) }
+// a tap on the corner of the block, clear of its words (a tap on words types there)
+const tap = async (page, bid) => { await sendPointer(page, bid, 'pointerdown', 0, true); await sendPointer(page, bid, 'pointerup', 0, true); await page.waitForTimeout(500) }
 
 for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, true], ['desktop', {width: 1440, height: 900}, false]]) {
   const S = await boot(viewport, mobile)

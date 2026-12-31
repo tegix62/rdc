@@ -3,7 +3,7 @@
   and by Pages (BlockTiles.tsx), so the two lay it out alike. `p.parent`: the id of the project it belongs to.
 */
 import type {GatherPiece} from './gather'
-import {imageDimensions, hasAsset} from './image'
+import {imageDimensions, hasAsset} from './assetSize'
 import {stripStegaKey} from './stega'
 import {merchPlacement} from './tiles'
 

@@ -7,7 +7,7 @@ import {useClient} from 'sanity'
 import {mosaicLayout} from '../../../src/lib/layout/mosaic'
 import {gatherLayout} from '../../../src/lib/gather'
 import {gatherPiece, pieceImage} from '../../../src/lib/gatherPiece'
-import {hotspotPosition, imageDimensions} from '../../../src/lib/image'
+import {hotspotPosition, imageDimensions} from '../../../src/lib/assetSize'
 import {Plus} from './Plus'
 import {NAVY} from '../look'
 

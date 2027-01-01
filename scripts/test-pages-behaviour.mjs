@@ -116,7 +116,9 @@ for (const width of [1440, 390]) for (const hand of ['mouse', 'finger']) for (co
     const n = await t.tx()
     const b = await t.box('[data-row="tx"] [data-item]')
     const scale = t.narrow && (await t.shows('[data-view="phone"]:visible')) ? 390 / 1200 : 1
+    await t.p.evaluate(() => { window.__heard = []; for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'focusin', 'focusout']) window.addEventListener(k, (e) => window.__heard.push(`${k}:${e.target?.tagName}:${e.target?.closest?.('[data-item]')?.dataset.item ?? ''}${e.target?.isContentEditable ? '*' : ''}`), true) })
     await t.press(b.x + 20 * scale, b.y + 12 * scale)
+    if (engine === 'webkit' && t.touch) console.log('DBG', at, JSON.stringify(await t.p.evaluate(([x, y]) => ({at: [x, y], under: document.elementFromPoint(x, y)?.outerHTML.slice(0, 160), active: document.activeElement?.tagName, editable: !!document.activeElement?.isContentEditable, view: [...document.querySelectorAll('[data-view]')].map((e) => e.dataset.view), heard: window.__heard}), [b.x + 20 * scale, b.y + 12 * scale])), await t.p.locator('[data-row="tx"]').innerHTML().then((h) => h.replace(/style="[^"]*"/g, '').slice(0, 600)))
     if (!(await t.p.evaluate(() => document.activeElement?.isContentEditable || document.activeElement?.contentDocument?.activeElement?.isContentEditable))) await t.press(b.x + 20 * scale, b.y + 12 * scale)
     await t.p.keyboard.type('NEW ')
     await t.wait()

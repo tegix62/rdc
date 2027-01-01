@@ -14,7 +14,7 @@ import {useClient} from 'sanity'
 import {canType, plainBody, plainText, runsOf} from '../../../src/lib/builder/words'
 import {Icon, type IconName} from '../icons'
 import {Group, IconButton} from '../button'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 import {BlockFields} from './BlockFace'
 import {tappedAt} from './caret'
 import {Clip} from './Clip'
@@ -140,9 +140,9 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
   const part = (name: Part, gap = 8) => ({
     'data-top-part': name, 'data-on': on === name ? '' : undefined, title: on === name ? undefined : SAID[name],
     onClick: press(name),
-    style: {position: 'relative', cursor: typing && on === name ? 'text' : 'pointer', ...(on === name ? {outline: `calc(1.5px / ${scale}) solid ${name === 'opening' ? NAVY : '#fff'}`, outlineOffset: name === 'opening' ? `calc(-1.5px / ${scale})` : gap} : {})} as CSSProperties,
+    style: {position: 'relative', cursor: typing && on === name ? 'text' : 'pointer', ...(on === name ? {outline: `calc(1.5px / ${scale}) solid ${name === 'opening' ? NAVY : COLOR.white}`, outlineOffset: name === 'opening' ? `calc(-1.5px / ${scale})` : gap} : {})} as CSSProperties,
   })
-  const empty = (icons: IconName[], style: CSSProperties) => <div data-top-empty style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 24, boxSizing: 'border-box', border: '1.5px dashed #fff', color: '#fff', ...style}}>{icons.map((i) => <Icon key={i} name={i} />)}</div>
+  const empty = (icons: IconName[], style: CSSProperties) => <div data-top-empty style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 24, boxSizing: 'border-box', border: `1.5px dashed ${COLOR.white}`, color: COLOR.white, ...style}}>{icons.map((i) => <Icon key={i} name={i} />)}</div>
 
   /* words: typed in when picked, else drawn; `gap` is the site's space between paragraphs */
   const stop = () => setOn((o) => (o && WORDS.has(o) ? null : o))
@@ -170,7 +170,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
           ? {width: '100%', maxWidth: ratio ? Math.min(1600, Math.round(high * ratio)) : 1600, aspectRatio: ratio ?? undefined, objectFit: 'contain'}
           : {width: '100%', maxWidth: 1600, maxHeight: high, aspectRatio: ratio ?? undefined, objectFit: 'cover'})}} /></div>
       ) : (
-        <div data-top-empty style={{height: phoneView ? 220 : 360, background: '#f4f4f4', color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8}}>
+        <div data-top-empty style={{height: phoneView ? 220 : 360, background: COLOR.gray, color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8}}>
           <IconButton icon="picture" label="Add a picture" onPress={() => { setOn('opening'); setAsking('opening') }} data-opening-add="picture" />
           <IconButton icon="film" label="Add a video" onPress={() => { setOn('opening'); setLinking(true) }} data-opening-add="video" />
         </div>
@@ -178,7 +178,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     </div>
   )
   const h1 = (
-    <div {...part('headline')} data-headline style={{...part('headline').style, minWidth: headline ? 0 : 120, minHeight: 28, font: `700 28px/${phoneView ? '33.6px' : '28px'} ${HEAD}`, letterSpacing: '-0.02em', color: '#fff', textWrap: 'balance'}}>
+    <div {...part('headline')} data-headline style={{...part('headline').style, minWidth: headline ? 0 : 120, minHeight: 28, font: `700 28px/${phoneView ? '33.6px' : '28px'} ${HEAD}`, letterSpacing: '-0.02em', color: COLOR.white, textWrap: 'balance'}}>
       {show('headline', !!headline) ? plainLine('headline', headline, (t) => { const c = headlineChange(doc, t); if (c) write(c) }) : empty(['text'], {height: 44})}
     </div>
   )
@@ -189,7 +189,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     </div>
   )
   const stat = (
-    <div {...part('stat')} style={{...part('stat').style, font: `700 16px/19.2px ${BODY}`, letterSpacing: '-0.02em', color: '#fff', marginTop: phoneView ? 0 : 24, maxWidth: phoneView ? undefined : 544}}>
+    <div {...part('stat')} style={{...part('stat').style, font: `700 16px/19.2px ${BODY}`, letterSpacing: '-0.02em', color: COLOR.white, marginTop: phoneView ? 0 : 24, maxWidth: phoneView ? undefined : 544}}>
       {show('stat', !!doc.resultStat) ? plainLine('stat', String(doc.resultStat ?? ''), (t) => { if (t.trim() !== (doc.resultStat ?? '')) write({resultStat: t.trim() || undefined}) }) : empty(['stat'], {height: 40})}
     </div>
   )

@@ -278,7 +278,7 @@ function PagesTool() {
   const ofProject = (tool: ReactNode) => <PicturesOf.Provider value={doc?._type === 'caseStudy' ? openId : null}>{tool}</PicturesOf.Provider>
   const dealStrip = (bar?: boolean) => (!isPost && !home && doc && (sections.length > 0 || !!doc.layoutSpec) ? <DealsStrip bar={bar} readable={!!layout} rows={{sections, layout: null}} rowsOn={!doc.layoutSpec} onRows={takeRows} deals={shots} current={doc.layoutSpec ? curDeal : -1} onPick={takeDeal} latticeId={layout?.latticeId ?? LATTICE_OF[grid]} /> : null)
   if (narrow && !openId) return <div data-pages-tool style={{isolation: 'isolate', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} width="100%" /></div>
-  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
+  const line = error ? <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: COLOR.white, font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div> : null
   if (narrow) {
     const picked = isPost ? post.picked > 0 : live.length > 0 || topPicked
     return ofProject(
@@ -340,7 +340,7 @@ function PagesTool() {
           {doc && <div style={{position: 'absolute', right: 16, bottom: 16, zIndex: zoom ? 95 : 75}}><IconButton icon={zoom ? 'zoomIn' : 'zoomOut'} label={zoom ? 'Zoom in' : 'Zoom out'} onPress={() => setZoom(!zoom)} data-zoom="" /></div>}
         </div>
         {beside && doc && (
-          <div data-phone-shell data-phone-beside onPointerDownCapture={() => { setHand('phone'); setSettings(false) }} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: '1px solid #002885', display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
+          <div data-phone-shell data-phone-beside onPointerDownCapture={() => { setHand('phone'); setSettings(false) }} style={{position: 'relative', flex: `0 0 ${BESIDE_W}px`, boxSizing: 'border-box', borderLeft: `1px solid ${COLOR.navy}`, display: 'flex', flexDirection: 'column', overflow: 'hidden'}}>
             <div style={{position: 'relative', flex: '1 1 0', minHeight: 0}}>{canvas('phone')}</div>
             <PhoneTools picked={hand === 'phone' && (isPost ? phonePost.picked > 0 : live.length > 0 || topPicked)} slotRef={setSlot}>{null}</PhoneTools>
           </div>

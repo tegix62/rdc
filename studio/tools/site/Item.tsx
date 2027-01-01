@@ -7,7 +7,7 @@ import type {CSSProperties, ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {eatSecondPress} from '../secondPress'
 import {KeyboardDown, RemoveButton} from '../pages/PhoneChrome'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 import type {useDrag} from '../useDrag'
 import {listOf, setList, type Ctl} from './ctl'
 
@@ -48,7 +48,7 @@ export function Item({ctl, list, first, item, drag, as: Tag = 'div', fields, but
       {picked && (!ctl.narrow || fields) && (
         /* presses and keys in it are its own: they neither drag nor pick */
         <div ref={fit} data-panel onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
-          style={{position: 'absolute', top: '100%', left: 0, marginTop: 8, width: fields ? 'min(300px, calc(100vw - 16px))' : 'max-content', zIndex: 30, boxSizing: 'border-box', padding: 8, background: '#fff', boxShadow: `0 0 0 2px ${NAVY}`, color: INK, textAlign: 'left', cursor: 'default', font: '400 16px/24px "Gothic A1", sans-serif'}}>
+          style={{position: 'absolute', top: '100%', left: 0, marginTop: 8, width: fields ? 'min(300px, calc(100vw - 16px))' : 'max-content', zIndex: 30, boxSizing: 'border-box', padding: 8, background: COLOR.white, boxShadow: `0 0 0 2px ${NAVY}`, color: INK, textAlign: 'left', cursor: 'default', font: '400 16px/24px "Gothic A1", sans-serif'}}>
           {fields}
           {!ctl.narrow && <div data-bar style={{display: 'flex', alignItems: 'center', gap: 8, marginTop: fields ? 8 : 0}}>{tools}</div>}
         </div>

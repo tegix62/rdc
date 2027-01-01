@@ -7,7 +7,7 @@
 import {wordsCss} from './DrawnWords'
 import {useLayoutEffect, useRef, useState} from 'react'
 import type {RefObject} from 'react'
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 
 export const PULL = 34
 const LEAN = 40
@@ -83,10 +83,10 @@ ${wordsCss('[data-words-lines]')}
 [data-cell][data-grab]:active{box-shadow:5px 6px 0 ${NAVY}!important}
 [data-cell][data-grab][data-words]:active::after{content:none}
 [data-pick="words"]{border-left-width:0!important;border-right-width:0!important}
-[data-moving] [data-item][data-words] [data-words-lines]{${LINES('var(--mark,#c3cde8)')}}
-[data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES('var(--mark,#8fa5e6)')}}
+[data-moving] [data-item][data-words] [data-words-lines]{${LINES(`var(--mark,${COLOR.guide})`)}}
+[data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES(`var(--mark,${COLOR.faint})`)}}
 [data-tint] [data-typing] a{color:inherit}
-@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,#8fa5e6)}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES('var(--mark,#8fa5e6)')}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${COLOR.faint})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${COLOR.faint})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `

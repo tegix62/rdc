@@ -68,7 +68,7 @@ import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 import {COLOR, NAVY} from '../look'
 
-const GREY_FILL = '#f4f4f4'
+const GREY_FILL = COLOR.gray
 
 /* Typing in a box of words (TypeWords, as on every page): the canvas provides it; a box drawn without it only shows. */
 interface EditApi {
@@ -142,7 +142,7 @@ const TYPE_CSS = `
 [data-prose]>*,[data-prose] [data-typing]>*{counter-reset:item}
 [data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{counter-reset:none;counter-increment:item}
 [data-prose]>[data-list=number]::before,[data-prose] [data-typing]>[data-list=number]::before{content:counter(item) '.';right:calc(100% - 40px * var(--s))}
-[data-prose]>[data-q],[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:#001c5e}
+[data-prose]>[data-q],[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:${COLOR.navyDark}}
 [data-prose] [data-typing]>[data-list=""]:has(+[data-list=""]),[data-prose] [data-typing]>[data-list=number]:has(+[data-list=number]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
 `
 
@@ -890,17 +890,17 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 const edges = [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b)
                 return (
                   <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 0}}>
-                    {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: '#8fa5e6'}} />)}
+                    {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: COLOR.faint}} />)}
                   </div>
                 )
               })()}
               {!layout ? <div style={{font: '14px/20px "Gothic A1", sans-serif', color: INK}}>This layout could not be read.</div> : phone === 'phone' ? (
                 /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, or types in words */
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
-                  {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
+                  {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: COLOR.faint}} />)}</div>}
                   {model?.cells.map((c: Cell, i: number) => (
                     <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
-                      style={{position: 'relative', minWidth: 0, background: '#fff', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
+                      style={{position: 'relative', minWidth: 0, background: COLOR.white, userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
                       <Content piece={c.piece} opening={false} src={src} set={c.set} inline={!c.set} />
                       {picked.includes(c.index) && !editing && <span data-pick={allWords(c.piece.items) ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
                       {/* the plus between this piece and the one before it */}
@@ -914,14 +914,14 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 </div>
               ) : (
                 <div data-grid lang="en" {...(baseline ? {'data-baseline': ''} : {})}
-                  style={{position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: 'minmax(calc(2 * var(--b)), auto)', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, background: baseline ? `repeating-linear-gradient(to bottom, transparent 0 calc(var(--b) - 1px), #c3cde8 calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal'}}>
+                  style={{position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: 'minmax(calc(2 * var(--b)), auto)', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, background: baseline ? `repeating-linear-gradient(to bottom, transparent 0 calc(var(--b) - 1px), ${COLOR.guide} calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal'}}>
                   {drawnCells?.map((c: Cell) => {
                     const off = offOf(c)
                     return (
                     <div key={c.index} data-cell data-piece={keyOf(c)} data-grab={selected === c.index && editing !== null ? undefined : ''} data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
                       onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
-                                            style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? '#fff' : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
+                                            style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? COLOR.white : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
                       data-words={allWords(c.piece.items) ? '' : undefined}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />
                       {/* while its words are typed in, a box moves by its edge, as on every page */}
@@ -940,11 +940,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 </div>
               )}
               {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: dashed(), color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#fff'}} aria-label="Place here"><Plus /></div>
+                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: dashed(), color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: COLOR.white}} aria-label="Place here"><Plus /></div>
               )}
               {model && model.rest.length > 0 && (
                 <div data-rest style={{marginTop: 24, borderTop: newWords ? undefined : `1px solid ${INK}`, padding: phone === 'phone' ? '12px 16px 0' : '12px 0 0', color: INK, fontFamily: BODY_FACE, fontSize: phone === 'phone' ? 16 : `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
-                  {model.rest.map((p, i) => <div key={i} data-piece onClick={(e) => typeAt(e, p)} style={{position: 'relative', background: '#fff'}}>{newWords && !phone && p.items.some((x) => x?._key === editing) && <OnPiece x={0} place={{bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}<Content piece={p} opening={false} src={src} inline /></div>)}
+                  {model.rest.map((p, i) => <div key={i} data-piece onClick={(e) => typeAt(e, p)} style={{position: 'relative', background: COLOR.white}}>{newWords && !phone && p.items.some((x) => x?._key === editing) && <OnPiece x={0} place={{bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}<Content piece={p} opening={false} src={src} inline /></div>)}
                 </div>
               )}
             </div>

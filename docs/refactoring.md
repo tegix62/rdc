@@ -149,7 +149,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
 | ~~E9~~ | **Done 1 Jan** (note below). **Rooms on a phone and on a computer:** separate lists of blocks and separate layout pickers. | One of each that fits both. | Medium |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
-| E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
+| ~~E11~~ | **Done 1 Jan** (note below). **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
 - [x] E1 (1 Jan) Pages and posts are edited in one frame (`pages/canvas.tsx`) and a picked picture row has one set of
   buttons (`rowButtons`). On a post, a picture pressed in a row of several now has Change image, as on a page.
@@ -161,6 +161,9 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
 - [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`; it draws a row its own way on a computer and on a
   phone, as before. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
+- [x] E11 (1 Jan) Every hand-written copy of a shared color in the Studio now takes its name from `look.ts` (249 places
+  written by hand, now 72). Same values, nothing looks different. Added there: `faint` (light navy) and `guide`. What is
+  left are one-off colors: the drawing of the site's own page, the video upload in the old form, the watermark.
 - [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
   differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
   but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?

@@ -15,7 +15,7 @@ import {stripStegaKey} from '../../../src/lib/stega'
 import {RButton} from '../button'
 import {ProjectPicks} from './HomeFace'
 import {Plus} from './Plus'
-import {ALERT, INK, NAVY, NAVY_DARK} from '../look'
+import {COLOR, ALERT, INK, NAVY, NAVY_DARK} from '../look'
 
 export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection' || type === 'homeRowSection' || type === 'homeWorkSection'
 
@@ -25,13 +25,13 @@ export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
     const words = buttonWords(item.label)
     const line = item.outline === true || !words
     return (
-      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
+      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? COLOR.white : NAVY, color: line ? NAVY : COLOR.white, border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
     )
   }
   const e = parseEmbed(item.code)
   /* the player itself, as the site draws it; it is not played here, so a click picks its box */
   if (e) return <div data-embed style={{pointerEvents: 'none', overflow: 'hidden'}} dangerouslySetInnerHTML={{__html: embedHtml(e).replace('<figure ', '<figure style="margin:0" ').replace('style="height', 'style="display:block;width:100%;border:0;height')}} />
-  return <div data-embed-empty style={{boxSizing: 'border-box', height: '100%', minHeight: `calc(96px * ${s})`, background: '#f4f4f4', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>
+  return <div data-embed-empty style={{boxSizing: 'border-box', height: '100%', minHeight: `calc(96px * ${s})`, background: COLOR.gray, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>
 }
 
 /** What a paste into an Embed makes of it: a Video for YouTube and Vimeo, else the embed with that code. */
@@ -71,7 +71,7 @@ export function videoInRow(list: any[], rowKey: string, itemKey: string, address
 }
 
 /* 16px: any smaller and an iPhone zooms the page in when the field is tapped */
-const FIELD: CSSProperties = {display: 'block', width: '100%', height: 44, padding: '0 10px', boxSizing: 'border-box', background: '#fff', color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif', userSelect: 'text', WebkitUserSelect: 'text', appearance: 'none'}
+const FIELD: CSSProperties = {display: 'block', width: '100%', height: 44, padding: '0 10px', boxSizing: 'border-box', background: COLOR.white, color: INK, border: `1px solid ${INK}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif', userSelect: 'text', WebkitUserSelect: 'text', appearance: 'none'}
 
 /* A field that keeps what is typed until it is left; leaving the piece while typing keeps it too. */
 export function Field({name, value, say, onDone, problem, focus, area, now, paste, onFocus, list, words, named}: {/** its name stands over it, so the box is left empty */ named?: boolean; /** a datalist's id */ list?: string; /** words, not an address or code */ words?: boolean; /** what is pasted counts at once */ paste?: boolean; name: string; value: string; say: string; onDone: (v: string) => void; problem: (v: string) => string | null; focus?: boolean; area?: boolean; now?: (v: string) => boolean; onFocus: (on: boolean) => void}) {
@@ -114,12 +114,12 @@ export function BlockFields({item, src, x, y, width, focus, onChange, onTyping}:
     return (
       <RButton key={String(outline)} data-look={outline ? 'outline' : 'solid'} aria-label={outline ? 'Outlined' : 'Solid'} aria-pressed={on} onClick={() => { if (!on) give({...latest.current, outline}) }}
         style={{flex: '1 1 0'}}>
-        <span aria-hidden="true" style={{width: 56, height: 18, boxSizing: 'border-box', background: outline ? '#fff' : NAVY, border: `2px solid ${NAVY}`}} />
+        <span aria-hidden="true" style={{width: 56, height: 18, boxSizing: 'border-box', background: outline ? COLOR.white : NAVY, border: `2px solid ${NAVY}`}} />
       </RButton>
     )
   }
   return (
-    <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: '#fff', outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
+    <div ref={box} data-block-fields onPointerDown={stop} onClick={stop} onDoubleClick={stop} style={{position: 'absolute', left: x, top: y, width, zIndex: 75, scrollMargin: 12, boxSizing: 'border-box', padding: 8, background: COLOR.white, outline: `2px solid ${NAVY}`, pointerEvents: 'auto', cursor: 'default'}}>
       {item._type === 'homeRowSection' || item._type === 'homeWorkSection' ? <ProjectPicks item={item} src={src} onChange={give} /> : item._type === 'workSection' ? (
         <Field name="heading" say="Heading" value={item.heading ?? ''} focus={focus} problem={() => null} onDone={(heading) => give({...latest.current, heading})} onFocus={onTyping} />
       ) : item._type === 'mediaVideo' ? (

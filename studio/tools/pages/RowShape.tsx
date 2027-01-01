@@ -3,7 +3,7 @@
   the shape they take. Each is drawn. The shapes offered are the ones the site uses; a row set to another keeps it in the list.
 */
 import {IconButton} from '../button'
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 import {SLOT_SHORT, slotRatio} from '../../lib/rowShapes'
 import {BarPop} from './BarPop'
 
@@ -32,7 +32,7 @@ function slot(value: string) {
 export function RowShape({layout = 'shape', shape = 'auto', onSet}: RowShapeProps) {
   const known = HOUSE.includes(shape) ? HOUSE : [...HOUSE, shape].sort((a, b) => (slotRatio(b) ?? 99) - (slotRatio(a) ?? 99))
   const choice = (on: boolean, press: () => void, drawing: React.ReactNode, say: string, data: Record<string, string>) => (
-    <button key={say} type="button" aria-pressed={on} onClick={press} {...data} style={{minWidth: 0, minHeight: 72, padding: '4px 2px 8px', border: 0, borderRadius: 0, background: '#fff', boxShadow: on ? `inset 0 -3px 0 ${NAVY}` : 'none', color: NAVY, font: `${on ? 700 : 400} 13px/16px "Inter Tight Variable", "Inter Tight", sans-serif`, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6}}>
+    <button key={say} type="button" aria-pressed={on} onClick={press} {...data} style={{minWidth: 0, minHeight: 72, padding: '4px 2px 8px', border: 0, borderRadius: 0, background: COLOR.white, boxShadow: on ? `inset 0 -3px 0 ${NAVY}` : 'none', color: NAVY, font: `${on ? 700 : 400} 13px/16px "Inter Tight Variable", "Inter Tight", sans-serif`, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6}}>
       <svg aria-hidden="true" width="64" height="44" viewBox="0 0 64 44" stroke={NAVY}>{drawing}</svg>
       {say}
     </button>

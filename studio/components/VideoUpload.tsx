@@ -1,6 +1,7 @@
 import {useCallback, useRef, useState} from 'react'
 import {set, unset, useClient, type StringInputProps} from 'sanity'
 import {UPLOAD_URL, uploadVideo} from '../lib/uploadVideo'
+import {COLOR} from '../tools/look'
 
 
 export function VideoUpload(props: StringInputProps) {
@@ -201,7 +202,7 @@ const s = {
     padding: '0.375rem 0.75rem',
     border: '1px solid #cad1dc',
     borderRadius: '4px',
-    background: '#fff',
+    background: COLOR.white,
     cursor: 'pointer',
     fontSize: '0.8125rem',
   },

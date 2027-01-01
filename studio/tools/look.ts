@@ -9,6 +9,10 @@ export const COLOR = {
   gray: '#f4f4f4',
   white: '#ffffff',
   alert: '#a31515',
+  /** light navy: what does nothing now, and guide lines (docs/ui-rules.md) */
+  faint: '#8fa5e6',
+  /** paler still: lines drawn over a dark panel or under pictures */
+  guide: '#c3cde8',
 } as const
 
 export const FONT = {

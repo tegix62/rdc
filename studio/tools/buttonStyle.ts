@@ -13,7 +13,7 @@ export type BtnState = 'rest' | 'pressed' | 'disabled' | 'busy' | 'confirm'
 /** a finger's height */
 export const FINGER = 44
 /** the words and icon of a button that does nothing now */
-export const FAINT = '#8fa5e6'
+export const FAINT = COLOR.faint
 
 /** what is chosen, in both tools: a navy line under it, and bold. Never a box, never colour alone. */
 const LINE = `inset 0 -3px 0 ${COLOR.navy}`

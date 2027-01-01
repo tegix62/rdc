@@ -40,8 +40,8 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
     env.blob(path).then((u) => live && setSrc(u), () => {})
     return () => { live = false }
   }, [env, path, near])
-  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: '#f4f4f4'}} />
-    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: '#f4f4f4'}} />
+  return src ? <img src={src} alt={label} draggable={false} style={{width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: COLOR.gray}} />
+    : <div ref={box} style={{width: '100%', aspectRatio: '1', background: COLOR.gray}} />
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
@@ -100,7 +100,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
         >
         <Text size={1} align="center">{progress || idle}</Text>
       </Card>}
-      {busy && job && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
+      {busy && job && <div data-upload-problem style={{background: COLOR.gray, color: COLOR.ink, padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !job && !into && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={(rec) => { setBusy(false); startJob({...place, env, phaseId, disclaimer, files: [], resume: rec}) }} />}
       {kind === 'sketch' && job && <UploadPanel key={job.id} job={job} disclaimer={disclaimer} removed={removed} onClose={() => setBusy(false)} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
@@ -201,10 +201,10 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, in
               <div key={i.id} data-sketch data-number={i.number} title={sent ? `Sketch ${i.number}` : `Sketch ${i.number}: drag to reorder`} {...(picked.has(i.id) ? {'data-selected': ''} : {})} {...(found === i.number ? {'data-found': ''} : {})}
                 onClick={selecting ? () => setPicked((p) => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n }) : undefined}
                 {...(!sent && !selecting && order.length > 1 ? drag.on(String(i.id), order.map(String), (next) => reorderTo(next.map(Number)), notAButton) : {})}
-                style={{position: 'relative', border: picked.has(i.id) ? '3px solid #002885' : found === i.number ? '3px solid #1a1a1a' : '1px solid #1a1a1a', cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', background: '#fff', userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(String(i.id))}}>
+                style={{position: 'relative', border: picked.has(i.id) ? `3px solid ${COLOR.navy}` : found === i.number ? `3px solid ${COLOR.ink}` : `1px solid ${COLOR.ink}`, cursor: selecting ? 'pointer' : sent ? 'default' : 'grab', background: COLOR.white, userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(String(i.id))}}>
                 <Thumb env={env} path={`/files/${i.number}`} label={`Sketch ${i.number}`} />
-                {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: '#fff', color: '#1a1a1a', border: '1px solid #1a1a1a', fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
-                <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: '#fff'}}>
+                {i.originalSaved === false && <span data-original-waiting style={{position: 'absolute', left: 0, top: 0, right: 0, background: COLOR.white, color: COLOR.ink, border: `1px solid ${COLOR.ink}`, fontFamily: "'Inter Tight', system-ui, sans-serif", fontWeight: 600, fontSize: 11, lineHeight: 1.2, padding: '2px 4px'}}>{COPY.upload.waitingTag}</span>}
+                <Flex align="center" style={{position: 'absolute', left: 0, right: 0, bottom: 0, background: COLOR.white}}>
                   <Box flex={1} paddingX={1}><Text size={0} weight="semibold">{i.number}</Text></Box>
                   <RButton small variant="quiet" aria-label={`Remove sketch ${i.number}`} onClick={(e) => { e.stopPropagation(); remove(i) }}><Icon name="close" size={16} /></RButton>
                 </Flex>

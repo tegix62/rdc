@@ -5,7 +5,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 import {side, useAway} from '../pop'
 
 export function BarPop({button, width = 320, style, children, ...data}: {
@@ -40,7 +40,7 @@ export function BarPop({button, width = 320, style, children, ...data}: {
     <span ref={box} style={{display: 'contents'}}>
       {button(() => { setAt({visibility: 'hidden'}); setOpen((o) => !o) }, open)}
       {held && createPortal((
-        <div ref={list} {...data} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{zIndex: 90, boxSizing: 'border-box', overflowY: 'auto', padding: 8, background: '#fff', boxShadow: `0 0 0 2px ${NAVY}`, position: 'fixed', ...style, ...at}}>
+        <div ref={list} {...data} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{zIndex: 90, boxSizing: 'border-box', overflowY: 'auto', padding: 8, background: COLOR.white, boxShadow: `0 0 0 2px ${NAVY}`, position: 'fixed', ...style, ...at}}>
           {held}
         </div>
       ), document.body)}

@@ -15,7 +15,7 @@ import {WorkPicker} from '../WorkPicker'
 import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {composeParagraph} from '../../../src/lib/compose/paragraph'
 import {hyphenateSync} from 'hyphen/en-us'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
@@ -60,11 +60,11 @@ function Line({name, value, say, on, style, onDone, compose}: {/** set as the si
     look={{...style, minHeight: value ? '1em' : tall.current || '1em', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}}
     onStop={() => onDone(null)} onDone={(body) => onDone(plainText(body).replace(/\s+/g, ' ').trim())} />
   /* its own element for each text and width: the composer changes what is in it, which React must not then reuse */
-  return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
+  return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: COLOR.faint})}}>{value || say}</div>
 }
 
 const button = (words: string, line = false): ReactNode => (
-  <span style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: '10px 22px 7px', background: line ? '#fff' : NAVY, color: line ? NAVY : '#fff', border: `2px solid ${NAVY}`, borderBottom: `5px solid ${line ? NAVY : '#001c5e'}`, font: `700 16px/24px ${HEAD}`}}>{words}</span>
+  <span style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: '10px 22px 7px', background: line ? COLOR.white : NAVY, color: line ? NAVY : COLOR.white, border: `2px solid ${NAVY}`, borderBottom: `5px solid ${line ? NAVY : COLOR.navyDark}`, font: `700 16px/24px ${HEAD}`}}>{words}</span>
 )
 
 export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
@@ -107,24 +107,24 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
     const shown = picked.map((id) => work.find((w) => w._id === id)).filter((w): w is Piece => !!w)
     body = shown.length ? (
       <div style={{display: 'grid', gap: 3, gridTemplateColumns: phone ? 'minmax(0, 1fr)' : `repeat(${shown.length}, minmax(0, 1fr))`, marginTop: 16}}>
-        {shown.map((w) => <div key={w._id} data-home-tile={w._id} style={{position: 'relative', aspectRatio: '4 / 3', overflow: 'hidden', background: '#f4f4f4'}}>{img(src(w.ref, 800), {width: '100%', height: '100%', objectFit: 'cover'})}<span style={{position: 'absolute', left: 0, bottom: 0, padding: '8px 12px', background: '#fff', color: NAVY, font: `700 13px/16px ${HEAD}`, letterSpacing: '0.06em', textTransform: 'uppercase'}}>{w.title}</span></div>)}
+        {shown.map((w) => <div key={w._id} data-home-tile={w._id} style={{position: 'relative', aspectRatio: '4 / 3', overflow: 'hidden', background: COLOR.gray}}>{img(src(w.ref, 800), {width: '100%', height: '100%', objectFit: 'cover'})}<span style={{position: 'absolute', left: 0, bottom: 0, padding: '8px 12px', background: COLOR.white, color: NAVY, font: `700 13px/16px ${HEAD}`, letterSpacing: '0.06em', textTransform: 'uppercase'}}>{w.title}</span></div>)}
       </div>
-    ) : <div data-home-empty style={{height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: '2px dashed #8fa5e6', boxSizing: 'border-box', color: NAVY, font: `400 15px ${BODY}`}}>Case studies</div>
+    ) : <div data-home-empty style={{height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: `2px dashed ${COLOR.faint}`, boxSizing: 'border-box', color: NAVY, font: `400 15px ${BODY}`}}>Case studies</div>
   } else if (item._type === 'homeWorkSection') {
     const projects = [...picked, ...work.filter((w) => w.own && !picked.includes(w._id)).map((w) => w._id)]
     const pieces = projects.flatMap((id) => { const all = work.filter((w) => w.project === id); return [...all.filter((w) => w.own), ...all.filter((w) => !w.own).slice(0, PER)] })
     const n = phone ? 3 : 7
     body = (
       <div style={{position: 'relative', height: phone ? 640 : 760, overflow: 'hidden'}}>
-        <div style={{display: 'grid', gap: 3, gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`}}>{pieces.map((w) => <div key={w._id} data-home-piece={w.project} style={{aspectRatio: '1', gridArea: w.own ? 'span 2 / span 2' : undefined, overflow: 'hidden', background: '#f4f4f4'}}>{img(src(w.ref, 400), {width: '100%', height: '100%', objectFit: 'cover'})}</div>)}</div>
-        <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', padding: '20px 0', background: '#fff'}}>{button('See all the work')}</div>
+        <div style={{display: 'grid', gap: 3, gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`}}>{pieces.map((w) => <div key={w._id} data-home-piece={w.project} style={{aspectRatio: '1', gridArea: w.own ? 'span 2 / span 2' : undefined, overflow: 'hidden', background: COLOR.gray}}>{img(src(w.ref, 400), {width: '100%', height: '100%', objectFit: 'cover'})}</div>)}</div>
+        <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', padding: '20px 0', background: COLOR.white}}>{button('See all the work')}</div>
       </div>
     )
   } else {
-    const card = <div style={{position: 'relative', boxSizing: 'border-box', maxWidth: 480, padding: 24, background: '#fff', border: `2px solid ${NAVY}`, borderBottomWidth: 8, ...(phone ? {margin: '-72px 0 0 32px'} : {marginLeft: face ? -80 : 0})}}>{line('heading', 'Closing words', {maxWidth: '24ch', ...(phone ? {padding: '12px 0', margin: '-12px 0 12px'} : {marginBottom: 24}), font: `700 16px/19px ${HEAD}`, color: NAVY})}{button("Let's Work")}</div>
+    const card = <div style={{position: 'relative', boxSizing: 'border-box', maxWidth: 480, padding: 24, background: COLOR.white, border: `2px solid ${NAVY}`, borderBottomWidth: 8, ...(phone ? {margin: '-72px 0 0 32px'} : {marginLeft: face ? -80 : 0})}}>{line('heading', 'Closing words', {maxWidth: '24ch', ...(phone ? {padding: '12px 0', margin: '-12px 0 12px'} : {marginBottom: 24}), font: `700 16px/19px ${HEAD}`, color: NAVY})}{button("Let's Work")}</div>
     body = <div style={{padding: phone ? '48px 0 64px' : '64px 0 72px', ...(phone ? {} : {display: 'flex', alignItems: 'flex-end'})}}>{img(face, {width: phone ? 272 : 340, maxWidth: '100%', height: 'auto'})}{card}</div>
   }
-  return <div ref={box} data-home-face={item._type} style={{display: 'flow-root', background: '#fff'}}><style>{'[data-line-on] p{margin:0}'}</style>{body}</div>
+  return <div ref={box} data-home-face={item._type} style={{display: 'flow-root', background: COLOR.white}}><style>{'[data-line-on] p{margin:0}'}</style>{body}</div>
 }
 
 /** The projects as pictures: a press puts one on the end, a second press takes it off. The number is its place. */

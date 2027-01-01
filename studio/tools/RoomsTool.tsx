@@ -78,21 +78,21 @@ function SavedToast({top}: {/** a message has its place at the foot */ top: bool
     window.addEventListener('rooms-saved', show)
     return () => { window.removeEventListener('rooms-saved', show); clearTimeout(t) }
   }, [])
-  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, ...(top ? {top: 16} : {bottom: narrow ? 72 : 16}), zIndex: 900, pointerEvents: 'none', background: '#1a1a1a', color: '#fff', font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
+  return <div data-saved aria-live="polite" style={{position: 'fixed', right: narrow ? 12 : 16, ...(top ? {top: 16} : {bottom: narrow ? 72 : 16}), zIndex: 900, pointerEvents: 'none', background: COLOR.ink, color: COLOR.white, font: `600 14px/18px ${FONT.head}`, padding: '8px 12px', display: on ? 'flex' : 'none', alignItems: 'center', gap: 6}}>{on && <>Saved<Icon name="check" size={18} /></>}</div>
 }
 
 /** Every button answers the pointer: a hover edge, a press, a visible keyboard focus. */
 const FEEL = `
 [data-rooms-root] summary[data-plain]::-webkit-details-marker{display:none}
 [data-rooms-root] button:not(:disabled) { cursor: pointer; }
-@media (hover: hover) { [data-rooms-root] button:not(:disabled):not([data-rbutton]):not([data-rfocus]):hover { box-shadow: inset 0 0 0 1px #1a1a1a !important; filter: brightness(.96) !important; }
+@media (hover: hover) { [data-rooms-root] button:not(:disabled):not([data-rbutton]):not([data-rfocus]):hover { box-shadow: inset 0 0 0 1px ${COLOR.ink} !important; filter: brightness(.96) !important; }
 [data-rooms-root] [data-rbutton]:not(:disabled):hover, [data-rooms-root] [data-rfocus]:not(:disabled):hover { filter: brightness(.93) !important; } }
 /* iOS zooms the page when a field under 16px gets focus */
 /* (not checkboxes and radios: WebKit sizes their box from the font size, and they swell over their labels) */
 @media (pointer: coarse) { [data-rooms-root] input:not([type=checkbox]):not([type=radio]), [data-rooms-root] textarea, [data-rooms-root] select { font-size: 16px !important; } }
 @media (pointer: coarse) { [data-rooms-root] button, [data-rooms-root] select, [data-rooms-root] summary[data-plain] { min-height: 40px; } }
 [data-rooms-root] button:not(:disabled):active { transform: translateY(1px) !important; filter: brightness(.9) !important; }
-[data-rooms-root] button:focus-visible { outline: 2px solid #002885; outline-offset: 1px; }
+[data-rooms-root] button:focus-visible { outline: 2px solid ${COLOR.navy}; outline-offset: 1px; }
 `
 
 /**
@@ -103,8 +103,8 @@ const FEEL = `
  */
 const LOOK = `
 [data-rooms-root], [data-rooms-root] [data-ui="Card"]:not([data-tone="critical"]):not([data-tone="caution"]):not([data-tone="positive"]) {
-  --card-fg-color: #1a1a1a !important; --card-muted-fg-color: #1a1a1a !important; --card-border-color: #1a1a1a !important;
-  --card-shadow-outline-color: #1a1a1a !important; --card-shadow-umbra-color: transparent !important; --card-shadow-penumbra-color: transparent !important; --card-shadow-ambient-color: transparent !important;
+  --card-fg-color: ${COLOR.ink} !important; --card-muted-fg-color: ${COLOR.ink} !important; --card-border-color: ${COLOR.ink} !important;
+  --card-shadow-outline-color: ${COLOR.ink} !important; --card-shadow-umbra-color: transparent !important; --card-shadow-penumbra-color: transparent !important; --card-shadow-ambient-color: transparent !important;
 }
 [data-rooms-root] [data-ui="Text"], [data-rooms-root] [data-ui="TextArea__input"], [data-rooms-root] [data-ui="TextInput__input"], [data-rooms-root] [data-ui="Select"] select { font-family: 'Gothic A1', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
 [data-rooms-root] [data-ui="Label"], [data-rooms-root] [data-ui="Heading"] { font-family: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
@@ -166,7 +166,7 @@ function AskHost() {
           {req.kind === 'file' && (
             <>
               {req.type.startsWith('image/') ? (
-                <img src={req.url} alt={req.title} style={{maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', background: '#f4f4f4'}} />
+                <img src={req.url} alt={req.title} style={{maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', background: COLOR.gray}} />
               ) : (
                 <Text size={1} muted>{req.name} ({req.type || 'file'})</Text>
               )}

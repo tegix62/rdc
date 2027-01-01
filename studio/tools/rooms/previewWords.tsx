@@ -19,6 +19,7 @@ import type {LabelKey} from '../../../src/lib/rooms/deckData'
 import type {Ctx} from '../../../src/lib/rooms/deck/render'
 import type {DeckUpdate, Page} from '../../../src/lib/rooms/deck/types'
 import {isNarrow} from './narrow'
+import {COLOR} from '../look'
 
 export type WordsAt = 'words' | 'next' | `note:${string}:heading` | `note:${string}:text`
   | `title:${string}` | `word:${string}:${LabelKey}` | `question:${number}` | `file:${number}`
@@ -180,7 +181,7 @@ function groundOf(el: HTMLElement): string {
     const c = x.ownerDocument.defaultView!.getComputedStyle(x).backgroundColor
     if (c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c
   }
-  return '#fff'
+  return COLOR.white
 }
 const dark = (rgb: string) => { const [r, g, b] = (rgb.match(/\d+/g) ?? ['255', '255', '255']).map(Number); return r * 0.3 + g * 0.6 + b * 0.1 < 128 }
 
@@ -294,7 +295,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
 
   const editor = typing && createPortal(
     <TypeWords key={typing.n} plain line={typing.line} body={plainBody(typing.text)} at={`p${plainBody(typing.text).length - 1}`}
-      look={{position: 'relative', zIndex: 6, minHeight: '1em', background: typing.ground, outline: `1.5px solid ${dark(typing.ground) ? '#c3cde8' : '#002885'}`}}
+      look={{position: 'relative', zIndex: 6, minHeight: '1em', background: typing.ground, outline: `1.5px solid ${dark(typing.ground) ? COLOR.guide : COLOR.navy}`}}
       onType={(body) => {
         api.current?.type(typing.at, putSlice(typing.before, typing.after, plainText(body)))
         const box = typing.host.firstElementChild as HTMLElement | null

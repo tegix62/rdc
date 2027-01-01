@@ -12,6 +12,7 @@ import type {HandPage} from '../../../src/lib/rooms/deck/types'
 import {PopMenu, type PopItem} from './PopMenu'
 import {BLOCK_NAME, nameAmong} from './blocksUi'
 import {RButton} from '../button'
+import {COLOR} from '../look'
 
 const HAND_TYPES = ['words', 'note', 'video', 'set', 'quote', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask']
 const PARTED = ['words', 'set']
@@ -43,7 +44,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
     }
   }
   return (
-    <Card data-hand-editor padding={2} border radius={1} style={{background: '#fff'}}>
+    <Card data-hand-editor padding={2} border radius={1} style={{background: COLOR.white}}>
       <Stack gap={2}>
         <Flex gap={2} align="center" wrap="wrap">
           <Text size={1} weight="medium">On this page</Text>

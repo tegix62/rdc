@@ -5,6 +5,7 @@ import {layoutOf} from '../../../../src/lib/rooms/deck/steer'
 import {RButton} from '../../button'
 import type {Env} from './types'
 import type {Update} from './useUpdate'
+import {COLOR} from '../../look'
 
 export function Setups({env, u, blocks}: {env: Env; u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}; blocks: BlockSpec[]}) {
   const {api, sure, ask, onFail} = env
@@ -35,7 +36,7 @@ export function Setups({env, u, blocks}: {env: Env; u: Update & {full: NonNullab
   }
 
   return (
-    <details data-setups style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
+    <details data-setups style={{borderTop: `1px solid ${COLOR.ink}`, paddingTop: 10}}>
       <summary data-plain style={{cursor: 'pointer', listStyle: 'none'}}><Text as="span" size={1} style={{display: 'inline'}}><b style={{fontWeight: 600}}>Setups</b> <span>start over, or keep this order for later</span></Text></summary>
       <Flex gap={2} wrap="wrap" align="center" marginTop={3}>
         <Select fontSize={1} padding={2} aria-label="Start from" value="" onChange={(e) => e.currentTarget.value && startFrom(e.currentTarget.value)} style={{maxWidth: 240}}>

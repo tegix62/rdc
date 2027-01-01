@@ -141,6 +141,17 @@ const desk = {viewport: {width: 1440, height: 900}}
   check('a video dropped on the box goes in', (await t.item('pg1'))?._type === 'mediaVideo')
   await t.ctx.close()
 }
+for (const [what, name, type, want] of [['a video', 'd.mp4', 'video/mp4', 'mediaVideo'], ['a picture', 'd.jpg', 'image/jpeg', 'mediaImage']]) { // dropped on a post's empty box
+  const t = await mount(desk, 'bp'), {p} = t
+  await t.addMedia(); await t.tap('[data-pictures-close]')
+  await p.locator('[data-cell]').filter({has: p.locator('[data-block-empty]')}).first().evaluate((el, [n, ty]) => {
+    const dt = new DataTransfer(); dt.items.add(new File(['x'], n, {type: ty}))
+    el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}))
+  }, [name, type]); await t.wait(600)
+  const got = await t.item('bp')
+  check(`${what} dropped on a post's box goes in`, got?._type === want && (want === 'mediaVideo' || !!got.image?.asset), JSON.stringify(got))
+  await t.ctx.close()
+}
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 await browser.close()
 done()

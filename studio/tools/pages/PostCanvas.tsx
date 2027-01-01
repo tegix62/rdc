@@ -45,7 +45,7 @@ import {afterPress, OnPiece} from './PhoneChrome'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
 import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
-import {cdnSrc, Pictures} from './Pictures'
+import {cdnSrc, Pictures, sendFile} from './Pictures'
 import {carry} from './carry'
 import {useHold, type Press, TAP_PX, touchScreen} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
@@ -543,6 +543,23 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = videoInRow(all, key, at, address)
     return next === all ? null : {body: next}
   })
+  /* A file dropped on a picture takes that place, as on a page: the one under the pointer in a row, else the box's one
+     picture. Only a row takes a video. */
+  const dropOn = (c: Cell) => {
+    const row = c.piece.items[0]
+    if (out || (row?._type !== 'mediaRowSection' && !pictureIn(row))) return {}
+    return {
+      onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() },
+      onDrop: (e: React.DragEvent) => {
+        const f = e.dataTransfer.files?.[0]
+        if (!f) return
+        e.preventDefault()
+        const under = (e.target as HTMLElement).closest<HTMLElement>('[data-row-item]')?.dataset.rowItem
+        const at = under ? {key: row._key as string, item: under} : pictureIn(row)
+        if (at) sendFile(client, f, {picture: (id) => changeImage(id, at.key, at.item), video: at.item ? (address) => changeToVideo(address, at.key, at.item!) : undefined})
+      },
+    }
+  }
   /* Typing: one patch when the typing stops. */
   const typed = useRef<any[] | null>(null) // the words as the typing left them
   /* a row's heading or a picture's caption: the row is picked and the cursor goes in */
@@ -897,7 +914,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                 <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
                   {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: '#8fa5e6'}} />)}</div>}
                   {model?.cells.map((c: Cell, i: number) => (
-                    <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)}
+                    <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
                       style={{position: 'relative', minWidth: 0, background: '#fff', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
                       <Content piece={c.piece} opening={false} src={src} set={c.set} inline={!c.set} />
                       {picked.includes(c.index) && !editing && <span data-pick={allWords(c.piece.items) ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
@@ -918,7 +935,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                     return (
                     <div key={c.index} data-cell data-piece={keyOf(c)} data-grab={selected === c.index && editing !== null ? undefined : ''} data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
                       onPointerDown={(e) => cellDown(e, c)}
-                      onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)}
+                      onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
                                             style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? '#fff' : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
                       data-words={allWords(c.piece.items) ? '' : undefined}>
                       <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />

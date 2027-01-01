@@ -71,10 +71,17 @@ export function AltText({id}: {id: string}) {
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
 
 /** A video file to the video store, saying how far it is; `then` gets its address. */
-export function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
+function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
   const far = (percent?: number) => say(percent === undefined ? 'Adding the video' : `Adding the video ${percent}%`)
   far()
   uploadVideo(file, token, far).then((url) => { say(''); then(url) }, (e: Error) => say(e.message))
+}
+
+/** A file from the computer, dropped or chosen: a video goes to the video store where the place takes one (`video`),
+ *  anything else is uploaded as a picture. The one way in, on pages and posts. */
+export function sendFile(client: any, file: File, {picture, video}: {picture: (assetId: string) => void; video?: (address: string) => void}) {
+  if (video && isVideoFile(file)) return sendVideo(file, client.config().token, video)
+  Promise.resolve(client.assets.upload('image', file, {filename: file.name})).then((asset: any) => picture(asset._id)).catch(() => say('The picture was not added. Try it again'))
 }
 
 export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, videoOnly = false, list}: {list?: PictureList; /** a video is being changed: no pictures */ videoOnly?: boolean; /** the picture there now */ now?: string; onPick?: (assetId: string) => void; onVideo?: (address: string) => void; onClose: () => void; phone?: boolean}) {
@@ -116,8 +123,7 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, v
   }
   const upload = (f: File) => {
     if (!list) onClose()
-    if (onVideo && isVideoFile(f)) return sendVideo(f, token, onVideo)
-    Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((asset: any) => (list ? take(asset._id) : onPick?.(asset._id))).catch(() => say('The picture was not added. Try it again'))
+    sendFile(client, f, {video: onVideo, picture: (id) => (list ? take(id) : onPick?.(id))})
   }
   const q = search.trim().toLowerCase()
   const nameOf = new Map(pieces.map((p) => [p.id, p.title ?? '']))

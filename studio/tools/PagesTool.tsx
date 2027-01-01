@@ -38,10 +38,9 @@ import {PublishButton, useProblem} from './PublishButton'
 import {BESIDE_W, PhoneTools} from './pages/PhoneChrome'
 import {GridButton} from './GridButton'
 import {IconButton, RButton, R_CSS} from './button'
-import {PicturesOf, sendVideo} from './pages/Pictures'
+import {PicturesOf, sendFile} from './pages/Pictures'
 import {videoInRow} from './pages/BlockFace'
 import {LIST_FIELD} from './pages/BlockTiles'
-import {isVideoFile} from '../lib/uploadVideo'
 import {copyPage, deletePage, heldBy, isFixed, orderWork, takeOff} from './pages/wholePage'
 import {ListOver} from './DocList'
 import {ToolBar} from './ToolBar'
@@ -226,8 +225,7 @@ function PagesTool() {
     onImage: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId)),
     onVideo: (rowKey, itemKey, address) => later((all) => videoInRow(all, rowKey, itemKey, address)),
     onFile: (rowKey, itemKey, file) => {
-      if (isVideoFile(file)) return sendVideo(file, client.config().token, (address) => later((all) => videoInRow(all, rowKey, itemKey, address)))
-      Promise.resolve((client as any).assets.upload('image', file, {filename: file.name})).then((asset: any) => later((all) => setImage(all, rowKey, itemKey, asset._id))).catch(() => say('The picture was not added. Try it again'))
+      sendFile(client, file, {video: (address) => later((all) => videoInRow(all, rowKey, itemKey, address)), picture: (id) => later((all) => setImage(all, rowKey, itemKey, id))})
     },
     onSetItem: (rowKey, itemKey, field, value) => apply(setItemField(now.current, rowKey, itemKey, field, value)),
     onPoster: (rowKey, itemKey, assetId) => later((all) => setImage(all, rowKey, itemKey, assetId, 'videoPoster')),

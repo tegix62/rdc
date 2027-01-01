@@ -11,7 +11,7 @@ export const BLOCK_NAME: Record<BlockType, string> = {
   cover: 'Cover',
   words: 'Text',
   note: 'Text',
-  video: 'Video',
+  video: 'Media, video',
   set: 'Media',
   board: 'Media, mood board',
   quote: 'Quote',
@@ -28,9 +28,9 @@ export const BLOCK_NAME: Record<BlockType, string> = {
 
 /**
   What every plus offers, in Pages' words: the things any page is made of, then what only a project has. Not the cover,
-  which every update has once; not the mood board, which Media brings (blockEditor); not "shown large", which Shuffle does.
+  which every update has once; not the video or the mood board, which Media brings (blockEditor), as in Pages; not "shown large", which Shuffle does.
 */
-export const ADD_FIRST: BlockType[] = ['note', 'set', 'video', 'newpage']
+export const ADD_FIRST: BlockType[] = ['note', 'set', 'newpage']
 export const ADD_PROJECT: BlockType[] = ['questions', 'progress', 'agreed', 'asked', 'next', 'quote', 'files', 'ask']
 /** The ones that can still be added: what shows once is offered until it is there. */
 export const offers = (blocks: BlockSpec[], hidden: Set<string> = new Set()) => {

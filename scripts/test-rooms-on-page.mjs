@@ -1,6 +1,6 @@
 /*
   Making an update on its own pages (spec 2027-01-01-rooms-play-present): tap a piece to change it, one plus with Text,
-  Media, Video and Page first, a second Media that the client only looks at, Shuffle by the space bar with Undo stepping
+  Media and Page first, a second Media that the client only looks at, Shuffle by the space bar with Undo stepping
   back through every one, and Present for Chris and for the client.
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-on-page.mjs
 */
@@ -44,7 +44,7 @@ async function desktop() {
   await page.locator('button[data-add]').click()
   await page.waitForTimeout(300)
   const offered = await page.evaluate(() => [...document.querySelectorAll('[data-add-group]')].map((g) => { const all = [...g.parentElement.children].filter((e) => e.tagName !== 'STYLE'), i = all.indexOf(g); return {title: g.textContent, first: all.slice(0, i).map((e) => e.textContent.trim()), then: all.slice(i + 1).map((e) => e.textContent.trim())} })[0])
-  check('the plus offers Text, Media, Video and Page first', offered?.first.join() === 'Text,Media,Video,Page', JSON.stringify(offered))
+  check('the plus offers Text, Media and Page first', offered?.first.join() === 'Text,Media,Page', JSON.stringify(offered))
   check('and what only a project has after them, under Project', offered?.title === 'Project' && ['Questions', 'Files'].every((x) => offered.then.includes(x)), JSON.stringify(offered))
   await page.keyboard.press('Escape')
 
@@ -57,6 +57,7 @@ async function desktop() {
   check('closing it gives the pages their width back', (await panel.count()) === 0)
 
   await add('Media')
+  check('it takes a video too, as in Pages', (await panel.getByLabel('Loom link').count()) === 1)
   check('a second Media starts empty, with a mood board to choose', (await panel.locator('[data-sketch]').count()) === 0 && (await panel.locator('[data-mood-board]').count()) === 1)
   await upload(7, 2)
   const sets = (await blocks()).filter((b) => b.type === 'set')
@@ -65,6 +66,13 @@ async function desktop() {
   check('Client can pick, off, is saved on that one', await until(async () => (await blocks()).filter((b) => b.pick === false).length === 1))
   await panel.press('Escape').catch(() => page.keyboard.press('Escape'))
   check('Escape closes the panel', await until(async () => (await panel.count()) === 0))
+
+  // a Loom link makes a Media the video
+  await add('Media')
+  await panel.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
+  await panel.getByLabel('Loom link').press('Enter')
+  check('a pasted Loom link makes it the video', await until(async () => !!(await upd()).loom_item_id && (await blocks()).filter((b) => b.type === 'video').length === 1 && (await blocks()).filter((b) => b.type === 'set').length === 2), JSON.stringify(await blocks()))
+  const shut = panel.locator('[data-panel-close]'); if (await shut.count()) await shut.click()
 
   // a press on a picture opens the Media it is in
   const rail = page.frameLocator('iframe[data-rail]').locator('section.fr')

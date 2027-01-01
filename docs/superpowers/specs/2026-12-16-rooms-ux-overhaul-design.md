@@ -7,7 +7,7 @@ lists every board). Live copy: https://claude.ai/artifact/FAnVrD8YLzjiHp3ChYkuzf
 
 **Newer than this file (1 Jan 2027): `2027-01-01-rooms-play-present-design.md`.** Shuffle is the one way pictures are laid out (the
 Sets pictures, "6 to a page", the Browse hint and the phone looks panel are gone from the Studio), Present, Pages' words (Text, Media,
-Video, Page), and editing on the page with the list behind Contents. Where the two differ, that one is right.
+Page), and editing on the page with the list behind Contents. Where the two differ, that one is right.
 
 This file exists so a new chat can pick the work up cold. If you are that chat: read
 sections 1, 2 and 12 first, then the section for the piece you were asked to build. Do not

@@ -57,7 +57,7 @@ await bar.getByRole('button', {name: 'Previous page'}).click(); await page.waitF
 // the plus asks what: Pages' words first, each drawn with its name
 await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTimeout(600)
 await bar.locator('[data-add]').click()
-check('the plus opens drawings with their names', (await chooser.locator('button svg').count()) === (await chooser.locator('button').count()) && (await chooser.locator('button').allInnerTexts()).slice(0, 4).join() === 'Text,Media,Video,Page', (await chooser.locator('button').allInnerTexts()).join())
+check('the plus opens drawings with their names', (await chooser.locator('button svg').count()) === (await chooser.locator('button').count()) && (await chooser.locator('button').allInnerTexts()).slice(0, 3).join() === 'Text,Media,Page', (await chooser.locator('button').allInnerTexts()).join())
 await chooser.locator('[data-choose="note"]').click(); await page.waitForTimeout(2500)
 { const prev = page.frameLocator('iframe[data-preview]'), typing = prev.locator('[data-typing]')
   check('a new text has the cursor at once', (await typing.count()) === 1 && (await typing.innerText()).trim() === 'New text')

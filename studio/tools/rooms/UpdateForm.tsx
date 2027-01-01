@@ -58,7 +58,7 @@ export function LoomField({url, onSet, onRemove, onFail}: {url: string | null; o
     )
   }
   return (
-    <RoomsTextInput aria-label="Loom link" placeholder="Paste the Loom share link" value={v}
+    <RoomsTextInput aria-label="Loom link" placeholder="Paste a Loom link" value={v}
       onChange={(e) => setV(e.currentTarget.value)} onBlur={keep} onKeyDown={(e) => { if (e.key === 'Enter') keep() }} />
   )
 }

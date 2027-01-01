@@ -99,7 +99,7 @@ check('Retry sends only the failed one, and the numbers stay in filename order',
 await page.locator('[data-upload-see]').click()
 
 // Loom
-await addBlockUi('video', 'Video')
+await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: 'Media', exact: true}).click(); await settle(500) // an empty Media takes a video too
 await page.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
 await page.getByLabel('Loom link').press('Enter')
 await settle(900)
@@ -131,6 +131,8 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   if (n >= 3) {
     const keys = () => secs.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
     const before = await keys()
+    // tall enough to reach the last page: the ones above it may all be the Media that is behind the cover already
+    const view = page.viewportSize(); await page.setViewportSize({width: view.width, height: 1900}); await settle(600)
     await page.locator('iframe[data-rail]').scrollIntoViewIfNeeded()
     // the lowest thumbnail that is wholly on the screen
     let at = n - 1
@@ -145,6 +147,7 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     await settle(1200)
     const blocks = JSON.parse((await upd()).blocks_json || '[]')
     check('let go behind the cover, its block is right after the cover, which stays first', blocks[0]?.type === 'cover' && (await keys()).join() !== before.join(), JSON.stringify([before, await keys(), blocks.slice(0, 3).map((b) => b.type)]))
+    await page.setViewportSize(view); await settle(400)
   }
 }
 // the grid is chosen for this update, right beside the preview

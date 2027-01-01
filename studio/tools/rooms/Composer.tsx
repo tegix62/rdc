@@ -147,12 +147,12 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     if (d.setSource === 'board') patch.setSource = 'items'
     if (Object.keys(patch).length) await commit(patch)
   }
-  /** An empty Media becomes the mood board, in its place. The order may hold one with nothing in it: that is the one */
-  const toMoodBoard = (b: BlockSpec) => {
-    const board: BlockSpec = blocks.find((x) => x.type === 'board') ?? {id: b.id, type: 'board'}
-    setBlocks(blocks.filter((x) => x !== board).map((x) => (x.id === b.id ? board : x)))
-    setFresh((f) => [...f, board.id])
-    if (!contents) setOpen(board.id) // in the list its picker is on show already
+  /** An empty Media becomes the video or the mood board, in its place. The order may hold one with nothing in it: that is the one */
+  const become = (b: BlockSpec, type: 'board' | 'video') => {
+    const it: BlockSpec = blocks.find((x) => x.type === type) ?? {id: b.id, type}
+    setBlocks(blocks.filter((x) => x !== it).map((x) => (x.id === b.id ? it : x)))
+    setFresh((f) => [...f, it.id])
+    if (!contents) setOpen(it.id) // in the list its picker is on show already
   }
   const removeBlock = (b: BlockSpec) => {
     // hand pages that followed it or held it are re-pointed, so none jumps to the front or lingers empty
@@ -234,7 +234,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
     await reload()
     if (added.length) await sketchesOnPage()
   }
-  const inline = blockEditor({env, roomId, u: loadedUpdate, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf, onMoodBoard: blocks.some((b) => b.type === 'board' && !isEmpty(b, me, ctx.room)) ? undefined : toMoodBoard})
+  const inline = blockEditor({env, roomId, u: loadedUpdate, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf, become, free: (type) => !blocks.some((b) => b.type === type && !hidden.has(b.id))})
   const body = (b: BlockSpec) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />
   const tapped = !contents && open ? blocks.find((b) => b.id === open) : undefined
   const publish = sending({env, u: loadedUpdate, blocks, hidden, who, onChanged})

@@ -25,7 +25,7 @@ Found by running it (1 Jan):
    The eight Sets pictures go. Grid stays. Mood boards are laid out the same way.
 2. **Present**: full screen, one page at a time; arrow keys, space, click or swipe; Escape leaves. In the client's room and in the
    Studio (a draft too), by one piece of code. Pick, enlarge and Yes / No work in it.
-3. **Pages' words**: Text, Media, Video, Page first; what only a project has (Questions, Timeline, Agreed, Files...) under Project.
+3. **Pages' words**: Text, Media, Page first (Media takes pictures, a Loom link or a mood board, as in Pages: Chris, 1 Jan); what only a project has (Questions, Timeline, Agreed, Files...) under Project.
    One list behind every plus.
 4. **On the page**: the form beside the page goes; a picked piece opens its own settings.
 

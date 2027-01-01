@@ -475,6 +475,8 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
 - [ ] T13 (1 Jan) Against a fresh build, old and new alike: `test-gather` (2 checks, "the dealt order") and
   `test-gather-reopen` (4, hug-a-mug reopens differently) fail. In a cloud session the build also takes drafts, so
   `test-redirects` fails there on a draft post; on GitHub it passes.
+  1 Jan: `test-portfolio-loads` also fails in a cloud session (1 picture at 1440 and a few at 390 fetched early) with
+  `src` and `public` the same as `main`. It passes or fails with what the build holds; cause not looked into.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

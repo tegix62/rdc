@@ -7,6 +7,7 @@ import {alignTops} from '../../../../src/lib/layout/tops'
 import {setUp as mosaic} from '../../../../src/scripts/mosaic'
 import {setUp as gather} from '../../../../src/scripts/gather-block'
 import {wireStrips} from '../../../../src/scripts/strips'
+import {initContactForm} from '../../../../src/lib/contactForm'
 import {readableOn} from '../../../../src/lib/color'
 import globalCss from '../../../../src/styles/global.css?inline'
 import fontsCss from '../../../../src/styles/fonts.css?inline'
@@ -37,6 +38,7 @@ const OWN = `html,body{margin:0;overflow:hidden;background:transparent!important
 main.wrap{background:transparent}
 .work-band{background:transparent!important}
 [data-nothing]{height:160px}
+@media (max-width:40rem){.is-strip [data-empty]{height:min(var(--strip-h),calc(88vw / var(--ar,1)));aspect-ratio:var(--ar)}}
 .strip-rule{pointer-events:none}`
 
 /** Makes the frame's document ready; `screen`: the height of the window it stands for. */
@@ -100,6 +102,10 @@ export function hydrate(doc: Document): void {
   for (const [selector, setUp] of [['[data-mosaic]', mosaic], ['[data-gather]', gather]] as const)
     for (const block of Array.from(doc.querySelectorAll<HTMLElement>(selector))) if (block.dataset.ready === undefined) { block.dataset.ready = ''; setUp(block) }
   wireStrips(doc)
+  const form = doc.getElementById('contact-form')
+  if (form && form.dataset.ready === undefined) { form.dataset.ready = ''; initContactForm(doc) }
+  /* a block the site draws with no height (Work with nothing featured) still needs a place to be picked */
+  for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) if (!e.offsetHeight) e.setAttribute('data-nothing', '')
   align(doc)
 }
 
@@ -113,7 +119,7 @@ export function align(doc: Document): void {
 
 export interface Box {x: number; y: number; w: number; h: number}
 export interface ItemBox extends Box {cap: number; capAt?: number}
-export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the site's colours in it */ /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
+export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
 export interface Sizes {height: number; blocks: Map<string, Measured>}
 
 const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height} }
@@ -124,7 +130,7 @@ const parasOf = (e: Element): Box[] => Array.from(e.querySelectorAll(':scope p, 
 export function measure(doc: Document): Sizes {
   const blocks = new Map<string, Measured>()
   for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) {
-    const head = e.querySelector(':scope > .media-row__heading')
+    const head = e.querySelector(':scope > .media-row__heading, .work-section--text > :is(h1, h2.t-h3)') ?? (e.matches('.work-section--text') ? e.querySelector(':scope > :is(h1, h2.t-h3)') : null)
     const row = e.querySelector<HTMLElement>('.media-row__items')
     const items = new Map<string, ItemBox & {paras: Box[]}>()
     const slid = row?.scrollLeft ?? 0
@@ -136,7 +142,8 @@ export function measure(doc: Document): Sizes {
     }
     const strip = row && row.scrollWidth - row.clientWidth > 1 ? row.scrollWidth : undefined
     const words = e.matches('.work-section--text') ? e : e.querySelector(':scope > .work-section--text')
-    blocks.set(e.dataset.k!, {box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
+    const colour = (x: Element) => doc.defaultView!.getComputedStyle(x).color
+    blocks.set(e.dataset.k!, {ink: colour(words?.querySelector('p') ?? e), headInk: head ? colour(head) : undefined, box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
   }
   return {height: Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom), blocks}
 }

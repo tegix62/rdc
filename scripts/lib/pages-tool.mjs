@@ -34,7 +34,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
   config: () => window.__config ?? {projectId: 'p', dataset: 'd', token: 'tool-token'},
   fetch: async (q, params) => {
-    if (window.__groq) { if (window.__offline) throw new Error('no connection'); return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
+    if (window.__groq) { if (window.__offline) throw new Error('no connection'); const plain = q.replace(/(\\.\\.\\.?)\\$(\\w+)/g, (m, dots, name) => dots + params[name]); return clone(await (await evaluate(parse(plain), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
     if (/sanity\\.imageAsset" && count|\\.altText$|_ref == \\$of/.test(q)) return clone(await (await evaluate(parse(q), {params, dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */

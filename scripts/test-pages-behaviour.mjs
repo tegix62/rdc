@@ -35,7 +35,7 @@ const browser = await playwright[engine].launch()
 const errors = []
 const atRest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => requestAnimationFrame(r)))))
 
-async function mount(width, hand, id) {
+async function mount(width, hand, id, change) {
   const narrow = width < 600, touch = hand === 'finger'
   const viewport = {width, height: narrow ? 844 : 2600}
   const ctx = await browser.newContext(touch ? {viewport, hasTouch: true, ...(narrow && engine !== 'firefox' ? {isMobile: true} : {})} : {viewport})
@@ -45,7 +45,7 @@ async function mount(width, hand, id) {
   await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6" fill="#8fa5e6"/></svg>'}))
   await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${viewport.height}px"></div>`}))
   await p.goto('https://tool.test/')
-  await p.evaluate(([d, i]) => { let s = 7; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296); window.__groq = true; window.__docs = d; window.__assets = []; window.__route = {docId: i} }, [docs(), id])
+  await p.evaluate(([d, i]) => { let s = 7; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296); window.__groq = true; window.__docs = d; window.__assets = []; window.__route = {docId: i} }, [((d) => { change?.(d); return d })(docs()), id])
   await p.addScriptTag({content: bundle})
   await p.waitForSelector('[data-page]')
   const wait = async (ms = 250) => { await p.evaluate(atRest); await p.waitForTimeout(ms) }
@@ -202,5 +202,20 @@ for (const width of [1440, 390]) {
   await t.ctx.close()
 }
 check('nothing went wrong in the console', !errors.length, errors.slice(0, 5).join('\n'))
+/* a text with a heading: each paragraph, and the heading, is still typed in where it stands */
+for (const id of ['cs1', 'pg1']) {
+  const at = `${id === 'cs1' ? 'case study' : 'page'} with a heading on its words`
+  const t = await mount(1440, 'mouse', id, (d) => { d[id].sections[1] = {_type: 'textSection', _key: 'tx', heading: 'Title', body: [blk('p1', 'First words here'), blk('p2', 'Second words here')]} })
+  for (const [para, field] of [['p2', (x) => x.body[1].children[0].text], ['heading', (x) => x.heading]]) await step(`${at}: ${para}`, async () => {
+    const n = await t.tx(), spot = await t.box(`[data-item="tx"] [data-para="${para}"]`)
+    await t.press(spot.x + 10, spot.y + spot.height / 2)
+    await t.p.keyboard.type('NEW')
+    await t.press(5, 300); await t.wait(900)
+    const now = field((await t.saved()).sections[1])
+    check(`${at}: ${para} is typed in where it stands, one save`, (await t.tx()) === n + 1 && now.includes('NEW'), `${now} ${(await t.tx()) - n}`)
+  })
+  await t.ctx.close()
+}
+
 await browser.close()
 done()

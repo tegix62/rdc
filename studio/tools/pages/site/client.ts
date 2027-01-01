@@ -9,5 +9,6 @@ let studio: any = null
 export const setSiteClient = (client: any) => { studio = client.withConfig?.({perspective: 'published'}) ?? client }
 
 export const sanityClient = Object.assign(createClient({projectId: '8337vjtf', dataset: 'production', apiVersion: '2024-01-01', useCdn: false}), {
-  fetch: (query: string, params?: Record<string, unknown>) => studio.fetch(query, params ?? {}),
+  /* a list that cannot be read (no connection) is drawn empty; the rest of the page still shows */
+  fetch: (query: string, params?: Record<string, unknown>) => studio.fetch(query, params ?? {}).catch((e: unknown) => { console.warn('[pages] the site\'s query failed', e); return [] }),
 })

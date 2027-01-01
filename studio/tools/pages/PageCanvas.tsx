@@ -299,7 +299,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const items = r.items.map((it) => {
       const i = m.items.get(it.key)
       if (i) return {...it, x: Math.round(i.x), y: Math.round(i.y - m.box.y) - (head ?? 0) - pad, w: Math.round(i.w), h: Math.round(i.h), cap: Math.round(i.cap) || undefined}
-      return r.kind === 'pictures' || m.nothing ? it : {...it, x: Math.round(m.box.x), y: 0, w: Math.round(m.box.w), h: Math.round(m.box.h)}
+      return r.kind === 'pictures' ? it : {...it, x: Math.round(m.box.x), y: 0, w: Math.round(m.box.w), h: Math.round(m.box.h)}
     })
     return {...r, y, h: Math.round(m.box.h), head, items, strip: m.strip, nudge: m.nudge} as RowBox
   }
@@ -605,8 +605,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const plain = String(canType(body))
     const spot = (key: string, b: Box | undefined) => (b ? <div key={key} data-para={key} data-plain={plain} style={{position: 'absolute', left: b.x - at.x, top: b.y - at.y, width: b.w, height: b.h}} /> : null)
     const sec = secOf(r.key)
-    const head = r.kind === 'text' && sec.heading ? boxes[0] : undefined
-    return <>{head && <div data-para={HEADING} data-plain="true" style={{position: 'absolute', left: head.x - at.x, top: head.y - at.y, width: head.w, height: head.h}} />}{body.map((b: any, i: number) => spot(String(b._key ?? i), boxes[i + (head ? 1 : 0)]))}</>
+    const head = r.kind === 'text' && sec.heading ? m.head : undefined
+    return <>{head && <div data-para={HEADING} data-plain="true" style={{position: 'absolute', left: head.x - at.x, top: head.y - at.y, width: head.w, height: head.h}} />}{body.map((b: any, i: number) => spot(String(b._key ?? i), boxes[i]))}</>
   }
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
     const item = itemOf(sec, it.key)
@@ -626,8 +626,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       /* white on white: an empty text shows where it is while it is not being typed */
       const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !plainText(words).trim()
       return (
-        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK, font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
-          <div data-words-lines style={{['--head' as any]: r.panel === 'dark' ? '#fff' : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY, ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: drawn(r.key)?.ink ?? (r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK), font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
+          <div data-words-lines style={{['--head' as any]: drawn(r.key)?.headInk ?? (r.panel === 'dark' ? '#fff' : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY), ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
           {r.kind === 'text' && sec.heading && (() => {
             const on = typingIn(r, it) && editing!.para === HEADING, text = String(sec.heading)
             return (
@@ -638,7 +638,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                   headingOn.current = {end: () => { headingOn.current = null; const next = el.textContent ?? ''; if (next !== text) save(next) }} } : undefined}
                 onBlur={on ? () => { setEditing(null); headingOn.current?.end() } : undefined}
                 onKeyDown={on ? (e) => { if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur() } : undefined}
-                style={{margin: 0, ...headStyle(marked([sec])[0]), color: onTint(r)?.words ?? NAVY, outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{text}</p>
+                style={{margin: 0, ...headStyle(marked([sec])[0]), color: drawn(r.key)?.headInk ?? onTint(r)?.words ?? NAVY, outline: 'none', cursor: on ? 'text' : undefined, whiteSpace: 'pre-wrap'}}>{text}</p>
             )
           })()}
           {!typesBody && <DrawnWords body={words} attrs={{'data-plain': String(canType(body))}}
@@ -837,7 +837,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             return (
               <div key={r.key} data-row={r.key} data-kind={r.kind} data-edge={r.edge || undefined} data-panel={r.panel} style={{position: 'absolute', left: 0, top: r.y, width, height: r.h, zIndex: moving && drag!.rowKey === r.key ? 60 : 1, transform: off && r.key !== drag!.rowKey ? `translate(${off.x}px, ${off.y}px)` : undefined, pointerEvents: 'none'}}>
                 {!site && r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: r.head ?? 0, width: r.edge ? width : room, height: r.h - (r.head ?? 0), background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
-                {r.head && <h2 data-row-heading {...(rowTyping?.row !== r.key && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, null)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{pointerEvents: live ? 'auto' : undefined, cursor: live && !quiet ? 'text' : undefined, position: 'absolute', left: !r.edge && layout && (r as any).box ? (r as any).box.x : left, top: 0, width: room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: drawn(r.key) && !(rowTyping?.row === r.key && rowTyping.item === null) ? 'transparent' : tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{rowTyping?.row === r.key && rowTyping.item === null
+                {r.head && <h2 data-row-heading {...(rowTyping?.row !== r.key && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, null)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{pointerEvents: live ? 'auto' : undefined, cursor: live && !quiet ? 'text' : undefined, position: 'absolute', left: drawn(r.key)?.head?.x ?? (!r.edge && layout && (r as any).box ? (r as any).box.x : left), top: 0, width: drawn(r.key)?.head?.w ?? room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: drawn(r.key) && !(rowTyping?.row === r.key && rowTyping.item === null) ? 'transparent' : tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{rowTyping?.row === r.key && rowTyping.item === null
                   ? <RowWordsTyping value={sec.heading} onStop={() => setRowTyping(null)} onDone={(next) => api!.onHeading(r.key, next ?? '')} />
                   : sec.heading}</h2>}
                 {stripped(r, !!drag?.moved && drag.rowKey === r.key, r.items.map((it) => {

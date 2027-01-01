@@ -127,6 +127,43 @@ column on a computer only when a change to /video is published.
 Out of date above: the case study closing image is listed as a missing feature, but the site does not draw it (D12). Video
 upload is no longer a reason to open the form for a video on a page: the picture chooser takes a video file.
 
+## Two engines for one job (1 Jan, Chris asked)
+
+The D list above was old beside new. This one is why things leapfrog: two or more pieces of code that do the same job and
+are both in use, so each improvement has to be made twice. Found by **reading the code**; nothing was clicked. Since 20 Dec
+the page editor changed in 19 commits and the post editor in 18, and 13 of those were the same commit made in both.
+
+| # | What exists more than once | One way | Size |
+|---|---|---|---|
+| E1 | **Editing a page and editing a blog post:** `PageCanvas.tsx` and `PostCanvas.tsx`, each about 700 dense lines in one function. They share the parts (typing, dragging, plus, pictures) but each wires them up itself. | One editor; what a post has of its own (title, layout in boxes) plugs into it. How saved content looks does not change. | Large |
+| E2 | **The portfolio's two grids:** the All view (`LandsView.astro`) and the other views (`portfolio.astro`, `portfolio/rows.ts`) each have their own opening, closing, Shuffle, tile size and address. Arrow keys work only on the second. | Keep the two layouts, they are meant to differ. Share what a press does. | Large |
+| E3 | **Pages redraws the site by hand:** `HomeFace`, `WorkFace`, `PostsFace`, `FormFace`, `StillTop`, `CaseTop`, `BlockFace` copy what the site's own files draw. Change the site and the editor is out of date. Rooms does not have this: its preview uses the client's own drawing code. | First a test that compares each piece in Pages with the site. Then share the drawing where a piece keeps drifting. | Medium for the test, Large to share |
+| E4 | **Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout. | Small |
+| E5 | **Small pop-up menus:** four of them (`BarPop`, `Chooser`, `ElementChooser`, `PopMenu`), each with its own way to close and to find room on the screen. | `BarPop`'s, the most complete. | Medium |
+| E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
+| E7 | **Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords` | Small |
+| E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
+| E9 | **Rooms on a phone and on a computer:** separate lists of blocks and separate layout pickers (`BlockList` and `PhoneBlockList`, `LayoutBar` and `PhoneLooks`). | One of each that fits both. | Medium |
+| E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
+| E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
+
+**Also found:** /portfolio downloads 30 to 34 MB of pictures before anyone scrolls (measured on the live site, 1440 and 390
+wide: about 230 pictures, about 30 on screen). The cause is not found yet. One 300px picture is 1.3 MB.
+
+### Keeping it from coming back
+
+Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it, and a failed check on GitHub does not stop a merge
+today (`main` is not protected). To build, as quick tests so they run on every push:
+
+- [ ] G1 **One place only.** A list of jobs and the one file allowed to do each (a typing box, closing on a press outside, a
+  drawn button, a color, sending a file). A new file doing it fails, naming the shared part. Today's extras are listed by
+  name, and the list can only get shorter.
+- [ ] G2 **Nothing left behind.** Fails on code that nothing uses, and on new copy-paste.
+- [ ] G3 **Size.** The line count is written down; going over it fails until the commit says why and raises the number.
+- [ ] G4 **Twins.** Until E1 to E3 are done, a change to one of a pair fails unless the other changes too or the commit says why not.
+- [ ] G5 **Red means no merge.** Chris switches on protection for `main` in GitHub, so a failed check blocks the merge. The
+  checks must then also run on changes that only touch docs, or those could never merge.
+
 ## Pages
 
 Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day and are done.

@@ -9,7 +9,8 @@
 */
 import {composeRoom, tilesFor} from '../../lib/rooms/deck/compose.ts';
 import {watchRoomBaselines, fitRoomBaselines} from '../../lib/rooms/deck/baseline.ts';
-import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderEarlier, renderPicksBar, pickedAndNoted, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {renderPages, renderPhone, renderViewer, renderSheet, renderMenu, renderPresent, renderEarlier, renderPicksBar, pickedAndNoted, waitingCount, type Ctx} from '../../lib/rooms/deck/render.ts';
+import {attachPresent, moveTo, presentFormat, takeScreen, type PresentMove} from '../../lib/rooms/deck/present.ts';
 import type {DeckRoom, DeckUpdate, Page, Tile} from '../../lib/rooms/deck/types.ts';
 import {DEFAULT_LABELS, MAX_PICK_NOTE} from '../../lib/rooms/deckData.ts';
 import {toDeckRoom, type View} from '../../lib/rooms/deck/fromView.ts';
@@ -60,6 +61,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   let forms: NonNullable<Ctx['forms']> = {referral: 'closed', feedback: 'closed'};
   let viewer: {tiles: Tile[]; at: number; back: string} | null = null; // back: the tile to refocus
   let overlay: null | 'sheet' | 'menu' = null;
+  /** one page over the whole window; `end` gives back the keys and the screen */
+  let present: {at: number; end: () => void} | null = null;
   // the update on screen: the latest unless the client tapped an earlier one (?u=<number>)
   let shown: number | null = Number(new URLSearchParams(location.search).get('u')) || null;
   const busy = new Set<number>();
@@ -112,6 +115,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     answers = new Map(); // the stored answers are in the view now
     document.title = `${view.company} · Rumeau Design Co`;
     render();
+    if (first && updates.length && new URLSearchParams(location.search).has('present')) startPresent(0);
   }
 
   const current = () => shown ?? updates[updates.length - 1]?.number ?? 0;
@@ -137,7 +141,37 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     message,
   });
 
-  function render() {
+  const presentPages = () => composeRoom(room!, updates, presentFormat(innerWidth, innerHeight)).filter((p) => p.update === current());
+  /** Full screen from a page (the one on screen). */
+  function startPresent(at: number) {
+    if (present || !room) return;
+    overlay = null;
+    const keys = attachPresent(document, {move: movePresent, draw: () => render(), busy: () => !!viewer});
+    const screen = takeScreen(document, () => endPresent());
+    present = {at, end: () => { keys(); screen(); }};
+    render();
+  }
+  function endPresent() {
+    if (!present) return;
+    const at = present.at;
+    present.end();
+    present = null;
+    viewer = null;
+    const key = presentPages()[at]?.key;
+    render();
+    if (!phoneQ.matches && key) bring(root.querySelector(`.fr[data-key="${CSS.escape(key)}"]`));
+    (root.querySelector('[data-present]') as HTMLElement | null)?.focus({preventScroll: true});
+  }
+  function movePresent(m: PresentMove) {
+    if (!present) return;
+    if (m === 'close') return endPresent();
+    const was = present.at;
+    present.at = moveTo(was, presentPages().length, m);
+    if (present.at !== was) render((Math.sign(present.at - was)) as -1 | 1);
+  }
+
+  /** `dir`: the way a page shown full screen was turned to */
+  function render(dir: -1 | 0 | 1 = 0) {
     if (!view || !room) return;
     const want = standardQ.matches ? 'standard' : 'wide';
     if (want !== format) { format = want; pages = composeRoom(room, updates, format); }
@@ -156,6 +190,13 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const shownUpdate = updates.find((u) => u.number === n);
     // the slim picks line is pinned to the foot
     h = h + renderPicksBar(c, shownUpdate, {sending, sent: sentFrom[n] === JSON.stringify(toSend())});
+    if (present) {
+      const ps = presentPages();
+      present.at = Math.min(present.at, ps.length - 1);
+      h = renderPresent(ps, present.at, c, Math.abs(dir) && ps[present.at - dir] ? dir : 0);
+      const next = ps[present.at + 1];
+      if (next) for (const m of renderPages([next], c).matchAll(/<img[^>]* src="([^"]+)"/g)) new Image().src = m[1].replace(/&amp;/g, '&'); // there when it is turned to
+    }
     if (viewer) h += renderViewer(viewer.tiles, viewer.at, c, phone);
     else if (overlay === 'sheet') h += renderSheet(pages.filter((p) => p.update === n), c);
     else if (overlay === 'menu') h += renderMenu(c);
@@ -169,9 +210,10 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     const layer = root.querySelector('.room-menu, .room-sheet');
     if (layer && layerY) layer.scrollTop = layerY;
     fitRoomBaselines(root);
-    html.classList.toggle('room-locked', !!(viewer || overlay));
+    html.classList.toggle('room-locked', !!(viewer || overlay || present));
     if (Math.abs(scrollY - y) > 1) window.scrollTo({top: y, behavior: 'instant'});
-    requestAnimationFrame(() => requestAnimationFrame(() => { root.style.minHeight = ''; }));
+    if (!present) requestAnimationFrame(() => requestAnimationFrame(() => { root.style.minHeight = ''; }));
+    if (present && !viewer && !root.contains(document.activeElement)) (root.querySelector('.room-present') as HTMLElement | null)?.focus({preventScroll: true});
     if (viewer || overlay) ((key && root.querySelector(`.room-viewer ${key}`) || root.querySelector('.room-viewer [data-close], .room-sheet [data-close], .room-menu [data-close]')) as HTMLElement | null)?.focus({preventScroll: !!layerY});
   }
 
@@ -270,7 +312,12 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
       return;
     }
     const ds = t.dataset;
-    if (ds.sendPicks !== undefined) sendPicks();
+    if (ds.present !== undefined) {
+      const mid = innerHeight / 2;
+      const frs = [...root.querySelectorAll('.room-deck .fr')];
+      startPresent(Math.max(0, frs.findIndex((f) => f.getBoundingClientRect().bottom > mid)));
+    } else if (ds.presentGo) movePresent(ds.presentGo as PresentMove);
+    else if (ds.sendPicks !== undefined) sendPicks();
     else if (ds.tile) openTile(ds.tile);
     else if (ds.step && viewer) {
       viewer.at = Math.max(0, Math.min(viewer.tiles.length - 1, viewer.at + Number(ds.step)));

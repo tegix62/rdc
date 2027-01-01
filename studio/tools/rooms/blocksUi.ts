@@ -69,7 +69,7 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
     case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
-    case 'media': return u.settings.inside === 'large' ? 'off, every sketch is large already' : 'a few'
+    case 'media': return u.settings.inside === 'large' || u.settings.inside === 'mix' ? 'off, every sketch is large already' : 'a few'
     case 'quote': return start(u.quote?.body)
     case 'questions': return plural(u.questions.length, 'question')
     case 'asked': return plural(u.asked.length, 'request')
@@ -102,6 +102,7 @@ export const FIELD_NAME: Record<string, string> = {
   agreed: 'Heading for what is agreed',
   whereWeAre: 'Heading for progress',
   stepOf: 'The step line',
+  present: 'The full screen button',
   done: 'Tag for a finished step',
   now: 'Tag for the current step',
   next: 'Heading for what happens next',

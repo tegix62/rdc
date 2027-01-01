@@ -2,7 +2,7 @@
   The preview side: the layout bar, the page's own bar, the pages as the client's code draws them, and the controls
   under them for the phone layout and for arranging by hand.
 */
-import type {MutableRefObject} from 'react'
+import {useState, type MutableRefObject} from 'react'
 import {Box} from '@sanity/ui'
 import type {BlockSpec} from '../../../../src/lib/rooms/deck/blocks'
 import {fromDeckFormat, toDeckFormat, type ScreenFormat} from '../../../../src/lib/layout/formats'
@@ -16,13 +16,12 @@ import type {DeckSettings, Layout} from '../../../../src/lib/rooms/deckData'
 import {RButton} from '../../button'
 import {COPY} from '../ui/copy'
 import {LayoutBar} from '../LayoutBar'
-import {PhoneLooks, type LookKind} from '../PhoneLooks'
-import {BrowseHint} from '../BrowseHint'
 import {PhonePageBar} from '../PhonePageBar'
-import {PhoneBlockBar} from '../PhoneBlockBar'
+import {PhoneBlockBar, type BarLookKind} from '../PhoneBlockBar'
 import {ElementChooser} from '../ElementChooser'
 import {UploadPanel} from '../UploadPanel'
 import {Preview} from '../Preview'
+import {Present} from '../Present'
 import type {WordsAt} from '../previewWords'
 import {ArrangeSheet} from '../ArrangeSheet'
 import {HandEditor, blockLabel} from '../HandEditor'
@@ -31,6 +30,7 @@ import {startJob, type Job} from '../uploadJob'
 import type {Env} from './types'
 import type {Update} from './useUpdate'
 import {rand, type Chosen, type pageEdits} from './pageEdits'
+import {useSpaceKey} from '../spaceKey'
 
 export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, wide, setWide, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, onWordsInForm, publish}: {
   env: Env
@@ -60,10 +60,11 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
   const selSpec = phoneSel ? blocks.find((b) => b.id === phoneSel) : undefined
   const selAt = phoneSel ? phoneIds.indexOf(phoneSel) : -1
   const movePhone = (id: string, target: string, where: 'before' | 'after') => { const next = moveRelative(blocks, id, target, where); if (next !== blocks) commit({blocks: next}) }
-  const selLookKind: LookKind | null = !selSpec ? null : selSpec.type === 'cover' ? 'cover' : selSpec.type === 'next' ? 'next' : selSpec.type === 'board' ? 'board' : selSpec.type === 'set' ? 'set' : null
-  const looksKinds: LookKind[] = me
-    ? ([...new Set(phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout).map((b) => (b.kind === 'set' && b.ref === 'board' ? 'board' : b.kind)))].filter((k) => k === 'cover' || k === 'set' || k === 'board' || k === 'next') as LookKind[])
-    : ['cover']
+  const selLookKind: BarLookKind | null = !selSpec ? null : selSpec.type === 'cover' ? 'cover' : selSpec.type === 'next' ? 'next' : selSpec.type === 'board' ? 'board' : selSpec.type === 'set' ? 'set' : null
+  /** every page not kept, another way; an update from before the mix goes over to it. One step for Undo */
+  const [presenting, setPresenting] = useState(false)
+  const shuffle = () => commit({layout: deal(layout, rand), ...(me.settings.inside === 'mix' ? {} : {settings: {...d.settings, inside: 'mix' as const}})})
+  useSpaceKey(shuffle)
   return (
     <Box flex={1} style={{minWidth: 0, overflow: narrow ? 'visible' : 'auto', background: '#eee'}}>
       <div>
@@ -71,16 +72,13 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           onFormat={(f) => { setArmClosed(false); if (f === 'phone') setPhone(true); else { setPhone(false); setFmt(toDeckFormat(f as ScreenFormat)) } }}
           lines={lines} onLines={() => setLines(!lines)} wide={wide} onWide={() => setWide(!wide)}
           lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
-          inside={me.settings.inside} onInside={(v) => commit({settings: {...d.settings, inside: v as DeckSettings['inside']}})}
-          onShuffle={() => steer(deal(layout, rand))}
-          more={phone ? <PhoneLooks looks={layout.phoneLooks ?? {}} onLook={(kind, look) => steer(setPhoneLook(layout, kind, look))} browseOn={me.settings.inside === 'browse'} kinds={looksKinds} /> : undefined}
+          onShuffle={shuffle} onPresent={() => setPresenting(true)}
           hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
           send={wide && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
       </div>
-      <BrowseHint count={sketches.length} inside={me.settings.inside} onUse={() => commit({settings: {...d.settings, inside: 'browse'}})} />
       {!phone && cur && (
         <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
-          <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand}
+          <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand && (me.settings.inside === 'mix' || !/:b/.test(cur.key))}
             onPrev={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
             onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
             media={cur.type === 'media' ? {value: me.settings.media, onChange: (v) => commit({settings: {...d.settings, media: v as DeckSettings['media']}})} : undefined}
@@ -92,6 +90,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           {imageUp && <UploadPanel key={imageUp.id} job={imageUp} disclaimer={disclaimer} />}
         </Box>
       )}
+      {presenting && <Present ctx={ctx} update={me.number} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
       {chooser && <ElementChooser at={chooser.at} page={!chooser.rect} onChoose={choose} onClose={() => setChooser(null)} />}
       <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
         onChange={async (e) => {

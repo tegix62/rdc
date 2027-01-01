@@ -202,6 +202,9 @@ function mediaTiles(tiles: Tile[], n: number, ctx: Ctx): Tile[] {
 
 // ---- the desktop deck ------------------------------------------------------------------
 
+/** A screen with the sign for play on it: the same picture as the Studio's Present (tools/icons.tsx). */
+const presentButton = (ctx: Ctx) => `<button class="go-present" data-present aria-label="${L(ctx, 'present')}" title="${L(ctx, 'present')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h20v14H2zM10 8v6l5-3z"/></svg></button>`;
+
 function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number]) {
   const lat = (u?.settings ?? DEFAULT_DECK).lattice;
   const c = LATTICES[lat].cols;
@@ -224,7 +227,7 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   if (mine) h += `<button class="s" data-picked="${u.number}" ${at(2)}>${L(ctx, 'youPicked', {n: mine})}</button>`;
   const page = L(ctx, 'pageOf', {i: ofPages[0], n: ofPages[1]}).replace(/^\p{L}/u, (c) => c.toUpperCase());
   h += ctx.menu
-    ? `<span class="s" ${at(3)}><button data-sheet>${page}</button> <button data-menu>${L(ctx, 'menu')}</button></span>`
+    ? `<span class="s" ${at(3)}><button data-sheet>${page}</button> <button data-menu>${L(ctx, 'menu')}</button> ${presentButton(ctx)}</span>`
     : `<button class="s" data-sheet ${at(3)}>${page}</button>`;
   h += `<span class="s" ${at(4)}>${ctx.menu ? dueHtml(ctx) : waitingHtml(ctx)}</span>`;
   return h + '</div>';
@@ -361,18 +364,35 @@ function browseAttrs(p: Page): string {
   return ts.length ? ` data-browse data-from="${ts[0].number}" data-to="${ts[ts.length - 1].number}" data-cols="6"` : '';
 }
 
+/** The class of a page that is not white. */
+const groundOf = (p: Page) => (p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : p.ground ? ` loud${p.ground === 'ink' ? ' ink' : ''}` : '');
+
 export function renderPages(pages: Page[], ctx: Ctx, opts: {inert?: boolean} = {}): string {
   return pages
     .map((p) => {
       const u = ctx.updates.find((x) => x.number === p.update) ?? null;
       const mine = pages.filter((x) => x.update === p.update);
       const s = u?.settings ?? DEFAULT_DECK;
-      const cls = p.type === 'cover' ? ` loud${p.cover!.ink ? ' ink' : ''}` : p.ground ? ` loud${p.ground === 'ink' ? ' ink' : ''}` : '';
+      const cls = groundOf(p);
       const body = p.type === 'cover' ? coverHtml(p, ctx, u) : p.type === 'media' ? mediaHtml(p, ctx, u!) : p.lay.map((l) => pieceHtml(l, p, ctx, u!)).join('');
       return `<section class="fr${cls}${p.format === 'standard' ? ' std' : ''}${typeCls(s)}" data-key="${esc(p.key)}" data-update="${p.update}"${browseAttrs(p)}${opts.inert ? ' inert' : ''}>${strip(p, ctx, u, [mine.indexOf(p) + 1, mine.length])}${body}</section>`;
     })
     .join('');
 }
+
+/**
+  One page over the whole window (present.ts moves it). The page it came from stays under it while the new one slides over;
+  `dir` 0 draws it still, for a pick or an answer.
+*/
+export function renderPresent(pages: Page[], at: number, ctx: Ctx, dir: -1 | 0 | 1 = 0): string {
+  const p = pages[at];
+  if (!p) return '';
+  const old = dir ? pages[at - dir] : undefined;
+  const sheet = (x: Page, was: boolean) => `<div class="pp${x.format === 'standard' ? ' std' : ''}${was ? ' was' : dir ? (dir > 0 ? ' on-next' : ' on-prev') : ''}"${was ? ' aria-hidden="true" inert' : ''}>${renderPages([x], ctx)}${was ? '' : presentBar(at, pages.length, x, ctx)}</div>`;
+  return `<div class="room-present${groundOf(p)}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${L(ctx, 'pageOf', {i: at + 1, n: pages.length})}">${old ? sheet(old, true) : ''}${sheet(p, false)}</div>`;
+}
+const presentBar = (at: number, n: number, p: Page, ctx: Ctx) =>
+  `<div class="pbtns${groundOf(p)}"><button data-present-go="prev" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button><span aria-hidden="true">${at + 1} / ${n}</span><button data-present-go="next" aria-label="${L(ctx, 'nextOne')}"${at >= n - 1 ? ' disabled' : ''}>→</button><button data-present-go="close">${L(ctx, 'close')}</button></div>`;
 
 // ---- the phone ---------------------------------------------------------------------------
 
@@ -493,7 +513,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${dueHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button></span></div>`;
+  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${dueHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button>${ctx.menu ? presentButton(ctx) : ''}</span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }

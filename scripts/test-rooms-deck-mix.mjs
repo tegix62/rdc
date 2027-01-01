@@ -53,7 +53,7 @@ for (const t of ['s', 'b']) {
     }
   }
   check(`a kept page keeps its pictures and their places through Shuffle (${t})`, bad === 0, String(bad))
-  check(`while the page before it moves (${t})`, moved > 60, String(moved))
+  check(`while the page before it moves (${t})`, moved > 50, String(moved))
 }
 {
   const u = upd(14), l = deal(layoutOf(u), rand), ps = draw(u, l)

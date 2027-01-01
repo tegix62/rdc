@@ -27,12 +27,15 @@ export function mixSplit(n: number, seed: number): number[] {
   let left = n
   while (left > 0) {
     // now and then one or two alone, large; a long set keeps its other pages full, or it would never end
-    const least = max <= 6 ? 1 : Math.ceil(max * 0.7)
-    let k = max > 6 && rng() < 0.15 ? 1 + Math.floor(rng() * 2) : least + Math.floor(rng() * (max - least + 1))
-    if (k === out[out.length - 1]) k = k === max ? Math.max(1, k - 1) : k + 1
+    const least = max <= 6 ? 2 : Math.ceil(max * 0.7)
+    let k = rng() < 0.15 ? 1 + Math.floor(rng() * 2) : least + Math.floor(rng() * (max - least + 1))
+    if (k === out[out.length - 1]) k = k === max ? k - 1 : k + 1
     out.push(Math.min(k, left))
     left -= out[out.length - 1]
   }
+  // what is left over is never one picture on a page of its own
+  const last = out.length - 1
+  if (last > 0 && out[last] === 1 && out[last - 1] > 2) { out[last - 1]--; out[last]++ }
   return out
 }
 
@@ -109,7 +112,8 @@ export function mixFit(tiles: {ratio: number}[], w: number, h: number, gap: numb
   const all = [...seen.values()]
   if (!all.length) return sized({i: 0}, ratios, w, h, 0)?.spots ?? []
   // no thumbnails where that can be had; then the ones that fill the page nearly as well as the best
-  const clear = all.filter((c) => c.least >= Math.min(MIN_SIDE, Math.max(...all.map((x) => x.least))))
+  const most = Math.max(...all.map((c) => c.least))
+  const clear = all.filter((c) => c.least >= Math.min(most, Math.max(MIN_SIDE, most * 0.58)))
   const best = Math.max(...clear.map((c) => c.fill))
   const good = clear.filter((c) => c.fill >= best * 0.72)
   const s = sized(good[Math.floor(rng() * good.length)].tree, ratios, w, h, gap) ?? sized(good[0].tree, ratios, w, h, gap)

@@ -10,6 +10,8 @@ import type {ColumnLayer} from '../../src/lib/layout/types'
 const block = {fill: 'currentColor'} as const
 const ICONS = {
   back: <path d="M15 5l-7 7 7 7" />,
+  /* the client's room draws the same one (deck/render.ts) */
+  present: <path d="M2 4h20v14H2zM10 8v6l5-3z" />,
   phone: <><rect x="7" y="3" width="10" height="18" /><path d="M11 18h2" /></>,
   computer: <><rect x="3" y="4" width="18" height="12" /><path d="M8 20h8M12 16v4" /></>,
   undo: <path d="M8 5L4 9l4 4M4 9h11v9H9" />,

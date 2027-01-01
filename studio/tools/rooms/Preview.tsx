@@ -14,6 +14,7 @@ import {stretchWith, unstretchWith, LATTICES, M, type LatticeName} from '../../.
 import roomCss from '../../../src/styles/room.css?raw'
 import {passUndoKeys} from '../undo'
 import {useDrag} from '../useDrag'
+import {freeSpace} from './spaceKey'
 import {HOLD_MS, TAP_PX} from '../pages/hold'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
 
@@ -46,7 +47,7 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 /* a finger has no hover: names always show, only the selected box blocks scrolling and wears grips, and they are bigger */
 @media (hover:none){.hand-ov.pick .hb{touch-action:auto}.hand-ov.pick .hb.sel{touch-action:none}.hand-ov.pick .hb .nm{opacity:1}.hand-ov.pick .hb:not(.sel) .hd{display:none}.hand-ov.pick .hb.sel .hd{opacity:1}.hand-ov.pick .hd[data-h=left],.hand-ov.pick .hd[data-h=right]{width:14px;top:14px;bottom:14px}.hand-ov.pick .hd[data-h=top],.hand-ov.pick .hd[data-h=bottom]{height:14px;left:14px;right:14px}.hand-ov.pick .hd[data-h=left]{left:-7px}.hand-ov.pick .hd[data-h=right]{right:-7px}.hand-ov.pick .hd[data-h=top]{top:-7px}.hand-ov.pick .hd[data-h=bottom]{bottom:-7px}.hand-ov.pick .hd[data-h=tl],.hand-ov.pick .hd[data-h=tr],.hand-ov.pick .hd[data-h=bl],.hand-ov.pick .hd[data-h=br]{width:22px;height:22px}.hand-ov.pick .hd[data-h=tl]{left:-11px;top:-11px}.hand-ov.pick .hd[data-h=tr]{right:-11px;top:-11px}.hand-ov.pick .hd[data-h=bl]{left:-11px;bottom:-11px}.hand-ov.pick .hd[data-h=br]{right:-11px;bottom:-11px}}`
 
-const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Gothic+A1:wght@400;500;700&display=swap">
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}\n${WORDS_CSS}</style></head><body><div class="room" id="r"></div></body></html>`
 
@@ -216,6 +217,17 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   )
 }
 
+/** The pictures of a room are behind the admin login: read as the Studio, not by the frame. */
+export function roomPictures(root: HTMLElement, roomSlug: string, blob: Props['blob']) {
+  const prefix = `/for/${roomSlug}/`
+  for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
+    const src = img.getAttribute('src') || ''
+    if (!src.startsWith(prefix)) continue
+    img.removeAttribute('src')
+    blob(src.slice(prefix.length - 1)).then((u) => (img.src = u), () => {})
+  }
+}
+
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
 function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug, css = '', width, draw, onKey, onPiece}: {
   words?: PreviewWords; mark?: (doc: Document) => void; hold?: {current: boolean}
@@ -263,13 +275,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     drawRef.current?.(doc)
     queueMicrotask(begin) // not inside the drawing itself: React would put the typing off
     ;(doc as any).fonts?.ready.then(() => { if (hold?.current) return; fit() })
-    const prefix = `/for/${roomSlug}`
-    for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
-      const src = img.getAttribute('src') || ''
-      if (!src.startsWith(prefix + '/')) continue
-      img.removeAttribute('src')
-      blob(src.slice(prefix.length)).then((u) => (img.src = u), () => {})
-    }
+    roomPictures(root, roomSlug, blob)
   }, [html, lines, ready, blob, roomSlug, draw, drawn, again]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the style changes without drawing the page again (choosing a block must not make every picture load afresh)
@@ -288,7 +294,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
     return () => doc.removeEventListener('keydown', onKey)
   }, [ready, onKey])
 
-  useEffect(() => { const f = frame.current; if (ready && f?.contentDocument) return passUndoKeys(f.contentDocument, f) }, [ready])
+  useEffect(() => { const f = frame.current; if (ready && f?.contentDocument) return passUndoKeys(f.contentDocument, f, freeSpace) }, [ready])
 
   // a click on a piece of the page goes to the block behind it
   const pieceRef = useRef(onPiece)

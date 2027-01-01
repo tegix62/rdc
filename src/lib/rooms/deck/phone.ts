@@ -6,8 +6,8 @@
 */
 import type {DeckSettings, Layout} from '../deckData.ts';
 import {rng, pick, seedFor} from './grid.ts';
-import {tilesFor} from './compose.ts';
-import {wordsOnCover} from './blocks.ts';
+import {tilesOf} from './compose.ts';
+import {mainSet, wordsOnCover} from './blocks.ts';
 import type {Block, DeckRoom, DeckUpdate} from './types.ts';
 
 /** 2 across up to 6 sketches, 3 up to 30, 4 beyond. */
@@ -46,7 +46,7 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   const r = rng(layout ? layout.phoneSeed || 1 : seedFor(null, u.number, `p${u.number}`));
   const out: Block[] = [];
   const closed = room.status === 'closed';
-  const tiles = tilesFor(u, room);
+  const tiles = tilesOf(u, room, mainSet(u.blocks));
   out.push({kind: 'cover', variant: (r() < 0.45 ? 1 : 0) | (r() < 0.5 ? 2 : 0)});
   if (u.blocks && u.blocks.length) return listed(u, room, settings, opts.last ?? true, r, tiles.length, out);
   if (closed && last && room.files.length) out.push({kind: 'files', variant: 0});
@@ -95,7 +95,10 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
         break;
       case 'set':
-        if (ntiles) {
+        if (b.items) {
+          const k = tilesOf(u, room, b).length;
+          if (k) out.push({kind: 'set', variant: mixVariant(k, r), ref: b.id});
+        } else if (ntiles) {
           out.push({kind: 'set', variant: setVariant(u, settings, ntiles, r)});
         }
         break;

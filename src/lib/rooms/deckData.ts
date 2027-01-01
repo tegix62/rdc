@@ -205,10 +205,10 @@ export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 
 export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; phoneLooks?: PhoneLooks; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
-/** A page that can be shuffled and kept: by its place in the update (2:1), or a page of the sketches (2:s0) or the mood board (2:b0) by its place in them. */
-export const PAGE_KEY = /^\d+:[sb]?\d+$/;
+/** A page that can be shuffled and kept: by its place in the update (2:1), or a page of the sketches (2:s0), the mood board (2:b0) or another Media (2:m-b7-0) by its place in them. */
+export const PAGE_KEY = /^\d+:(?:[sb]?|m-\w{1,24}-)\d+$/;
 /** A page, or one of the update-wide draws Deal keeps while a page is locked (deck/steer.ts). */
-const PIN_KEY = /^\d+:([sb]?\d+|mode|nx)$/;
+const PIN_KEY = /^\d+:((?:[sb]?|m-\w{1,24}-)\d+|mode|nx)$/;
 
 const HAND_KEY = /^h[0-9a-z]{1,8}$/;
 const half = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v * 2);

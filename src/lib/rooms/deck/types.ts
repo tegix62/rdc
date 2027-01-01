@@ -15,6 +15,8 @@ export type Tile = {
   src: string | null;
   ratio: number; // width / height; 1 when unknown
   source: 'item' | 'board' | 'project';
+  /** the client looks at it and does not pick it */
+  look?: true;
   href?: string;
 };
 

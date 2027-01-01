@@ -7,7 +7,7 @@
   Units are the page's own: x from the left margin, y from the top of the field.
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
-import type {BlockSpec} from './blocks.ts';
+import {mainSet, type BlockSpec} from './blocks.ts';
 import {FIELD, LATTICES, bodyX, snapLattice, unstretchWith, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
@@ -92,7 +92,8 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
   const ofType = (t: string) => blocks.find((b) => b.type === t)?.id;
   if (l.kind === 'note') return l.block ? {block: l.block, ...(l.para ? {part: l.para} : {})} : null;
   if (l.kind === 'set') {
-    const id = ofType('set');
+    if (l.block) return {block: l.block};
+    const id = mainSet(blocks)?.id;
     return id ? {block: id, part: [l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)]} : null;
   }
   if (l.kind === 'words') {

@@ -12,8 +12,8 @@ import {DEFAULT_DECK, MAX_PICK_NOTE, fillLabel, type DeckSettings, type LabelKey
 import {CHAR_EM, LATTICES, M, rect, bodyX, bodyW} from './grid.ts';
 import {cluster} from './cluster.ts';
 import {phoneRows} from './gatherSet.ts';
-import {compose, coverWords, decisionItems, noteParts, tilesFor, wordParts} from './compose.ts';
-import {coverTitle, labelsFor, wordsOnCover, type BlockType} from './blocks.ts';
+import {compose, coverWords, decisionItems, noteParts, tilesFor, tilesOf, wordParts} from './compose.ts';
+import {coverTitle, labelsFor, mainSet, wordsOnCover, type BlockType} from './blocks.ts';
 import {phoneOrder, phoneSetColumns, chunk15} from './phone.ts';
 import {BROWSE_PAGE} from './browse.ts';
 import type {DeckRoom, DeckUpdate, Page, Placed, Question, Tile} from './types.ts';
@@ -438,7 +438,7 @@ function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
 }
 
 function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
-  const tiles = tilesFor(u, ctx.room);
+  const tiles = tilesOf(u, ctx.room, mainSet(u.blocks));
   const blocks = phoneOrder(u, ctx.room, u.settings, u.layout, {last});
   const asPhase = !!blocks[0] && (blocks[0].variant & 2) === 2;
   let h = `<section class="prep" id="u${u.number}">`;
@@ -465,7 +465,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
           : `<div class="c6"><div class="pvid">${videoHtml(u, ctx)}</div><p class="pl cap">${videoCaption(u, lx(ctx, u, 'video'))}</p></div>`;
         break;
       case 'set':
-        h += b.ref === 'board' ? phoneSet(u, tilesFor(u, ctx.room, 'board'), b.variant, lx(ctx, u, 'board')) : phoneSet(u, tiles, b.variant, lx(ctx, u, 'set'));
+        h += b.ref === 'board' ? phoneSet(u, tilesFor(u, ctx.room, 'board'), b.variant, lx(ctx, u, 'board')) : phoneSet(u, b.ref ? tilesOf(u, ctx.room, u.blocks!.find((x) => x.id === b.ref)) : tiles, b.variant, lx(ctx, u, 'set'));
         break;
       case 'quote':
         h += `<div class="c6"><p class="ph2">“${esc(u.quote!.body)}”</p><p class="pl">${esc(u.quote!.author)}</p></div>`;
@@ -542,7 +542,7 @@ export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean
   if (!t) return '';
   const word = L(ctx, t.source === 'board' ? 'boardTitle' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
-  const canPick = t.source === 'item' && ctx.canWrite && ctx.room.status !== 'closed';
+  const canPick = t.source === 'item' && !t.look && ctx.canWrite && ctx.room.status !== 'closed';
   return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${
     t.src ? `<img src="${esc(t.src)}" alt="${word} ${esc(t.label)}" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`
   }</div>${canPick ? `<div class="vnotebox"><textarea data-pick-note="${t.number}" rows="2" maxlength="${MAX_PICK_NOTE}" aria-label="${L(ctx, 'noteOnPick')}" placeholder="${L(ctx, 'noteOnPick')}">${esc(ctx.pickNotes?.get(t.number) ?? '')}</textarea></div>` : ''}<div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${

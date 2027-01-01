@@ -1,4 +1,4 @@
-# Trial: Pages drawn by the site's own code (2 Jan)
+# Trial: Pages drawn by the site's own code (1 Jan)
 
 Question: can Pages show the site's own drawing of a page, with picking, typing and dragging on top, as Rooms' preview does?
 **Yes for pages, case studies and laid-out posts. Home's field of work needs more.** Not merged; nothing here is used.

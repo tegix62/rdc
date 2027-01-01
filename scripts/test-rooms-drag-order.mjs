@@ -6,7 +6,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {openDemo} from './lib/rooms-demo.mjs'
+import {addMoodBoard, openDemo} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -21,11 +21,6 @@ await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
 await page.waitForSelector('[data-composer]')
 await page.waitForTimeout(1500)
-for (const [t, name] of [['set', 'Sketches'], ['board', 'Mood board']]) {
-  if (await page.locator(`[data-block][data-type="${t}"]`).count()) continue
-  await page.getByRole('button', {name: 'Add a block'}).click()
-  await page.getByRole('button', {name}).or(page.getByRole('menuitem', {name})).first().click()
-}
 await page.evaluate(async () => {
   const dt = new DataTransfer()
   for (const name of ['s1.png', 's2.png', 's3.png']) {
@@ -37,6 +32,7 @@ await page.evaluate(async () => {
 await page.locator('[data-upload-go]').click()
 await page.waitForSelector('[data-upload="done"]')
 await page.waitForTimeout(800)
+await addMoodBoard(page)
 
 const ids = async () => (await call(`/rooms/${hm.id}`)).items.filter((i) => i.update_id === draft.id && i.kind === 'sketch' && !i.deleted).sort((a, b) => a.number - b.number).map((i) => i.id)
 const tile = (i) => page.locator('[data-sketch]').nth(i)

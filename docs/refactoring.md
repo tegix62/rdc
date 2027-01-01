@@ -147,7 +147,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
-| E9 | **Rooms on a phone and on a computer:** separate lists of blocks and separate layout pickers (`BlockList` and `PhoneBlockList`, `LayoutBar` and `PhoneLooks`). | One of each that fits both. | Medium |
+| E9 | **Rooms on a phone and on a computer:** separate lists of blocks (`BlockList` and `PhoneBlockList`), and a phone edits in a Content tab where a computer edits in a panel on the page (`composer/BlockPanel`). Done 1 Jan: one layout bar, one list behind every plus, one Media for pictures, video and mood board, one tick (`Tick`), `PhoneLooks` gone. | One of each that fits both. | Medium |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
@@ -271,6 +271,11 @@ Not in that run:
   lists and quotes (they were limited to bold, italic, link).
 
 ## Rooms (waiting)
+
+- [x] 1 Jan 2027: one way to lay pictures out (`src/lib/layout/mixSet.ts`) for sketches, mood boards and boxes placed by hand; the eight Sets,
+  the Browse hint and the phone looks panel are gone from the Studio. Spec: `docs/superpowers/specs/2027-01-01-rooms-play-present-design.md`.
+- [ ] The old ways (`inside`: dealt, grid, cluster, gather, large, browse, and the `media` block) are kept only to draw updates already sent.
+  They can go once no sent update uses them: count them in the live data first.
 
 Reviewed 2026-12-28 in three parts. No way was found for a client to see another's room or an original sketch (the
 watermark is applied in the browser, and the server trusts it). Nothing was tried on a real phone.

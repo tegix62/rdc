@@ -22,6 +22,10 @@ export type BlockSpec = {
   /** a note's heading and text; on the cover, this update's own title (none: the company or the stage, as dealt) */
   heading?: string;
   text?: string;
+  /** Media past the first: the numbers of the pictures it shows. The one without them shows every picture no other holds */
+  items?: number[];
+  /** Media: false when the client looks and does not pick */
+  pick?: false;
 };
 
 /** The label keys a block of each type can reword. */
@@ -45,8 +49,15 @@ export const WORDING: Record<BlockType, LabelKey[]> = {
 };
 
 const TYPES = Object.keys(WORDING) as BlockType[];
-/** Notes and new pages may repeat; every other kind shows one thing, so it appears once (a second would draw the same content twice). */
-export const REPEATABLE: BlockType[] = ['note', 'newpage'];
+/** Text, Media and new pages may repeat; every other kind shows one thing, so it appears once (a second would draw the same content twice). */
+export const REPEATABLE: BlockType[] = ['note', 'set', 'newpage'];
+/** One Media holds what no other does; past it each says which pictures are its own. */
+const again = (b: {type: BlockType; items?: unknown}, out: BlockSpec[]) => (b.type === 'set' ? !Array.isArray(b.items) && !!mainSet(out) : !REPEATABLE.includes(b.type) && out.some((x) => x.type === b.type));
+/** The Media that shows every picture no other one holds. */
+export const mainSet = (blocks: BlockSpec[] | null | undefined): BlockSpec | undefined => blocks?.find((b) => b.type === 'set' && !b.items);
+/** The Media a picture is in. */
+export const setOf = (blocks: BlockSpec[] | null | undefined, number: number): BlockSpec | undefined => blocks?.find((b) => b.items?.includes(number)) ?? mainSet(blocks);
+const isNumber = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 export const MAX_BLOCKS = 60;
 export const NOTE_MAX = 2000;
 export const TITLE_MAX = 80;
@@ -93,7 +104,7 @@ export function validateBlocks(json: string): string {
     if (ids.has(id)) throw new Error(`Block id ${id} is used twice.`);
     ids.add(id);
     if (typeof type !== 'string' || !TYPES.includes(type as BlockType)) throw new Error(`Unknown block type: ${String(type)}`);
-    if (!REPEATABLE.includes(type as BlockType) && out.some((x) => x.type === type)) throw new Error(`A running order has one ${type} block.`);
+    if (again(raw as {type: BlockType}, out)) throw new Error(`A running order has one ${type} block.`);
     const b: BlockSpec = {id, type: type as BlockType};
     if (raw.own === true) b.own = true;
     if (raw.words !== undefined) {
@@ -104,6 +115,14 @@ export function validateBlocks(json: string): string {
       }
       const w = wordingOf(b.type, raw.words);
       if (w && Object.keys(w).length) b.words = w;
+    }
+    if (b.type === 'set') {
+      if (raw.items !== undefined) {
+        if (!Array.isArray(raw.items) || !raw.items.every(isNumber)) throw new Error('The pictures of a Media block are numbers.');
+        if (new Set(raw.items).size < raw.items.length || out.some((x) => x.items?.some((n) => (raw.items as number[]).includes(n)))) throw new Error('A picture is in one Media block.');
+        b.items = raw.items;
+      }
+      if (raw.pick === false) b.pick = false;
     }
     if (b.type === 'cover' && raw.heading !== undefined) {
       if (typeof raw.heading !== 'string') throw new Error('A cover title must be text.');
@@ -132,12 +151,16 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
   const ids = new Set<string>();
   for (const raw of a) {
     if (!isObj(raw) || typeof raw.id !== 'string' || !raw.id || ids.has(raw.id) || typeof raw.type !== 'string' || !TYPES.includes(raw.type as BlockType)) continue;
-    if (!REPEATABLE.includes(raw.type as BlockType) && out.some((x) => x.type === raw.type)) continue;
+    if (again(raw as {type: BlockType}, out)) continue;
     ids.add(raw.id);
     const b: BlockSpec = {id: raw.id, type: raw.type as BlockType};
     if (raw.own === true) b.own = true;
     const w = raw.words === undefined ? null : wordingOf(b.type, raw.words);
     if (w && Object.keys(w).length) b.words = w;
+    if (b.type === 'set') {
+      if (Array.isArray(raw.items)) b.items = [...new Set(raw.items.filter(isNumber))].filter((n) => !out.some((x) => x.items?.includes(n)));
+      if (raw.pick === false) b.pick = false;
+    }
     if (b.type === 'cover' && typeof raw.heading === 'string' && raw.heading.trim()) b.heading = raw.heading.trim().slice(0, TITLE_MAX);
     if (b.type === 'note') {
       if (typeof raw.heading === 'string') b.heading = raw.heading.slice(0, NOTE_MAX);
@@ -171,7 +194,7 @@ export function cleanHand(input: unknown, blocks: BlockSpec[]): Record<string, H
   for (const [k, page] of Object.entries(checkHand(input))) {
     if (page.after !== null && !ids.has(page.after)) continue;
     const boxes = page.boxes.filter((b) => ids.has(b.block)).map(({part: _p, ...b}) => b);
-    if (boxes.length) out[k] = {after: page.after, boxes, ...(page.free ? {free: true} : {})};
+    if (boxes.length) out[k] = {after: page.after, boxes, ...(page.free ? {free: true} : {}), ...(page.ground ? {ground: page.ground} : {})};
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -197,11 +220,11 @@ export function validateSetups(input: unknown): string {
   return JSON.stringify(out);
 }
 
-/** A cover title is one update's: nothing that starts another update carries it on. */
+/** A cover title is one update's, and so are the pictures a Media block holds: nothing that starts another update carries them on. */
 export function stripCoverTitle(blocks: BlockSpec[]): BlockSpec[] {
-  return blocks.map((b) => {
-    if (b.type !== 'cover') return b;
-    const {heading: _h, ...rest} = b;
+  return blocks.filter((b) => !b.items).map((b) => {
+    if (b.type !== 'cover' && b.type !== 'set') return b;
+    const {heading: _h, pick: _p, ...rest} = b;
     return rest;
   });
 }

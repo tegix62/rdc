@@ -10,7 +10,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {openDemo} from './lib/rooms-demo.mjs'
+import {addMoodBoard, openDemo} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -31,6 +31,7 @@ const textOf = async () => (await rail.locator('.room').first().innerText()).rep
 const settle = (ms = 600) => page.waitForTimeout(ms)
 /** Brings a block into the form with Add a block, as Chris would, unless it is already there */
 const addBlockUi = async (type, label) => { if (await page.locator(`[data-composer] [data-block][data-type="${type}"]`).count()) return; await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: label, exact: true}).click(); await page.waitForTimeout(500) }
+const bringBoard = async () => { if (!(await page.locator('[data-composer] [data-block][data-type="board"]').count())) await addMoodBoard(page) }
 /** New room is the plus in the rooms list, which the bar's back arrow opens */
 const newRoom = async () => { if (!(await page.locator('[data-room-list]').count())) await page.locator('[data-tool-bar] [data-back]').click(); await page.locator('[data-room-list] [data-new="room"]').click() }
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
@@ -111,7 +112,7 @@ check('Retry sends only the failed one, and the numbers stay in filename order',
 await page.locator('[data-upload-see]').click()
 
 // Loom
-await addBlockUi('video', 'Video')
+await page.getByRole('button', {name: 'Add a block'}).click(); await page.getByRole('menuitem', {name: 'Media', exact: true}).click(); await settle(500) // an empty Media takes a video too
 await page.getByLabel('Loom link').fill('https://www.loom.com/share/0123456789abcdef0123456789abcdef')
 await page.getByLabel('Loom link').press('Enter')
 await settle(900)
@@ -143,6 +144,8 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
   if (n >= 3) {
     const keys = () => secs.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
     const before = await keys()
+    // tall enough to reach the last page: the ones above it may all be the Media that is behind the cover already
+    const view = page.viewportSize(); await page.setViewportSize({width: view.width, height: 1900}); await settle(600)
     await page.locator('iframe[data-rail]').scrollIntoViewIfNeeded()
     // the lowest thumbnail that is wholly on the screen
     let at = n - 1
@@ -157,35 +160,35 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
     await settle(1200)
     const blocks = JSON.parse((await upd()).blocks_json || '[]')
     check('let go behind the cover, its block is right after the cover, which stays first', blocks[0]?.type === 'cover' && (await keys()).join() !== before.join(), JSON.stringify([before, await keys(), blocks.slice(0, 3).map((b) => b.type)]))
+    await page.setViewportSize(view); await settle(400)
   }
 }
-// the grid and what happens inside a set are chosen for this update, right beside the preview
+// the grid is chosen for this update, right beside the preview
 {
   const bar = page.locator('[data-composer]')
   await bar.getByRole('radio', {name: 'Times'}).click()
-  await bar.getByRole('radio', {name: 'Sets: cluster'}).click()
   await settle(1200)
   const saved = JSON.parse((await upd()).settings_json || '{}')
-  check('Grid and Sets pictures save for this update', saved.lattice === 'rail' && saved.inside === 'cluster', JSON.stringify(saved))
+  check('the Grid saves for this update, and its pictures stay Shuffle\'s', saved.lattice === 'rail' && saved.inside === 'mix', JSON.stringify(saved))
   check('and the pictures show them chosen', (await bar.getByRole('radio', {name: 'Times'}).getAttribute('aria-checked')) === 'true')
   await bar.getByRole('radio', {name: 'Six'}).click()
-  await bar.getByRole('radio', {name: 'Sets: dealt'}).click()
   await settle(900)
 }
-// Wide pages: the form steps aside so the grid has room
+// Contents closes, so the pages have the room
 {
   const wOf = () => page.locator('iframe[data-preview]').evaluate((e) => e.getBoundingClientRect().width).catch(() => 0)
   const narrow = await wOf()
-  if (narrow) {
-    await page.locator('[data-wide]').click(); await settle(500)
+  check('there is a page to measure', narrow > 0)
+  {
+    await page.locator('[data-contents]').click(); await settle(500)
     const wide = await wOf()
-    check('Wide pages gives the page much more room and hides the form', wide > narrow * 1.3 && !(await page.locator('[data-form]').isVisible()), `${Math.round(narrow)} -> ${Math.round(wide)}`)
-    await page.locator('[data-wide]').click(); await settle(300)
-    check('and Show the form brings it back', await page.locator('[data-form]').isVisible())
+    check('closing Contents gives the page much more room', wide > narrow * 1.3 && !(await page.locator('[data-form]').isVisible()), `${Math.round(narrow)} -> ${Math.round(wide)}`)
+    await page.locator('[data-contents]').click(); await settle(300)
+    check('and Contents brings it back', await page.locator('[data-form]').isVisible())
   }
 }
 // Mood board: two Are.na pieces and a dropped picture, in the order picked
-await addBlockUi('board', 'Mood board')
+await bringBoard()
 await dropPictures('[data-board-drop]', ['mood-a.png'])
 await page.waitForFunction(() => [...document.querySelectorAll('[data-pool] [data-piece-key]')].some((e) => e.getAttribute('data-piece-key').startsWith('i')), null, {timeout: 30000})
 // a file that is not a picture is named, not skipped without a word
@@ -238,14 +241,13 @@ check('Rearrange lists only blocks with content', types.length >= 4 && types.inc
 check('Rearrange is set in the Studio typeface, not the browser serif', await rearrange.locator('summary b').first().evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(document.querySelector('[data-send] button span, [data-send] span') || el.closest('[data-composer]')).fontFamily && !/^"?Times/i.test(getComputedStyle(el).fontFamily)))
 await page.locator('[data-composer] textarea').first().fill('A long first paragraph that runs well past the width of the row, so it has to stop short of the checkbox beside it.')
 await settle(900)
-check('a long summary stops short of the checkbox beside it', await rows.evaluateAll((els) => els.every((row) => {
+check('the name and what a row holds stop short of the checkbox beside them', await rows.evaluateAll((els) => els.every((row) => {
   const box = row.querySelector('input[type="checkbox"]')
   if (!box) return true
   const edge = box.getBoundingClientRect().left
-  return [...row.querySelectorAll('[data-summary]')].every((t) => t.getBoundingClientRect().right <= edge)
-}) && els.some((row) => row.querySelector('[data-summary]'))))
-const media = await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('data-type') === 'media').map((e) => e.textContent))
-check('the large-sketch row says what it shows, not a count of every sketch', media.every((t) => /large/i.test(t) && !/40 pictures/.test(t)), media.join(' | '))
+  return [...row.querySelector('[data-bar]').children].filter((t) => t.tagName === 'DIV').every((t) => t.getBoundingClientRect().right <= edge)
+}) && els.length > 1))
+check('no row for a page of large ones: Shuffle shows them large', (await rows.evaluateAll((els) => els.filter((e) => e.getAttribute('data-type') === 'media').length)) === 0)
 check('the footer offers Send to client', await page.getByRole('button', {name: 'Send to client'}).isVisible())
 // ---- the room screen: header, the updates in a strip, the drawer below ----
 await page.click('#bar [data-view="client"]')
@@ -438,7 +440,7 @@ await page.getByRole('button', {name: 'Cancel'}).click()
 }
 
 // a 300-image Are.na channel (the size Chris keeps): Refresh copies it all, saying how far it has got; thumbnails load as they scroll into view
-await addBlockUi('board', 'Mood board')
+await bringBoard()
 const chan = page.getByLabel('Are.na channel link')
 await chan.fill('https://www.are.na/rumeau/big-moodboard')
 await chan.blur()
@@ -469,6 +471,7 @@ await settle(900)
 check('Pick the newest 12 adds up to 12 more', (await boardLen()) >= b0 + 5 + 7 && (await boardLen()) <= b0 + 5 + 12, `${b0} -> ${await boardLen()}`)
 
 // removing a sketch from a sent update says the client sees it at once (final review)
+await addBlockUi('set', 'Media') // its empty Media became the mood board
 await page.locator('[data-sketch-drop]').scrollIntoViewIfNeeded()
 await dropPictures('[data-sketch-drop]', ['p1.png'])
 await page.locator('[data-upload-go]').click()

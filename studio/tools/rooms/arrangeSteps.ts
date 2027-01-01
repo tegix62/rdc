@@ -66,9 +66,10 @@ export function sizeBox(h: HandPage, blocks: BlockSpec[], i: number, grow: boole
 export function swapBoxes(h: HandPage, blocks: BlockSpec[], i: number, j: number): HandPage {
   const a = h.boxes[i], b = h.boxes[j]
   if (!a || !b || i === j) return h
-  if (a.block === b.block) return h
-  const next = {...h, boxes: h.boxes.map((x, k) => (k === i ? {...x, x: b.x, y: b.y, w: b.w, h: b.h} : k === j ? {...x, x: a.x, y: a.y, w: a.w, h: a.h} : x))};
   const picture = (id: string) => ['set', 'board', 'video', 'media'].includes(blocks.find((x) => x.id === id)?.type ?? '');
+  // two parts of one text keep their reading order; two pictures may trade
+  if (a.block === b.block && !picture(a.block)) return h;
+  const next = {...h, boxes: h.boxes.map((x, k) => (k === i ? {...x, x: b.x, y: b.y, w: b.w, h: b.h} : k === j ? {...x, x: a.x, y: a.y, w: a.w, h: a.h} : x))};
   if (next.boxes.some((x) => x.w < (picture(x.block) ? 4 : 8))) return h;
   // no pair of boxes may overlap that did not overlap before
   const hit = (u: HandPage['boxes'][number], v: HandPage['boxes'][number]) => u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h;

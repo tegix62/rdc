@@ -9,7 +9,7 @@
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const pw = createRequire(import.meta.url)('playwright')
 const engine = process.env.BROWSER || 'chromium'
 const {check, done} = checker()
@@ -19,6 +19,7 @@ const errors = []
 // WebKit announces 'ResizeObserver loop completed with undelivered notifications' as a page error. It is a notice that a
 // frame's layout needed another pass, not a failure; every other page error still counts.
 page.on('pageerror', (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message) })
+await contentsOpen(page)
 await page.goto(DEMO)
 // the demo answers the admin API only once it has swapped in its fetch; asked earlier, the call reaches the real site, and Access's refusal shows as a page error in Firefox and WebKit
 await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})
@@ -156,11 +157,11 @@ const lies = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && 
 check('text dragged at text stops at its edge, never over it', !lies(tt[0], tt[1]) && JSON.stringify(tt[0]) === JSON.stringify(b0), JSON.stringify(tt))
 
 // push a block off and pull it back
-await page.getByRole('button', {name: /Move (Next|What happens next) off this page/}).click()
+await page.getByRole('button', {name: 'Move Next steps off this page'}).click()
 await settle()
 check('Move off this page leaves the other box in place', (await saved()).hand.hq1.boxes.length === 1 && JSON.stringify((await saved()).hand.hq1.boxes[0]) === JSON.stringify(b0))
 await page.getByRole('button', {name: 'Add to this page'}).click()
-await page.getByRole('menuitem', {name: /What happens next|^Next/}).first().click()
+await page.getByRole('menuitem', {name: /^Next steps/}).first().click()
 await settle()
 check('Add to this page puts it back on free space', (await saved()).hand.hq1.boxes.length === 2 && (await saved()).hand.hq1.boxes[1].block === id('next'))
 

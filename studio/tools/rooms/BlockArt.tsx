@@ -6,7 +6,8 @@ import type {ReactNode} from 'react'
 import type {BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {r, type AddItem} from '../AddGrid'
 import {NAVY} from '../look'
-import {BLOCK_NAME} from './blocksUi'
+import {BLOCK_NAME, type offers} from './blocksUi'
+import {COPY} from './ui/copy'
 
 const line = (d: string, w = 1) => <path key={d} d={d} fill="none" stroke={NAVY} strokeWidth={w} />
 
@@ -29,7 +30,9 @@ const ART: Record<BlockType, ReactNode> = {
   newpage: [<rect key="dash" x="12" y="1" width="40" height="42" fill="#fff" stroke={NAVY} strokeWidth="2" strokeDasharray="5 3" />, line('M32 13v18M23 22h18', 2)],
 }
 
-export const blockItems = (types: BlockType[]): AddItem[] => types.map((t) => ({id: t, label: BLOCK_NAME[t], art: ART[t]}))
+const item = (t: BlockType): AddItem => ({id: t, label: BLOCK_NAME[t], art: ART[t]})
+/** What a plus offers, in its two groups (blocksUi.ts). */
+export const addItems = ({first, project}: ReturnType<typeof offers>): AddItem[] => [...first.map(item), ...project.map((t, i) => ({...item(t), ...(i ? {} : {group: COPY.elements.project})}))]
 
-/* What the page itself offers (ElementChooser.tsx): the same drawings, by the names it uses. */
-export const elementArt = {text: ART.words, image: ART.media, sketches: ART.set, page: ART.newpage}
+/* What an area drawn on the page offers (ElementChooser.tsx): the same drawings, by the names it uses. */
+export const elementArt = {text: ART.note, image: ART.media, sketches: ART.set}

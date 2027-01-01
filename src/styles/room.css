@@ -12,7 +12,7 @@
 */
 .room { color: var(--color-ink); font-family: var(--font-body); --stand: #c9c9c9; --dim-on-navy: #9fb0d9; }
 .room *, .room *::before, .room *::after,
-:is(.room-viewer, .room-sheet, .room-menu) *, :is(.room-viewer, .room-sheet, .room-menu) *::before, :is(.room-viewer, .room-sheet, .room-menu) *::after { box-sizing: border-box; min-width: 0; }
+:is(.room-viewer, .room-sheet, .room-menu, .room-present) *, :is(.room-viewer, .room-sheet, .room-menu, .room-present) *::before, :is(.room-viewer, .room-sheet, .room-menu, .room-present) *::after { box-sizing: border-box; min-width: 0; }
 .room :where(button), :is(.room-viewer, .room-sheet, .room-menu) :where(button) { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
 .room :focus-visible { outline: 2px solid var(--color-navy); outline-offset: 1px; }
 html.room-locked { overflow: hidden; }
@@ -185,6 +185,37 @@ html.room-locked { overflow: hidden; }
 
 /* ---- OVERLAYS: the sketch viewer, the contact sheet, the phone menu ----------------------------- */
 .room-viewer, .room-sheet, .room-menu { position: fixed; inset: 0; z-index: 4000; background: #fff; color: var(--color-ink); font-family: var(--font-heading); }
+
+/* ---- PRESENT: one page over the whole window, what is left around it in the page's own color (deck/present.ts) ---- */
+.room-present { position: fixed; inset: 0; z-index: 3900; overflow: hidden; background: #fff; color: var(--color-ink); font-family: var(--font-heading); outline: none; touch-action: none; -webkit-user-select: none; user-select: none; cursor: default; }
+.room-present.loud { background: var(--color-navy); color: #fff; }
+.room-present.loud.ink { background: var(--color-ink); }
+.room-present .pp { --H: 35; position: absolute; left: 50%; top: 50%; width: min(100vw, calc(100dvh * 62 / var(--H))); translate: -50% -50%; }
+.room-present .pp.std { --H: 41; }
+.room-present .pp > .fr { width: 100%; margin: 0; border: 0; }
+.room-present .strip { display: none; }
+.room-present .pbtns { position: absolute; top: calc(100% / var(--H) * .5); right: calc(100% / 62 * 2); display: flex; align-items: center; gap: 4px; font: 600 15px / 1 var(--font-heading); }
+.room-present .pbtns button { min-width: 44px; height: 44px; padding: 0 10px; border: 0; background: none; color: var(--color-navy); }
+.room-present .pbtns.loud, .room-present .pbtns.loud button { color: #fff; }
+.room-present .pbtns button:disabled { visibility: hidden; }
+.room-present .pbtns.loud :focus-visible { outline-color: #fff; }
+.present-idle .room-present:not(:has(.pbtns :focus-visible)) { cursor: none; }
+.present-idle .room-present .pbtns:not(:has(:focus-visible)) { visibility: hidden; }
+/* the new page slides over the last one; a wide window shows its color past the page's edges, so the slide is the window's width */
+@media (prefers-reduced-motion: no-preference) {
+  .room-present .on-next { animation: present-next .32s cubic-bezier(.2, .8, .2, 1); }
+  .room-present .on-prev { animation: present-prev .32s cubic-bezier(.2, .8, .2, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .room-present .was { display: none; } }
+@keyframes present-next { from { transform: translateX(100vmax); } }
+@keyframes present-prev { from { transform: translateX(-100vmax); } }
+/* a phone held upright: the page on its side, as a video goes */
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .room-present .pp { width: min(100dvh, calc(100vw * 62 / var(--H))); rotate: 90deg; }
+}
+.go-present svg { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.25em; }
+.pbar .go-present { min-width: 44px; min-height: 44px; margin: 0 -12px 0 calc(var(--u) * -1); text-align: center; font-size: 1.15em; } /* the finger's room past the mark lies in the margin, so the step beside it keeps its line */
+
 .room-viewer { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 :is(.room-viewer, .room-sheet) .vbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; font: 500 14px / 1.3 var(--font-heading); }
 :is(.room-viewer, .room-sheet) .vbar .btn { margin-left: auto; }
@@ -254,7 +285,7 @@ html.room-locked { overflow: hidden; }
 .room-menu .scope p { margin: 0; }
 
 @media print {
-  .room-toast, .room-viewer, .room-sheet, .room-menu, .picks-bar { display: none !important; }
+  .room-toast, .room-viewer, .room-sheet, .room-menu, .room-present, .picks-bar { display: none !important; }
   .room-deck .fr { break-inside: avoid; break-after: page; }
 }
 

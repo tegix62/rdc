@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101973,
-    "why": "1 Jan 2027: E1 (one canvas, with test-pages-both) and E4 (open-one) and E5 (pop.ts for four menus, with menu closing checks)."
+    "max": 102803,
+    "why": "1 Jan 2027: Rooms rebuild (Shuffle over every picture page, Present, Media used more than once, editing on the page) and its tests."
   },
   "onePlace": {
     "field": {
@@ -15,11 +15,9 @@
       "studio/tools/pages/PostSettings.tsx": 4,
       "studio/tools/pieces/Panel.tsx": 5,
       "studio/tools/pieces/PieceMore.tsx": 3,
-      "studio/tools/rooms/BlockList.tsx": 1,
       "studio/tools/rooms/Drawer.tsx": 2,
       "studio/tools/rooms/NewRoomForm.tsx": 2,
       "studio/tools/rooms/PasteScope.tsx": 1,
-      "studio/tools/rooms/PhoneBlockList.tsx": 1,
       "studio/tools/rooms/SketchDrop.tsx": 1,
       "studio/tools/rooms/SketchSelectBar.tsx": 1,
       "studio/tools/rooms/composer/PreviewPane.tsx": 1,
@@ -52,11 +50,9 @@
       "studio/tools/pages/RowShape.tsx": 1,
       "studio/tools/pieces/Panel.tsx": 2,
       "studio/tools/pieces/Wall.tsx": 2,
-      "studio/tools/rooms/LayoutBar.tsx": 1,
       "studio/tools/rooms/MoodBoardPicker.tsx": 1,
       "studio/tools/rooms/NewRoomForm.tsx": 1,
       "studio/tools/rooms/PhoneBlockList.tsx": 2,
-      "studio/tools/rooms/PhoneLooks.tsx": 1,
       "studio/tools/rooms/PhoneManage.tsx": 1,
       "studio/tools/rooms/PopMenu.tsx": 1,
       "studio/tools/rooms/Preview.tsx": 1,

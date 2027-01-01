@@ -3,30 +3,40 @@
   now (so an empty block can say "empty, not shown") and a one-line summary.
   Pure: no React, no network.
 */
-import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {mainSet, REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks.ts'
+import {tilesOf} from '../../../src/lib/rooms/deck/compose.ts'
 import type {DeckRoom, DeckUpdate} from '../../../src/lib/rooms/deck/types'
 
 export const BLOCK_NAME: Record<BlockType, string> = {
   cover: 'Cover',
-  words: 'Your words',
-  note: 'A note',
-  video: 'Video',
-  set: 'Sketches',
-  board: 'Mood board',
-  quote: 'Client quote',
-  media: 'Sketches shown large',
+  words: 'Text',
+  note: 'Text',
+  video: 'Media, video',
+  set: 'Media',
+  board: 'Media, mood board',
+  quote: 'Quote',
+  media: 'Media, shown large',
   questions: 'Questions',
-  asked: 'What they asked',
-  agreed: 'Already agreed',
-  progress: 'Where we are',
-  next: 'What happens next',
-  files: 'Final files',
-  ask: 'Review and referral',
-  newpage: 'New page',
+  asked: 'Requests',
+  agreed: 'Agreed',
+  progress: 'Timeline',
+  next: 'Next steps',
+  files: 'Files',
+  ask: 'Review',
+  newpage: 'Page',
 }
 
-/** What the "Add block" menu offers: everything but the cover, which every update has once, first. */
-export const ADDABLE: BlockType[] = ['words', 'note', 'video', 'set', 'board', 'quote', 'media', 'questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask', 'newpage']
+/**
+  What every plus offers, in Pages' words: the things any page is made of, then what only a project has. Not the cover,
+  which every update has once; not the video or the mood board, which Media brings (blockEditor), as in Pages; not "shown large", which Shuffle does.
+*/
+export const ADD_FIRST: BlockType[] = ['note', 'set', 'newpage']
+export const ADD_PROJECT: BlockType[] = ['questions', 'progress', 'agreed', 'asked', 'next', 'quote', 'files', 'ask']
+/** The ones that can still be added: what shows once is offered until it is there. */
+export const offers = (blocks: BlockSpec[], hidden: Set<string> = new Set()) => {
+  const free = (t: BlockType) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))
+  return {first: ADD_FIRST.filter(free), project: ADD_PROJECT.filter(free)}
+}
 
 /** Blocks the form always shows, even before they hold anything: where an update starts. Every other block comes in with Add. */
 export const ALWAYS: BlockType[] = ['words', 'set']
@@ -43,9 +53,9 @@ export function holds(b: BlockSpec, u: DeckUpdate, room: DeckRoom): number {
     case 'note': return b.text?.trim() ? 1 : 0
     case 'next': return u.next?.trim() ? 1 : 0
     case 'video': return u.loom ? 1 : 0
-    case 'set': return u.setSource === 'board' ? room.board.length : u.items.filter((i) => i.kind === 'sketch' || i.kind === 'image').length
+    case 'set': return tilesOf(u, room, b).length
     case 'board': return u.board?.length ?? 0
-    case 'media': return u.items.length
+    case 'media': return ['large', 'mix'].includes(u.settings.inside) ? 0 : u.items.length // every one is large already
     case 'quote': return u.quote ? 1 : 0
     case 'questions': return u.questions.length
     case 'asked': return u.asked.length
@@ -67,9 +77,9 @@ export function summary(b: BlockSpec, u: DeckUpdate, room: DeckRoom): string {
     case 'note': return b.heading?.trim() || start(b.text?.trim())
     case 'next': return start(u.next)
     case 'video': return u.loom?.caption ?? (u.loom ? 'a video' : '')
-    case 'set': return u.setSource === 'board' ? plural(room.board.length, 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
+    case 'set': return u.setSource === 'board' && !b.items ? plural(holds(b, u, room), 'moodboard piece') : plural(holds(b, u, room), 'sketch', 'sketches')
     case 'board': return plural(holds(b, u, room), 'piece')
-    case 'media': return u.settings.inside === 'large' ? 'off, every sketch is large already' : 'a few'
+    case 'media': return 'a few'
     case 'quote': return start(u.quote?.body)
     case 'questions': return plural(u.questions.length, 'question')
     case 'asked': return plural(u.asked.length, 'request')
@@ -102,6 +112,7 @@ export const FIELD_NAME: Record<string, string> = {
   agreed: 'Heading for what is agreed',
   whereWeAre: 'Heading for progress',
   stepOf: 'The step line',
+  present: 'The full screen button',
   done: 'Tag for a finished step',
   now: 'Tag for the current step',
   next: 'Heading for what happens next',
@@ -121,12 +132,12 @@ export const FIELD_NAME: Record<string, string> = {
 /** A new block of this type for the end of a running order, with an id no other block there uses. */
 export function newBlock(blocks: BlockSpec[], type: BlockType): BlockSpec {
   const n = Math.max(0, ...blocks.map((b) => Number(b.id.replace(/\D/g, '')) || 0)) + 1
-  return {id: `b${n}`, type, ...(type === 'note' ? {heading: '', text: ''} : {})}
+  return {id: `b${n}`, type, ...(type === 'note' ? {heading: '', text: ''} : type === 'set' && mainSet(blocks) ? {items: []} : {})}
 }
 
 /** The order with a Sketches block in it: as it is when there is one, else a new one before the closing pieces (questions, next steps, files). */
 export function withSketchesBlock(blocks: BlockSpec[]): BlockSpec[] {
-  if (blocks.some((b) => b.type === 'set')) return blocks
+  if (mainSet(blocks)) return blocks
   const at = blocks.findIndex((b) => ['questions', 'asked', 'agreed', 'progress', 'next', 'files', 'ask'].includes(b.type))
   const b = newBlock(blocks, 'set')
   return at < 0 ? [...blocks, b] : [...blocks.slice(0, at), b, ...blocks.slice(at)]

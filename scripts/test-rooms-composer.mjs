@@ -59,7 +59,7 @@ check('and the preview follows', (await textOf()) !== before)
 
 // add a note
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('menuitem', {name: 'A note'}).click()
+await page.getByRole('menuitem', {name: 'Text', exact: true}).click()
 const note = page.locator('[data-block][data-type="note"]')
 await note.getByLabel('Heading').fill('About the colours')
 await note.getByLabel('Text').fill('These are first thoughts, not a palette.')
@@ -104,7 +104,7 @@ check('Ctrl+Z is Undo too', (await orderNow()).includes('words') && (await saved
     await frame.locator('.fr:visible').first().click({position: {x: 5, y: 5}}); await page.waitForTimeout(200)
     check(`Ctrl+Z works after a press on ${name}`, (await orderNow()) !== start && await back())
   }
-  await move(); await page.getByLabel('Your words', {exact: true}).focus()
+  await move(); await page.locator('[data-type="words"] textarea').first().focus()
   check('and with the cursor in a box nothing was typed in', await back())
   const tick = page.getByRole('checkbox', {name: 'Starts a new page'}).first(), was = await tick.isChecked()
   await tick.click(); await page.waitForTimeout(300); await page.keyboard.press('Control+z'); await page.waitForTimeout(400)
@@ -150,7 +150,7 @@ await page.waitForTimeout(300)
 check('the up key selects the page before', (await shownKey()) === keys[1], String(await shownKey()))
 
 // words kept when leaving mid-typing
-const words = page.getByLabel('Your words', {exact: true})
+const words = page.locator('[data-type="words"] textarea').first()
 await words.fill('Typed and walked away.')
 await page.getByRole('button', {name: 'Open update 1', exact: true}).click()
 await page.waitForTimeout(500)
@@ -222,7 +222,7 @@ check('Use this layout for future updates saves the room’s order', JSON.parse(
 
 { // two blocks brought in and still empty both stay, and each row has its own Remove, which Undo takes back
   const has = (t) => page.locator(`[data-composer] [data-block][data-type="${t}"]`).count(), add = async (n) => { await page.getByRole('button', {name: 'Add a block'}).click(); const i = page.getByRole('menuitem', {name: n, exact: true}); if (await i.count()) await i.click(); else await page.keyboard.press('Escape'); await page.waitForTimeout(400) }
-  await add('Final files'); await add('Review and referral')
+  await add('Files'); await add('Review')
   check('two empty blocks added one after the other both stay', (await has('files')) === 1 && (await has('ask')) === 1)
   const n = await page.locator('[data-composer] [data-block]').count(), row = page.locator('[data-composer] [data-block][data-type="words"]')
   await row.hover(); await row.locator('[data-remove-block]').click(); await page.waitForTimeout(400)
@@ -263,7 +263,7 @@ await page.getByLabel('Stage').selectOption({index: 0})
 check('a change that is live at once asks first', await page.getByRole('button', {name: 'Change it now'}).isVisible())
 await page.getByRole('button', {name: 'Cancel'}).click()
 await page.getByRole('button', {name: 'Add a block'}).click()
-check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'A note'}).count()) === 1)
+check('the Add menu leaves out kinds already in the list', (await page.getByRole('menuitem', {name: 'Questions', exact: true}).count()) === 0 && (await page.getByRole('menuitem', {name: 'Text', exact: true}).count()) === 1)
 await page.keyboard.press('Escape')
 await page.getByRole('button', {name: 'Send changes'}).click()
 await page.waitForTimeout(500)

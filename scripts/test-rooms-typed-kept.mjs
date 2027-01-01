@@ -6,8 +6,9 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-typed-kept.mjs
 */
 import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -34,7 +35,10 @@ async function fresh(viewport, mobile) {
   const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(DEMO)
+  await contentsOpen(page)
+  // from a web address, as the Studio is: a file reloaded in Chromium now and then starts with its storage empty
+  await page.route('http://localhost:4999/', (r) => r.fulfill({path: fileURLToPath(DEMO), contentType: 'text/html'}))
+  await page.goto('http://localhost:4999/')
   return page
 }
 const UP = {width: 390, height: 844}
@@ -82,7 +86,7 @@ async function failThenReload(words, {publish} = {}) {
   const page = await fresh({width: 1440, height: 900})
   const S = await boot(page, {publish})
   await page.evaluate(() => { const real = window.fetch; window.fetch = (u, init) => (init?.method === 'PATCH' ? Promise.reject(new Error('offline')) : real(u, init)) })
-  const box = page.getByLabel('Your words')
+  const box = page.locator('[data-type="words"] textarea').first()
   await box.fill(words)
   await box.blur()
   await page.waitForTimeout(800)
@@ -90,21 +94,21 @@ async function failThenReload(words, {publish} = {}) {
   return page
 }
 const wordsBlock = async (page) => { // an empty block is not listed: bring it in
-  if (await page.getByLabel('Your words').count()) return
+  if (await page.locator('[data-type="words"] textarea').first().count()) return
   await page.getByRole('button', {name: 'Add a block'}).click()
-  await page.getByRole('button', {name: 'Your words'}).or(page.getByRole('menuitem', {name: 'Your words'})).first().click()
+  await page.getByRole('button', {name: 'Text', exact: true}).or(page.getByRole('menuitem', {name: 'Text', exact: true})).first().click()
 }
 
 { // nothing newer on the server: the words come back and are saved
   const page = await failThenReload('Kept through a reload')
   const S = await boot(page)
   await wordsBlock(page)
-  check('a failed save then a reload: the words are still there', (await page.getByLabel('Your words').inputValue()) === 'Kept through a reload', await page.getByLabel('Your words').inputValue())
+  check('a failed save then a reload: the words are still there', (await page.locator('[data-type="words"] textarea').first().inputValue()) === 'Kept through a reload', await page.locator('[data-type="words"] textarea').first().inputValue())
   check('and they are saved now', (await S.saved()).words === 'Kept through a reload', String((await S.saved()).words))
   await page.reload()
   const T = await boot(page)
   await wordsBlock(page)
-  check('once saved they are not kept any more', (await T.saved()).words == null && (await page.getByLabel('Your words').inputValue()) === '', await page.getByLabel('Your words').inputValue())
+  check('once saved they are not kept any more', (await T.saved()).words == null && (await page.locator('[data-type="words"] textarea').first().inputValue()) === '', await page.locator('[data-type="words"] textarea').first().inputValue())
   await page.close()
 }
 
@@ -112,7 +116,7 @@ const wordsBlock = async (page) => { // an empty block is not listed: bring it i
   const page = await failThenReload('Older words held on this device')
   const S = await boot(page, {words: 'Newer words from the computer'})
   await wordsBlock(page)
-  check('newer saved words are never overwritten by ones kept here', (await S.saved()).words === 'Newer words from the computer' && (await page.getByLabel('Your words').inputValue()) === 'Newer words from the computer', String((await S.saved()).words))
+  check('newer saved words are never overwritten by ones kept here', (await S.saved()).words === 'Newer words from the computer' && (await page.locator('[data-type="words"] textarea').first().inputValue()) === 'Newer words from the computer', String((await S.saved()).words))
   await page.close()
 }
 
@@ -121,7 +125,7 @@ const wordsBlock = async (page) => { // an empty block is not listed: bring it i
   const S = await boot(page, {publish: true})
   await wordsBlock(page)
   check('an update sent meanwhile is not changed by itself', !(await S.saved()).words, String((await S.saved()).words))
-  check('the kept words wait for Send changes', (await page.getByLabel('Your words').inputValue()) === 'Held words, update sent elsewhere' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 1)
+  check('the kept words wait for Send changes', (await page.locator('[data-type="words"] textarea').first().inputValue()) === 'Held words, update sent elsewhere' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 1)
   await page.close()
 }
 
@@ -129,12 +133,12 @@ const wordsBlock = async (page) => { // an empty block is not listed: bring it i
   const page = await fresh({width: 1440, height: 900})
   await boot(page, {publish: true})
   await wordsBlock(page)
-  await page.getByLabel('Your words').fill('Waiting on this device')
-  await page.getByLabel('Your words').blur()
+  await page.locator('[data-type="words"] textarea').first().fill('Waiting on this device')
+  await page.locator('[data-type="words"] textarea').first().blur()
   await page.reload()
   const S = await boot(page, {publish: true, words: 'Sent from the computer since'})
   await wordsBlock(page)
-  check('waiting words do not cover newer sent ones', (await page.getByLabel('Your words').inputValue()) === 'Sent from the computer since' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 0, await page.getByLabel('Your words').inputValue())
+  check('waiting words do not cover newer sent ones', (await page.locator('[data-type="words"] textarea').first().inputValue()) === 'Sent from the computer since' && (await page.getByRole('button', {name: 'Send changes'}).count()) === 0, await page.locator('[data-type="words"] textarea').first().inputValue())
   await page.close()
 }
 
@@ -145,7 +149,7 @@ const wordsBlock = async (page) => { // an empty block is not listed: bring it i
   await S.call(`/updates/${S.draft.id}`, 'PATCH', {words: 'Written on the phone meanwhile'})
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await page.waitForTimeout(1500)
-  const box = page.getByLabel('Your words')
+  const box = page.locator('[data-type="words"] textarea').first()
   check('coming back to an open draft shows what the other device saved', (await box.inputValue()) === 'Written on the phone meanwhile', await box.inputValue())
   await box.fill(`${await box.inputValue()}, then more here`)
   await box.blur()

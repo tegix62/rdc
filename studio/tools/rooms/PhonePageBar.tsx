@@ -1,7 +1,7 @@
 /*
   One page at a time (board 8 of docs/superpowers/specs/rooms-ux-mockups): Previous and Next, "Page N of M", and one row
   of icon buttons: Try another layout, Keep this layout, Arrange by hand, Back to automatic (a page made by hand), and the
-  plus. The words are the buttons' names for screen readers and tooltips, never printed. Plain elements, copy from ui/copy.ts.
+  plus. Try another and Keep say so; the rest have their names as tooltips. Plain elements, copy from ui/copy.ts.
 */
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
@@ -36,6 +36,8 @@ type Props = {
 const L = COPY.layout
 
 const IB = {width: 48, height: 48, padding: 0} as const
+/* an icon nobody could tell from Shuffle's, or guess, keeps its word */
+const WB = {height: 48, padding: '0 8px', gap: 6} as const
 
 export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, onNext, onTry, onKeep, onBack, onArrange, media, note, onAdd, addNote}: Props) {
   return (
@@ -55,8 +57,8 @@ export function PhonePageBar({at, count, kept, hand, onlyOne, canTry, onPrev, on
           </>
         ) : canTry && (
           <>
-            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={IB} disabled={kept} onClick={onTry}><Icon name="shuffle" /></RButton>
-            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={IB} onClick={onKeep}><Icon name="lock" size={18} /></RButton>
+            <RButton aria-label={L.tryAnother} title={L.tryAnother} style={WB} disabled={kept} onClick={onTry}><Icon name="shuffle" />{L.tryWord}</RButton>
+            <RButton aria-label={L.keep} title={L.keep} aria-pressed={kept} style={WB} onClick={onKeep}><Icon name="lock" size={18} />{L.keepWord}</RButton>
           </>
         )}
         {onArrange && <RButton aria-label={L.arrange} title={L.arrange} style={IB} onClick={onArrange}><Icon name="move" size={18} /></RButton>}

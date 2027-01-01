@@ -7,8 +7,8 @@
   Units are the page's own: x from the left margin, y from the top of the field.
 */
 import type {HandBox, HandPage, Page, Placed} from './types.ts';
-import type {BlockSpec} from './blocks.ts';
-import {FIELD, LATTICES, snapLattice, unstretchWith, type LatticeName} from './grid.ts';
+import {mainSet, type BlockSpec} from './blocks.ts';
+import {FIELD, LATTICES, bodyX, snapLattice, unstretchWith, type LatticeName} from './grid.ts';
 import type {Box, Lattice, Layout} from '../../layout/types.ts';
 import {moveBox, resizeBox, resizeCorner, type Corner, type Edge, type EditOpts} from '../../layout/edit.ts';
 
@@ -92,7 +92,8 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
   const ofType = (t: string) => blocks.find((b) => b.type === t)?.id;
   if (l.kind === 'note') return l.block ? {block: l.block, ...(l.para ? {part: l.para} : {})} : null;
   if (l.kind === 'set') {
-    const id = ofType('set');
+    if (l.block) return {block: l.block};
+    const id = mainSet(blocks)?.id;
     return id ? {block: id, part: [l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)]} : null;
   }
   if (l.kind === 'words') {
@@ -109,6 +110,8 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
 
 const GROUPS = ['questions', 'asked', 'agreed'];
 const SMALL_W = 32;
+/** The most boxes a page made by hand holds (deckData's checkHand). */
+const HAND_BOXES = 12;
 const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
 
 /**
@@ -134,6 +137,18 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     const o = blockOf(l, blocks);
     if (!o) continue;
     let part = o.part;
+    // the mix, by hand: every picture is a box of its own, where it sits
+    if (l.fit.mix && all && l.fit.spots!.length <= HAND_BOXES) {
+      const own = l.fit.spots!.map((q) => {
+        const i = all.findIndex((a) => a.key === page.tiles[(l.from ?? 0) + q.i].key);
+        const r2 = (v: number) => Math.round(v * 2) / 2;
+        const top = y + r2(unstretchWith(rowH, q.y)), bx = r2(bodyX(l.R) - FIELD.x + q.x);
+        return {i, x: bx, y: top, w: Math.max(1, Math.min(r2(q.w), FIELD.w - bx)), h: Math.max(1, Math.min(r2(unstretchWith(rowH, q.y + q.h)) - r2(unstretchWith(rowH, q.y)), WIDE_H - top))};
+      });
+      if (own.some((b) => b.i < 0)) return null;
+      for (const {i, ...b} of own) boxes.push({block: o.block, part: [i, i + 1], ...b});
+      continue;
+    }
     if (l.kind === 'set' && all) {
       const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => all.findIndex((a) => a.key === t.key));
       if (idx.some((v) => v < 0)) return null;
@@ -160,7 +175,7 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     const small = l.kind === 'progress' ? {w: Math.min(l.R.w, SMALL_W), h: l.R.h} : l.kind === 'next' && l.R.h >= 10 ? {w: Math.min(l.R.w, 28), h: 10} : {w: l.R.w, h: l.R.h};
     boxes.push({block: o.block, ...(part ? {part} : {}), x, y, ...small});
   }
-  return {after, boxes};
+  return {after, boxes, ...(page.ground ? {ground: page.ground} : {})};
 }
 
 /** The block a hand page for this dealt page goes after: the last block of the page before it, or null after the cover. */

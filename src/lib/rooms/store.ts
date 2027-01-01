@@ -817,13 +817,11 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?:
   }
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
-  // New updates show sketches 6 to a page (Chris, 2026-12-24) unless this room, or its last update, has a way of its own.
-  // Written on the update, not made the default, so an update already sent never changes.
-  let settings = prev?.settings_json ?? '{}';
-  try {
-    const own = JSON.parse(settings) ?? {};
-    if (own.inside === undefined && parseDeck((await getRoom(db, roomId))?.deck_json).inside === 'dealt') settings = JSON.stringify({...own, inside: 'large'});
-  } catch { /* unreadable: carried over as it is */ }
+  // A new update's pictures are always laid out by Shuffle's one way (spec 2027-01-01). Written on the update, not made the
+  // default, so an update already sent never changes. Its grid and the rest carry over.
+  let own: Record<string, unknown> = {};
+  try { own = JSON.parse(prev?.settings_json ?? '{}') ?? {}; } catch { /* unreadable: starts clean */ }
+  const settings = JSON.stringify({...own, inside: 'mix'});
   const [ins] = await db.batch([
     db
       .prepare(

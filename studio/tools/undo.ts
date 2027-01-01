@@ -29,10 +29,10 @@ export function useSteps(now: () => Step | null, put: (step: Step) => void) {
   return {steps, set, clear, remember, undo, redo, canUndo: steps.current.undo.length > 0, canRedo: steps.current.redo.length > 0}
 }
 
-/** A page drawn in a frame of its own (a room's preview) has the keys after a press on it: Undo and Redo go on to the tool. */
-export function passUndoKeys(doc: Document, frame: HTMLElement) {
+/** A page drawn in a frame of its own (a room's preview) has the keys after a press on it: Undo and Redo go on to the tool, and what `also` names. */
+export function passUndoKeys(doc: Document, frame: HTMLElement, also?: (e: KeyboardEvent) => boolean) {
   const pass = (e: KeyboardEvent) => {
-    if (!(e.metaKey || e.ctrlKey) || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).isContentEditable) return
+    if (!also?.(e) && (!(e.metaKey || e.ctrlKey) || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).isContentEditable)) return
     e.preventDefault()
     frame.dispatchEvent(new KeyboardEvent('keydown', {key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, bubbles: true, cancelable: true}))
   }

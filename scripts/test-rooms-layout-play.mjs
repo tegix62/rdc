@@ -1,5 +1,5 @@
 /*
-  The layout controls as one shared piece (plan 2026-12-18 layout play): grids and sets as pictures you tap, the same on
+  The layout controls as one shared piece (plan 2026-12-18 layout play): grids as pictures you tap, the same on
   desktop and phone; a Sketches shown large page gets its own controls; two boxes can swap places.
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-layout-play.mjs
 */
@@ -12,7 +12,7 @@ const browser = await chromium.launch()
 const errors = []
 const DOTS = /[\u00B7\u2022\u2026\u2192\u2190\u2191\u2193\u2713\u203A\u25B8\u25BE]|\.\.\./
 
-async function boot(viewport, mobile, savedList) {
+async function boot(viewport, mobile, savedList, inside) {
   const {page, call, rooms} = await openDemo(browser, errors, {viewport, mobile, timeout: 15000})
   const hm = rooms.find((r) => r.slug === 'halfmoon-coffee')
   const phaseId = (await call(`/rooms/${hm.id}`)).phases.find((p) => p.status === 'current').id
@@ -22,6 +22,7 @@ async function boot(viewport, mobile, savedList) {
     const png = (i) => new Promise((res) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d'); x.fillStyle = `hsl(${(i * 37) % 360} 50% 60%)`; x.fillRect(0, 0, 64, 48); c.toBlob(res, 'image/png') })
     for (let i = 1; i <= 8; i++) { const b = await png(i); const f = new FormData(); f.set('phaseId', String(phaseId)); f.set('kind', 'sketch'); f.set('updateId', String(updateId)); f.set('original', new File([b], `s${i}.png`, {type: 'image/png'})); f.set('client', new File([b], `c${i}.png`, {type: 'image/png'})); f.set('width', '64'); f.set('height', '48'); await fetch(`${A}/rooms/${roomId}/items`, {method: 'POST', body: f}) }
   }, [A, hm.id, phaseId, draft.id])
+  if (inside) await call(`/updates/${draft.id}`, 'PATCH', {settings_json: JSON.stringify({inside})})
   if (savedList) await call(`/updates/${draft.id}`, 'PATCH', {blocks_json: JSON.stringify(['cover', 'words', 'set', 'next'].map((type, i) => ({id: `b${i + 1}`, type})))})
   await page.click('#bar [data-view="studio"]')
   await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
@@ -38,7 +39,7 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   const {page} = S
   const bar = page.locator('[data-layout-bar]')
   let collapsed = null
-  if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800); collapsed = await bar.boundingBox(); await bar.locator('[data-layout-more]').click(); await page.waitForTimeout(300) } // the grids and sets open from the options button // a phone opens on the Phone format, which has no grid
+  if (mobile) { await bar.getByRole('button', {name: '16:9'}).click(); await page.waitForTimeout(800); collapsed = await bar.boundingBox(); await bar.locator('[data-layout-more]').click(); await page.waitForTimeout(300) } // the grids open from the options button // a phone opens on the Phone format, which has no grid
   check(`${name}: one layout bar`, (await bar.count()) === 1)
   const grid = bar.getByRole('radiogroup', {name: 'Grid'})
   check(`${name}: Grid is four pictures you tap: Six, Times, Gerstner, Room`, (await grid.getByRole('radio').count()) === 4 && (await grid.locator('svg').count()) === 4)
@@ -46,21 +47,16 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
   await grid.getByRole('radio', {name: /times/i}).click()
   await page.waitForTimeout(1000)
   check(`${name}: tapping Times saves it`, (await settingsOf(S)).lattice === 'rail', JSON.stringify(await settingsOf(S)))
-  const sets = bar.getByRole('radiogroup', {name: 'Sets'})
-  check(`${name}: Sets are pictures too: dealt, grid, cluster, gather, two leads, 6 to a page, browse`, (await sets.getByRole('radio').count()) === 8)
-  await sets.getByRole('radio', {name: /cluster/i}).click()
-  await page.waitForTimeout(1000)
-  check(`${name}: tapping cluster saves it`, (await settingsOf(S)).inside === 'cluster')
+  check(`${name}: how pictures sit is Shuffle's, with no second row of pictures to choose from`, (await bar.getByRole('radiogroup').count()) === 1)
   const text = await bar.innerText()
   check(`${name}: no dot-like character, no gray text`, !DOTS.test(text))
   check(`${name}: every control is at least 44px`, await bar.locator('button, [role="radio"]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
   const box = await bar.boundingBox()
   check(`${name}: the bar is compact (${mobile ? 'closed, under 120px' : 'under 240px'} tall) and does not stay stuck to the top`, (mobile ? collapsed.height < 120 : box.height < 240) && (await page.locator('[data-layout-bar]').evaluate((e) => getComputedStyle(e.parentElement).position)) !== 'sticky', `${box.height}px`)
-  const gridOrSets = bar.getByRole('radiogroup', {name: 'Sets'})
-  await gridOrSets.getByRole('radio', {name: /Sets: dealt/}).focus()
+  await grid.getByRole('radio', {name: 'Six'}).click()
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(900)
-  check(`${name}: the arrow keys move the choice in a group, and the group is one tab stop`, (await gridOrSets.getByRole('radio', {name: /Sets: grid/}).getAttribute('aria-checked')) === 'true' && (await gridOrSets.locator('[role="radio"][tabindex="0"]').count()) === 1)
+  check(`${name}: the arrow keys move the choice, and the group is one tab stop`, (await grid.getByRole('radio', {name: 'Times'}).getAttribute('aria-checked')) === 'true' && (await grid.locator('[role="radio"][tabindex="0"]').count()) === 1)
   check(`${name}: Shuffle all layouts is there`, (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1)
   if (!mobile) {
     // Lines draws the grid's columns as well as the baseline, in the pages' own frame
@@ -69,19 +65,17 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
     const bg = await page.evaluate(() => { for (const f of document.querySelectorAll('iframe')) { const fr = f.contentDocument?.querySelector('.room.lines .fr:not(.loud)'); if (fr) return getComputedStyle(fr).backgroundImage } return '' })
     check('desktop: Lines draws columns and the baseline', (bg.match(/linear-gradient/g) ?? []).length >= 6 && /repeating-linear-gradient/.test(bg), `${(bg.match(/linear-gradient/g) ?? []).length} layers`)
     await bar.getByRole('button', {name: 'Lines'}).click()
-    check('desktop: the format chips, Lines and Wide pages are in the same bar', (await bar.getByRole('button', {name: '16:9'}).count()) === 1 && (await bar.getByRole('button', {name: 'Phone'}).count()) === 1 && (await bar.getByRole('button', {name: 'Lines'}).count()) === 1 && (await bar.getByRole('button', {name: /Wide pages|Show the form/}).count()) === 1)
+    check('desktop: the format chips, Lines and Contents are in the same bar', (await bar.getByRole('button', {name: '16:9'}).count()) === 1 && (await bar.getByRole('button', {name: 'Phone'}).count()) === 1 && (await bar.getByRole('button', {name: 'Lines'}).count()) === 1 && (await bar.getByRole('button', {name: 'Contents'}).count()) === 1)
   } else {
     check('phone: no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
   }
   await page.close()
 }
 
-// a Sketches shown large page gets its own controls, so it can be played with too
+// an update from before Shuffle laid pictures out keeps its page of large ones, with its own controls
 {
-  const S = await boot({width: 1440, height: 900}, false)
+  const S = await boot({width: 1440, height: 900}, false, undefined, 'dealt')
   const {page} = S
-  await page.getByRole('radio', {name: 'Sets: dealt'}).click() // 6 to a page has no page of larger ones
-  await page.waitForTimeout(1000)
   let found = false
   for (let i = 0; i < 8 && !found; i++) {
     found = (await page.locator('[data-media-controls]').count()) > 0
@@ -174,6 +168,8 @@ for (const [name, viewport, mobile] of [['desktop', {width: 1440, height: 900}, 
     const css = await page.evaluate(() => { const d = document.querySelector('iframe')?.contentDocument; const sel = d?.querySelector('.hand-ov .hb.sel'); const other = d?.querySelector('.hand-ov .hb:not(.sel)'); return {sel: sel && getComputedStyle(sel).touchAction, other: other && getComputedStyle(other).touchAction, nm: sel && getComputedStyle(sel.querySelector('.nm')).opacity} })
     check('only the selected box blocks scrolling, and its name shows without hovering', css.sel === 'none' && css.other === 'auto' && css.nm === '1', JSON.stringify(css))
     const handOf = async () => { const r = (await S.call(`/rooms/${S.hm.id}/updates`)).find((u) => u.id === S.draft.id); const l = JSON.parse(r.layout_json || '{}'); return Object.values(l.hand || {})[0]?.boxes ?? [] }
+    // Shuffle fills the page: made smaller, the box has room to go somewhere
+    for (let k = 0; k < 3; k++) { await sheet.getByRole('button', {name: 'Smaller'}).click(); await page.waitForTimeout(500) }
     const before = JSON.stringify(await handOf())
     // down, into the empty part of the page: the box beside it is in the way to the right, and boxes never move onto each other
     const dx = 0, dy = 50

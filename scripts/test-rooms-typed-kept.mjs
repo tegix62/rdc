@@ -6,6 +6,7 @@
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-typed-kept.mjs
 */
 import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
 import {checker} from './lib/fake-d1.mjs'
 import {contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
@@ -35,7 +36,9 @@ async function fresh(viewport, mobile) {
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
   await contentsOpen(page)
-  await page.goto(DEMO)
+  // from a web address, as the Studio is: a file reloaded in Chromium now and then starts with its storage empty
+  await page.route('http://rooms.test/', (r) => r.fulfill({path: fileURLToPath(DEMO), contentType: 'text/html'}))
+  await page.goto('http://rooms.test/')
   return page
 }
 const UP = {width: 390, height: 844}

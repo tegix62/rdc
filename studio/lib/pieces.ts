@@ -15,7 +15,7 @@ export const isSketch = (d: {category?: string} | null | undefined) => d?.catego
 /* Every piece, and the case studies by name. Drafts and published copies both come: the tool shows the draft. */
 export const PIECES_QUERY = `{
   "pieces": *[_type == "caseStudy" && pageType != "Case Study" && !(_id in path("versions.**"))],
-  "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("versions.**"))]{_id, title, pageType}
+  "projects": *[_type == "caseStudy" && pageType == "Case Study" && !(_id in path("versions.**"))]{_id, title, pageType, mainImage, thumbnail}
 }`
 
 export type Pair = {id: string; draft?: any; published?: any}

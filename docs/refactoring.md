@@ -144,7 +144,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E3 | **Pages redraws the site by hand:** `HomeFace`, `WorkFace`, `PostsFace`, `FormFace`, `StillTop`, `CaseTop`, `BlockFace` copy what the site's own files draw. Change the site and the editor is out of date. Rooms does not have this: its preview uses the client's own drawing code. | First a test that compares each piece in Pages with the site. Then share the drawing where a piece keeps drifting. | Medium for the test, Large to share |
 | ~~E4~~ | **Done 1 Jan** (`src/scripts/open-one.ts`; note below). ~~**Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout.~~ | | |
 | ~~E5~~ | **Done 1 Jan** (`studio/tools/pop.ts`: all four close and find room one way; each keeps its shape). ~~**Small pop-up menus:** four of them (`BarPop`, `Chooser`, `ElementChooser`, `PopMenu`), each with its own way to close and to find room on the screen. | `BarPop`'s, the most complete.~~ | | |
-| E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
+| ~~E6~~ | **Done 1 Jan** (note below). **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
 | E9 | **Rooms on a phone and on a computer:** separate lists of blocks (`BlockList` and `PhoneBlockList`). Done 1 Jan: one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), `PhoneLooks` gone. | One of each that fits both. | Medium |
@@ -156,6 +156,9 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   `test-pages-both.mjs` says what both do. Still two, on purpose: how each draws, moves, resizes and saves, because the
   site draws pages in rows and posts in boxes. The `pages-posts` twin stays listed for that. Still different on a post:
   Remove takes the whole row, since a post picks the row and not one picture.
+- [x] E6 (1 Jan) One picker, `studio/tools/WorkPicker.tsx`: each project or piece by picture and name, with search; the
+  chosen one bold with a navy line (no box). A picture's case study link, a piece's Project (case studies first, then
+  other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
 - [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
   differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
   but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?

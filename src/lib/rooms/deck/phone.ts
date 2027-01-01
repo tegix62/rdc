@@ -32,6 +32,15 @@ export function phoneOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings
   });
 }
 
+/** The mix on a phone: rows at their own shape, with or without a lead, or an even grid; a long set keeps to the two that stay readable. */
+const mixVariant = (n: number, r: () => number): number => pick(r, n > 30 ? [0, 2] : [0, 2, 2, 3, 3]);
+/** How the phone draws the sketches: 0 grid, 1 cluster, 2 gather, 3 gather with a lead, 4 browse. */
+function setVariant(u: DeckUpdate, settings: DeckSettings, n: number, r: () => number): number {
+  if (settings.inside === 'mix') return mixVariant(n, r);
+  const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
+  return mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0;
+}
+
 function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean} = {}): Block[] {
   const last = opts.last ?? true;
   const r = rng(layout ? layout.phoneSeed || 1 : seedFor(null, u.number, `p${u.number}`));
@@ -44,8 +53,7 @@ function dealtOrder(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layou
   // Always full width, caption beneath (beside it the caption was a ~100px column); the draw is still taken so later choices keep their values.
   if (u.loom) { r(); out.push({kind: 'video', variant: 0}); }
   if (tiles.length) {
-    const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-    out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
+    out.push({kind: 'set', variant: setVariant(u, settings, tiles.length, r)});
   }
   if (u.quote) out.push({kind: 'quote', variant: 0});
   // no media row on the phone: the set above already shows every sketch, so the row only repeated the first ones
@@ -88,12 +96,11 @@ function listed(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, last: boo
         break;
       case 'set':
         if (ntiles) {
-          const mode = settings.inside !== 'dealt' && settings.inside !== 'large' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(r, ['grid', 'grid', 'cluster'] as const);
-          out.push({kind: 'set', variant: mode === 'cluster' ? 1 : mode === 'gather' ? 2 : mode === 'gatherL' || mode === 'gatherR' ? 3 : mode === 'browse' ? 4 : 0});
+          out.push({kind: 'set', variant: setVariant(u, settings, ntiles, r)});
         }
         break;
       case 'board':
-        if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'grid' ? 0 : 1, ref: 'board'});
+        if (u.board?.length) out.push({kind: 'set', variant: settings.inside === 'mix' ? mixVariant(u.board.length, r) : settings.inside === 'grid' ? 0 : 1, ref: 'board'});
         break;
       case 'quote':
         if (u.quote) out.push({kind: 'quote', variant: 0});

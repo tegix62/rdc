@@ -171,7 +171,7 @@ export function cleanHand(input: unknown, blocks: BlockSpec[]): Record<string, H
   for (const [k, page] of Object.entries(checkHand(input))) {
     if (page.after !== null && !ids.has(page.after)) continue;
     const boxes = page.boxes.filter((b) => ids.has(b.block)).map(({part: _p, ...b}) => b);
-    if (boxes.length) out[k] = {after: page.after, boxes, ...(page.free ? {free: true} : {})};
+    if (boxes.length) out[k] = {after: page.after, boxes, ...(page.free ? {free: true} : {}), ...(page.ground ? {ground: page.ground} : {})};
   }
   return Object.keys(out).length ? out : undefined;
 }

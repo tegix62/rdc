@@ -3,7 +3,7 @@
   section 3). No DOM here: the client page and the Rooms tool preview both
   import this module, so what Chris previews is what the client sees.
 */
-import type {DeckSettings, Layout} from '../deckData.ts';
+import type {DeckSettings, Ground, Layout} from '../deckData.ts';
 export type {HandBox, HandPage} from '../deckData.ts';
 import type {BlockSpec} from './blocks.ts';
 import type {Timeline} from '../timeline.ts';
@@ -68,6 +68,8 @@ export type Fit = {
   mode?: 'grid' | 'cluster' | 'gather';
   /** a Browse page: the set alone, 24 tiles in a 6 by 4 grid */
   browse?: boolean;
+  /** laid out by the mix: taken over by hand, every picture gets a box of its own */
+  mix?: boolean;
   spots?: {i: number; x: number; y: number; w: number; h: number}[]; // gather: where each sketch goes, from the body's top left
   k?: number;
   tw?: number;
@@ -109,6 +111,8 @@ export type Page = {
   tiles: Tile[];
   cover?: Cover;
   media?: {n: number; bleed: boolean};
+  /** the page's color when it is not white */
+  ground?: Ground;
   /** the key of the hand page (layout.hand) this is, if it is one */
   hand?: string;
 };

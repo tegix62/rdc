@@ -7,22 +7,19 @@
   resize, a phone turned sideways); the block never runs past its height.
 */
 import {mosaicLayout, type MosaicPiece} from '../lib/layout/mosaic';
+import {eachBlock, openOne, place, type Side} from './open-one';
 
 const PHONE_MAX = 768;
 
 function setUp(block: HTMLElement) {
-  if (block.dataset.mosaicReady) return;
-  block.dataset.mosaicReady = '';
   const stage = block.querySelector<HTMLElement>('.mosaic__stage');
   if (!stage) return;
   const tiles = [...stage.querySelectorAll<HTMLButtonElement>('.mosaic__tile')];
   if (!tiles.length) return;
   const byId = new Map(tiles.map((t) => [t.dataset.piece ?? '', t]));
   const pieces: MosaicPiece[] = tiles.map((t) => ({id: t.dataset.piece ?? '', aspect: Number(t.dataset.aspect) || 1}));
-  let open: string | null = null;
-  let side: 'left' | 'right' = 'left';
 
-  const lay = () => {
+  const lay = (open: string | null, side: Side) => {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     if (!width || !height) return;
@@ -30,47 +27,21 @@ function setUp(block: HTMLElement) {
     for (const box of boxes) {
       const t = byId.get(box.id);
       if (!t) continue;
-      t.style.left = `${box.x}px`;
-      t.style.top = `${box.y}px`;
-      t.style.width = `${box.w}px`;
-      t.style.height = `${box.h}px`;
-      t.classList.toggle('is-open', box.id === open);
-      t.setAttribute('aria-pressed', box.id === open ? 'true' : 'false');
+      place(t, box, box.id === open);
     }
     stage.classList.add('is-laid');
     block.toggleAttribute('data-open', open !== null);
   };
 
-  tiles.forEach((t) =>
-    t.addEventListener('click', () => {
-      const id = t.dataset.piece ?? '';
-      if (open === id) open = null;
-      else {
-        const r = t.getBoundingClientRect();
-        const s = stage.getBoundingClientRect();
-        side = r.left + r.width / 2 - s.left > s.width / 2 ? 'right' : 'left';
-        open = id;
-      }
-      lay();
-    }),
-  );
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && open !== null) {
-      open = null;
-      lay();
-    }
-  });
+  const again = openOne({stage, tiles, lay, keys: document});
   let lastW = 0;
   let lastH = 0;
   new ResizeObserver(() => {
     if (stage.clientWidth === lastW && stage.clientHeight === lastH) return;
     lastW = stage.clientWidth;
     lastH = stage.clientHeight;
-    lay();
+    again();
   }).observe(stage);
-  lay();
 }
 
-const start = () => document.querySelectorAll<HTMLElement>('[data-mosaic]').forEach(setUp);
-start();
-document.addEventListener('astro:page-load', start);
+eachBlock('[data-mosaic]', setUp);

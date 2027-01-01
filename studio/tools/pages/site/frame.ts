@@ -8,13 +8,15 @@ import {setUp as mosaic} from '../../../../src/scripts/mosaic'
 import {setUp as gather} from '../../../../src/scripts/gather-block'
 import {wireStrips} from '../../../../src/scripts/strips'
 import {initContactForm} from '../../../../src/lib/contactForm'
+import {PLAIN} from '../../../../src/lib/plain'
 import {readableOn} from '../../../../src/lib/color'
 import globalCss from '../../../../src/styles/global.css?inline'
 import fontsCss from '../../../../src/styles/fonts.css?inline'
 import interCss from '../../../node_modules/@fontsource-variable/inter-tight/index.css?inline'
 
 /* `vh` is the window's height on the site; the frame is as tall as its whole page, so it is told what a screen is. */
-const screens = (css: string) => css.replace(/(\d*\.?\d+)(?:s|d|l)?vh\b/g, 'calc($1 * var(--screen, 1vh))')
+/* Nothing inside url(): an embedded font is letters and figures, and one of them spells a height. */
+const screens = (css: string) => css.replace(/url\([^)]*\)|(\d*\.?\d+)(?:s|d|l)?vh\b/g, (all, n) => (n === undefined ? all : `calc(${n} * var(--screen, 1vh))`))
 
 /** How the site wraps a page's blocks, by what the page is. */
 export interface Wrap {kind: 'caseStudy' | 'whole' | 'video' | 'own'; color?: string; title?: string; /** no block has a heading: the name is there for a screen reader */ hidden?: boolean}
@@ -45,7 +47,7 @@ main.wrap{background:transparent}
 export function prepare(doc: Document): void {
   if (doc.getElementById('site-css')) return
   doc.open()
-  doc.write('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><main class="wrap" id="main-content"></main></body></html>')
+  doc.write(`<!doctype html><html lang="en"${PLAIN ? ' data-plain' : ''}><head><meta charset="utf-8"></head><body><main class="wrap" id="main-content"></main></body></html>`)
   doc.close()
   const style = doc.createElement('style')
   style.id = 'site-css'
@@ -119,13 +121,24 @@ export function align(doc: Document): void {
 
 export interface Box {x: number; y: number; w: number; h: number}
 export interface ItemBox extends Box {cap: number; capAt?: number}
-export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string; /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
+export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string; /** where the first line of its words sits */ base?: number; /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
 export interface Sizes {height: number; blocks: Map<string, Measured>}
 
 const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height} }
 
 /* The paragraphs of a text, as its body has them: each line of a list is one. */
-const parasOf = (e: Element): Box[] => Array.from(e.querySelectorAll(':scope p, :scope li, :scope h2:not(.t-h3), :scope h3, :scope h4')).filter((p) => !p.parentElement?.closest('li, blockquote p') && !p.closest('figcaption')).map(boxOf)
+const parasOf = (e: Element): Box[] => Array.from(e.querySelectorAll(':scope :is(p, li, blockquote, h2:not(.t-h3), h3, h4)')).filter((p) => !p.parentElement?.closest('li, blockquote, figcaption')).map(boxOf)
+
+function baseOf(words: Element): number | undefined {
+  const first = words.querySelector('p')
+  if (!first) return undefined
+  const probe = words.ownerDocument.createElement('i')
+  probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+  first.prepend(probe)
+  const y = probe.getBoundingClientRect().bottom
+  probe.remove()
+  return y
+}
 
 export function measure(doc: Document): Sizes {
   const blocks = new Map<string, Measured>()
@@ -143,7 +156,7 @@ export function measure(doc: Document): Sizes {
     const strip = row && row.scrollWidth - row.clientWidth > 1 ? row.scrollWidth : undefined
     const words = e.matches('.work-section--text') ? e : e.querySelector(':scope > .work-section--text')
     const colour = (x: Element) => doc.defaultView!.getComputedStyle(x).color
-    blocks.set(e.dataset.k!, {ink: colour(words?.querySelector('p') ?? e), headInk: head ? colour(head) : undefined, box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
+    blocks.set(e.dataset.k!, {base: words ? baseOf(words) : undefined, ink: colour(words?.querySelector('p') ?? e), headInk: head ? colour(head) : undefined, box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
   }
   return {height: Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom), blocks}
 }

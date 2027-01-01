@@ -266,7 +266,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* marked for measuring only, never on what is written */
   const marked = (list: any[]) => (mainHeading || band ? list.map((s: any) => (s._key === mainHeading ? {...s, pageHeading: true} : band && s._type === 'mediaRowSection' ? {...s, inBand: true} : s)) : list)
   const headOf = (r: RowBox, all: any[] = sections) => (r.kind === 'text' ? headHeight(marked(all).find((s: any) => s._key === r.key), r.items[0].w) : 0)
-  const wordsFirst = (r: RowBox, all: any[] = sections) => (r.kind === 'text' ? headOf(r, all) + Math.round(baseOff) : null)
+  const wordsFirst = (r: RowBox, all: any[] = sections) => {
+    if (r.kind !== 'text') return null
+    const m = drawn(r.key)
+    return m?.base !== undefined ? m.base - m.box.y : headOf(r, all) + Math.round(baseOff)
+  }
   const standing = (r: RowBox, all: any[] = sections) => ({y: r.y, first: wordsFirst(r, all), under: isLine(r.type) && r.type !== 'contactFormSection' && r.type !== POST_LIST})
   const clips = useClips()
   const raw = useRef<{for: unknown[]; by: Map<string, RowBox[]>}>({for: [], by: new Map()}) // the rows before they are placed, by the widths they were made for: a drag asks many times
@@ -582,7 +586,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const askPicture = (rowKey: string, itemKey: string, poster = false, video = false) => setAsked({rowKey, itemKey, poster, video})
 
   /* words on the page's own white, shown by the lines they stand on; where the first of those is, from the top of the piece */
-  const onLines = (r: RowBox, it: RowItem) => !site && it.kind === 'text' && r.panel === 'none'
+  const onLines = (r: RowBox, it: RowItem) => it.kind === 'text' && r.panel === 'none'
   /* under a heading the words' lines start where the heading leaves them; kept within one line, so that the fill covers the heading */
   const firstOf = (r: RowBox) => Math.round(headOf(r) + baseOff) % BASELINE_STEP + (r.kind === 'pictures' && !phoneView ? ROW_TEXT_TOP : 0)
   const boxOfWords = (r: RowBox, it: RowItem) => ruled(firstOf(r), it.h)
@@ -603,10 +607,11 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const at: Box = r.kind === 'text' ? m.box : m.items.get(it.key) ?? m.box
     const boxes = r.kind === 'text' ? m.paras : m.items.get(it.key)?.paras ?? []
     const plain = String(canType(body))
-    const spot = (key: string, b: Box | undefined) => (b ? <div key={key} data-para={key} data-plain={plain} style={{position: 'absolute', left: b.x - at.x, top: b.y - at.y, width: b.w, height: b.h}} /> : null)
+    /* its words go in it unseen: the site's are what is read, these say which paragraph a press is on */
+    const spot = (key: string, b: Box | undefined, text: string, can = plain) => (b ? <p key={key} data-para={key} data-plain={can} style={{position: 'absolute', margin: 0, overflow: 'hidden', color: 'transparent', left: b.x - at.x, top: b.y - at.y, width: b.w, height: b.h}}>{text}</p> : null)
     const sec = secOf(r.key)
     const head = r.kind === 'text' && sec.heading ? m.head : undefined
-    return <>{head && <div data-para={HEADING} data-plain="true" style={{position: 'absolute', left: head.x - at.x, top: head.y - at.y, width: head.w, height: head.h}} />}{body.map((b: any, i: number) => spot(String(b._key ?? i), boxes[i]))}</>
+    return <div data-words-lines style={{position: 'relative', height: '100%'}}>{spot(HEADING, head, String(sec.heading ?? ''), 'true')}{body.map((b: any, i: number) => spot(String(b._key ?? i), boxes[i], plainText([b])))}</div>
   }
   const face = (r: RowBox, it: RowItem, sec: any): ReactNode => {
     const item = itemOf(sec, it.key)
@@ -623,10 +628,14 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       const words = Array.isArray(body) ? body : []
       const typesBody = typingIn(r, it) && editing!.para !== HEADING
       const inRow = r.kind === 'pictures'
+      /* over the site's drawing, words are typed where its first line is */
+      const m = drawn(r.key), own = m && (r.kind === 'text' ? m : m.items.get(it.key))
+      const first = own && ((r.kind === 'text' && m!.head) || own.paras[0])
+      const inset = first ? {paddingTop: Math.max(0, first.y - (r.kind === 'text' ? m!.box.y : m!.items.get(it.key)!.y)), paddingLeft: Math.max(0, first.x - (r.kind === 'text' ? m!.box.x : m!.items.get(it.key)!.x)), paddingRight: 0} : null
       /* white on white: an empty text shows where it is while it is not being typed */
       const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !plainText(words).trim()
       return (
-        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: drawn(r.key)?.ink ?? (r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK), font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: drawn(r.key)?.ink ?? (r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK), font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined, ...inset}}>
           <div data-words-lines style={{['--head' as any]: drawn(r.key)?.headInk ?? (r.panel === 'dark' ? '#fff' : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY), ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
           {r.kind === 'text' && sec.heading && (() => {
             const on = typingIn(r, it) && editing!.para === HEADING, text = String(sec.heading)
@@ -827,7 +836,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
               {!squares && cols.map((x) => <div key={x} data-grid-column={x} style={{position: 'absolute', top: 0, left: x, width: 1, height: pageH, zIndex: 0, background: gridBlue, pointerEvents: 'none'}} />)}
             </div>
           )}
-          {wrap && <SiteFrame sections={marked(sections)} layoutSpec={!phoneView && shown ? serializeLayout(shown) : undefined} wrap={wrap} width={width} screen={viewport.height}
+          {wrap && <SiteFrame sections={marked(sized)} layoutSpec={!phoneView && shown ? serializeLayout(shown) : undefined} wrap={wrap} width={width} screen={viewport.height}
             onSizes={(next, doc) => { siteDoc.current = doc; setSizes(next) }} />}
           {live && <div data-page-bg onPointerDown={() => { typed.current = !!editing }} onPointerMove={bgMove} onPointerLeave={() => setHover(null)} onClick={bgClick} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 1, background: 'none'}} />}
           {rows.map((r) => {

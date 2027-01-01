@@ -14,6 +14,7 @@ import {COLOR, FONT, LABEL} from '../../studio/tools/look'
 import {FAINT, SELECTED} from '../../studio/tools/buttonStyle'
 import {Group, IconButton, RButton, R_CSS} from '../../studio/tools/button'
 import {Icon} from '../../studio/tools/icons'
+import {WorkPicker} from '../../studio/tools/WorkPicker'
 import type {IconName} from '../../studio/tools/icons'
 /* the two lists are not exported: the build adds these to what it reads, the files stay as they are */
 // @ts-ignore
@@ -247,6 +248,16 @@ function Tiles({names, label}: {names: string[]; label: (n: string) => string}) 
   )
 }
 
+function Picker() {
+  const [chosen, setChosen] = useState<string[]>(['a'])
+  const items = ['Halfmoon', 'Alpha Club', 'Beta Coffee'].map((title) => ({_id: title[0].toLowerCase(), title, src: null}))
+  return (
+    <Part file="studio/tools/WorkPicker.tsx" note="Projects and pieces by picture and name, with search. A picture's case study link, what a piece belongs to, and Home's projects.">
+      <div className="box" style={{padding: 12, maxWidth: 360}}><WorkPicker numbered items={items} chosen={chosen} onPick={(id) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))} /></div>
+    </Part>
+  )
+}
+
 function Words() {
   const [typing, setTyping] = useState(false)
   const [body, setBody] = useState<any[]>([{_type: 'block', _key: 'a', style: 'normal', markDefs: [], children: [{_type: 'span', _key: 's', text: 'Press these words, choose some, then press a button below.', marks: []}]}])
@@ -266,7 +277,7 @@ const SAMPLE = {_id: 'sample', _type: 'caseStudy', pageType: 'Case Study', title
 
 function Page() {
   const narrow = useNarrow()
-  const sections = [['colors', 'Colors'], ['type', 'Type'], ['buttons', 'Buttons'], ['icons', 'Icons'], ['grids', 'Grids'], ['bar', 'Top bar'], ['list', 'List'], ['fields', 'Fields'], ['words', 'Word bar']]
+  const sections = [['colors', 'Colors'], ['type', 'Type'], ['buttons', 'Buttons'], ['icons', 'Icons'], ['grids', 'Grids'], ['bar', 'Top bar'], ['list', 'List'], ['fields', 'Fields'], ['words', 'Word bar'], ['picker', 'Choosing work']]
   return (
     <main className="page">
       <style>{PAGE_CSS}</style>
@@ -313,6 +324,7 @@ function Page() {
         </div>
       </Section>
       <Section id="words" title="Word bar"><Words /></Section>
+      <Section id="picker" title="Choosing work"><Picker /></Section>
     </main>
   )
 }

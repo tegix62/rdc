@@ -9,9 +9,9 @@ import {gatherLayout} from '../../../src/lib/gather'
 import {gatherPiece, pieceImage} from '../../../src/lib/gatherPiece'
 import {hotspotPosition, imageDimensions} from '../../../src/lib/assetSize'
 import {Plus} from './Plus'
-import {NAVY} from '../look'
+import {COLOR, NAVY, GUIDE} from '../look'
 
-const BASE_BLUE = '#c3cde8'
+const BASE_BLUE = GUIDE
 
 /** The two blocks that hold a list of pictures, and the field it is in. */
 export const LIST_FIELD: Record<string, 'tiles' | 'pieces'> = {gridSection: 'tiles', gatherSection: 'pieces'}
@@ -33,7 +33,7 @@ export function usePieces(sections: any[]): Record<string, any> {
 
 const Empty = ({onAdd}: {onAdd?: () => void}) => (
   <div style={{width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: BASE_BLUE}}>
-    {onAdd && <button type="button" data-tiles-add aria-label="Add pictures" onPointerDown={(e) => e.stopPropagation()} onClick={onAdd} style={{width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, borderRadius: 0, background: '#fff', cursor: 'pointer'}}><Plus /></button>}
+    {onAdd && <button type="button" data-tiles-add aria-label="Add pictures" onPointerDown={(e) => e.stopPropagation()} onClick={onAdd} style={{width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, borderRadius: 0, background: COLOR.white, cursor: 'pointer'}}><Plus /></button>}
   </div>
 )
 

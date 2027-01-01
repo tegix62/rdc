@@ -54,7 +54,7 @@ After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out ev
 After M7 (30 Dec): **101,068**. Up by its new test (about 270); the studio code is about even (+17).
 
 After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: about 170 is new tests; the app code is
-about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E11, E3,
+about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E3,
 E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
@@ -144,18 +144,28 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E3 | **Pages redraws the site by hand:** `HomeFace`, `WorkFace`, `PostsFace`, `FormFace`, `StillTop`, `CaseTop`, `BlockFace` copy what the site's own files draw. Change the site and the editor is out of date. Rooms does not have this: its preview uses the client's own drawing code. | First a test that compares each piece in Pages with the site. Then share the drawing where a piece keeps drifting. | Medium for the test, Large to share |
 | ~~E4~~ | **Done 1 Jan** (`src/scripts/open-one.ts`; note below). ~~**Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout.~~ | | |
 | ~~E5~~ | **Done 1 Jan** (`studio/tools/pop.ts`: all four close and find room one way; each keeps its shape). ~~**Small pop-up menus:** four of them (`BarPop`, `Chooser`, `ElementChooser`, `PopMenu`), each with its own way to close and to find room on the screen. | `BarPop`'s, the most complete.~~ | | |
-| E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
+| ~~E6~~ | **Done 1 Jan** (note below). **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
 | ~~E9~~ | **Done 1 Jan. Rooms on a phone and on a computer:** one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), one list of blocks (`BlockList`) and one set of settings for a block (`BlockSettings`). `PhoneLooks` and `PhoneBlockList` are gone. | | |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
-| E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
+| ~~E11~~ | **Done 1 Jan** (note below). **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
 - [x] E1 (1 Jan) Pages and posts are edited in one frame (`pages/canvas.tsx`) and a picked picture row has one set of
   buttons (`rowButtons`). On a post, a picture pressed in a row of several now has Change image, as on a page.
   `test-pages-both.mjs` says what both do. Still two, on purpose: how each draws, moves, resizes and saves, because the
   site draws pages in rows and posts in boxes. The `pages-posts` twin stays listed for that. Still different on a post:
   Remove takes the whole row, since a post picks the row and not one picture.
+- [x] E6 (1 Jan) One picker, `studio/tools/WorkPicker.tsx`: each project or piece by picture and name, with search; the
+  chosen one bold with a navy line (no box). A picture's case study link, a piece's Project (case studies first, then
+  other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
+- [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`, one row design on a computer and a phone, with
+  `rooms/BlockSettings.tsx` behind an opened row and behind what is tapped on the page. A computer keeps each editor on
+  show under its row. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
+- [x] E11 (1 Jan) Every hand-written copy of a shared color in the Studio's tools now takes its name from `look.ts` (250
+  places written by hand in the Studio, now 77). Same values, nothing looks different. Added there, beside the palette:
+  `FAINT` (light navy) and `GUIDE`. What is left are one-off colors (the drawing of the site's own page, the watermark)
+  and `studio/components`, which belongs to the old form and its look.
 - [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
   differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
   but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?

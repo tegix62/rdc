@@ -112,7 +112,7 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             const piece = byKey.get(k)
             return (
               <div key={k} data-pick={k} {...(order.length > 1 ? drag.on(k, order, (next, moved) => drop(moved, order[next.indexOf(moved)]), notAButton) : {})}
-                style={{border: p.big ? '3px solid #002885' : '1px solid #1a1a1a', cursor: 'grab', background: '#fff', userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(k)}} title={piece?.title}>
+                style={{border: p.big ? `3px solid ${COLOR.navy}` : `1px solid ${COLOR.ink}`, cursor: 'grab', background: COLOR.white, userSelect: 'none', WebkitTouchCallout: 'none', ...drag.look(k)}} title={piece?.title}>
                 {piece ? <Thumb env={env} path={piece.path} label={piece.title} /> : <div style={{aspectRatio: '1', background: COLOR.gray}} />}
                 <Flex align="center" paddingLeft={1}>
                   <Text size={0} weight="semibold">{piece?.label ?? '?'}</Text>
@@ -139,9 +139,9 @@ export function MoodBoardPicker({env, roomId, phaseId, channel, arena, images, p
             const at = order.indexOf(p.key)
             return (
               <button key={p.key} type="button" data-piece-key={p.key} aria-pressed={at >= 0} title={`${p.title}${at >= 0 ? ' (picked: click to take off)' : ' (click to pick)'}`} onClick={(e) => click(p.key, e.shiftKey)}
-                style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, background: '#fff', cursor: 'pointer'}}>
+                style={{position: 'relative', padding: 0, border: at >= 0 ? '3px solid ' + COLOR.navy : '1px solid ' + COLOR.ink, background: COLOR.white, cursor: 'pointer'}}>
                 <Thumb env={env} path={p.path} label={p.title} />
-                <span style={{position: 'absolute', left: 0, top: 0, font: `600 11px/16px ${FONT.head}`, background: at >= 0 ? COLOR.navy : COLOR.white, color: at >= 0 ? '#fff' : '#1a1a1a', padding: '0 3px'}}>
+                <span style={{position: 'absolute', left: 0, top: 0, font: `600 11px/16px ${FONT.head}`, background: at >= 0 ? COLOR.navy : COLOR.white, color: at >= 0 ? COLOR.white : COLOR.ink, padding: '0 3px'}}>
                   {at >= 0 ? `${at + 1}, ${p.label}` : p.label}
                 </span>
               </button>

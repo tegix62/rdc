@@ -16,7 +16,7 @@ import {Field, videoProblem} from './BlockFace'
 import {Plus} from './Plus'
 import {isVideoFile, uploadVideo} from '../../lib/uploadVideo'
 import {say} from './saving'
-import {INK, LABEL, NAVY} from '../look'
+import {COLOR, INK, LABEL, NAVY} from '../look'
 
 /* image-<id>-<W>x<H>-<ext> to a CDN address, by hand: no dependency, nothing stored. */
 export function cdnSrc(ref: unknown, projectId: string, dataset: string, w = 800): string | null {
@@ -33,7 +33,7 @@ const GATHERABLE = `*[_type == "caseStudy" && category != "Sketch" && !(_id in p
 export interface PictureList {of: 'pictures' | 'pieces'; items: {key: string; id?: string}[]; onAdd: (id: string) => void; onChange: (key: string, id: string) => void; onRemove: (key: string) => void; onOrder: (keys: string[]) => void}
 /** The case study whose page is open: its id. */
 export const PicturesOf = createContext<string | null>(null)
-const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
+const FIELD = {display: 'block', width: '100%', boxSizing: 'border-box', border: `1px solid ${INK}`, borderRadius: 0, background: COLOR.white, color: INK, font: '400 16px/24px "Gothic A1", sans-serif'} as const
 
 /** Alt text is the picture's own, so one description serves every place it is used. Kept when the box is left, or closed with the cursor still in it; Enter keeps it too. `value` null: not read yet. */
 export function AltBox({value, onSave, onEnter}: {value: string | null; onSave: (text: string) => void; onEnter?: () => void}) {
@@ -68,7 +68,7 @@ export function AltText({id}: {id: string}) {
   return <AltBox key={id} value={text} onSave={save} />
 }
 
-const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
+const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: COLOR.gray, cursor: 'pointer', overflow: 'hidden'} as const
 
 /** A video file to the video store, saying how far it is; `then` gets its address. */
 export function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
@@ -138,10 +138,10 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, v
   )
 
   return (
-    <div data-pictures onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 90, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box'}}>
+    <div data-pictures onPointerDown={(e) => e.stopPropagation()} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 90, display: 'flex', flexDirection: 'column', background: COLOR.white, borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box'}}>
       <div style={{display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8, padding: '8px 16px 12px'}}>
         {!videoOnly && <label style={{flex: 1, minWidth: 0, font: '700 13px "Inter Tight", sans-serif', color: NAVY}}>Search
-          <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
+          <input data-pictures-search value={search} onChange={(e) => setSearch(e.target.value)} style={{display: 'block', width: '100%', height: 44, marginTop: 6, boxSizing: 'border-box', padding: '0 10px', border: `1px solid ${INK}`, borderRadius: 0, background: COLOR.white, color: INK, font: '400 16px "Gothic A1", sans-serif'}} />
         </label>}
         <RButton data-pictures-close onClick={onClose}>Close</RButton>
       </div>
@@ -167,7 +167,7 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, v
       )}
       {now && (
         <div data-picture-now style={{display: 'flex', gap: 16, margin: '0 16px 12px', paddingBottom: 12, borderBottom: `1px solid ${NAVY}`}}>
-          <img src={cdnSrc(now, projectId as string, dataset as string, 240) ?? undefined} alt="" style={{flex: 'none', width: 107, height: 107, objectFit: 'contain', background: '#f4f4f4'}} />
+          <img src={cdnSrc(now, projectId as string, dataset as string, 240) ?? undefined} alt="" style={{flex: 'none', width: 107, height: 107, objectFit: 'contain', background: COLOR.gray}} />
           <div style={{flex: 1, minWidth: 0}}><AltText id={now} /></div>
         </div>
       )}
@@ -181,7 +181,7 @@ export function Pictures({onPick, onVideo, onClose, phone = false, now: nowIn, v
         </div>
       </div> : videoOnly ? <div style={{margin: '0 16px'}}><RButton data-video-upload onClick={() => file.current?.click()}>Upload a video</RButton></div> : <div style={{flex: '1 1 0', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px'}}>
         <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4}}>
-          <button type="button" data-picture-upload aria-label="Upload" onClick={() => file.current?.click()} style={{...SQUARE, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, background: '#fff'}}><Plus /></button>
+          <button type="button" data-picture-upload aria-label="Upload" onClick={() => file.current?.click()} style={{...SQUARE, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${NAVY}`, background: COLOR.white}}><Plus /></button>
           {first.map(square)}
           {first.length > 0 && rest.length > 0 && <div data-pieces-end style={{gridColumn: '1 / -1', height: 1, margin: '8px 0', background: NAVY}} />}
           {rest.map(square)}

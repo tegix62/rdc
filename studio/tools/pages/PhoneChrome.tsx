@@ -9,12 +9,12 @@ import type {CSSProperties, MouseEvent, ReactNode, RefObject} from 'react'
 import {Icon} from '../icons'
 import {Group, IconButton, RButton} from '../button'
 import {FINGER} from '../buttonStyle'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 
 export const TOOLS_H = 64
 
-const PANEL = {none: '#fff', light: '#f4f4f4', dark: INK} as const
-export const Swatch = ({color}: {color: string}) => <span aria-hidden="true" style={{display: 'block', width: 22, height: 22, background: color, border: `1px solid ${NAVY}`, outline: '1px solid #fff', boxSizing: 'border-box'}} />
+const PANEL = {none: COLOR.white, light: COLOR.gray, dark: INK} as const
+export const Swatch = ({color}: {color: string}) => <span aria-hidden="true" style={{display: 'block', width: 22, height: 22, background: color, border: `1px solid ${NAVY}`, outline: `1px solid ${COLOR.white}`, boxSizing: 'border-box'}} />
 export function PanelChoice({value, onSet}: {value: string; onSet: (v: 'none' | 'light' | 'dark') => void}) {
   return <Group>{(['none', 'light', 'dark'] as const).map((v) => <IconButton key={v} label={`Panel ${v[0].toUpperCase()}${v.slice(1)}`} on={value === v} onPress={() => onSet(v)} data-bar-panel="" data-panel-value={v}><Swatch color={PANEL[v]} /></IconButton>)}</Group>
 }
@@ -40,7 +40,7 @@ export function OnPiece({x, place, room, children}: {x: number; place: CSSProper
     const over = el.getBoundingClientRect().right + 4 - page.getBoundingClientRect().right
     if (over > 0) el.style.left = `${x - Math.ceil(over)}px`
   }
-  return <div ref={fit} data-bar onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} style={{position: 'absolute', ...place, zIndex: 70, display: 'flex', alignItems: 'center', width: 'max-content', height: FINGER, background: '#fff', boxShadow: `0 0 0 2px ${NAVY}`, cursor: 'default'}}>{children}</div>
+  return <div ref={fit} data-bar onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} style={{position: 'absolute', ...place, zIndex: 70, display: 'flex', alignItems: 'center', width: 'max-content', height: FINGER, background: COLOR.white, boxShadow: `0 0 0 2px ${NAVY}`, cursor: 'default'}}>{children}</div>
 }
 /* the phone's page beside the computer's: how wide it is, its line included */
 export const BESIDE_W = 391
@@ -73,7 +73,7 @@ export function PhoneTools({picked, slotRef, children}: {picked: boolean; slotRe
   const covered = useKeyboard(box)
   const row: CSSProperties = {display: 'flex', alignItems: 'center', gap: 4, minHeight: TOOLS_H - 1, padding: '4px 8px', boxSizing: 'border-box', flexWrap: 'wrap'}
   return (
-    <div ref={box} data-phone-tools style={{flex: '0 0 auto', display: picked || children ? 'block' : 'none', boxSizing: 'border-box', borderTop: `1px solid ${NAVY}`, background: '#fff', ...(covered ? {position: 'relative', zIndex: 80, transform: `translateY(${-covered}px)`} : {})}}>
+    <div ref={box} data-phone-tools style={{flex: '0 0 auto', display: picked || children ? 'block' : 'none', boxSizing: 'border-box', borderTop: `1px solid ${NAVY}`, background: COLOR.white, ...(covered ? {position: 'relative', zIndex: 80, transform: `translateY(${-covered}px)`} : {})}}>
       <div data-tools-row style={{...row, gap: 4, flexWrap: 'nowrap', display: picked ? 'none' : 'flex'}}>{children}</div>
       <div data-picked-actions ref={slotRef} style={{...row, display: picked ? 'flex' : 'none'}} />
     </div>

@@ -1338,10 +1338,10 @@ let latFile, specFile
   check('a picture that is there after Home was left still goes on Home, with the rest of its pieces', (await secsOf())?.length === 4 && (await secsOf())[0].image.asset._ref === 'image-new123-800x1000-jpg')
   await goTo('hm')
   await page.keyboard.press('Escape'); const e = await box(face('homeRowSection')); await page.mouse.click(e.x + e.width / 2, e.y + 30); await settle(250)
-  for (const id of ['mug', 'chat']) { await page.locator(`[data-project="${id}"]`).click(); await settle(80) }
+  for (const id of ['mug', 'chat']) { await page.locator(`[data-work-choose="${id}"]`).click(); await settle(80) }
   s = await secsOf()
-  check('the row is chosen by pictures, in the order pressed', keys(s[1].projects.map((p) => p._ref)) === 'mug,chat' && (await page.locator('[data-project="chat"] [data-place]').innerText()) === '2' && (await page.locator('[data-home-tile]').count()) === 2)
-  await page.locator('[data-project="mug"]').click(); await settle(80)
+  check('the row is chosen by pictures, in the order pressed', keys(s[1].projects.map((p) => p._ref)) === 'mug,chat' && (await page.locator('[data-work-choose="chat"] [data-place]').innerText()) === '2' && (await page.locator('[data-home-tile]').count()) === 2)
+  await page.locator('[data-work-choose="mug"]').click(); await settle(80)
   check('pressed again, a project comes off', keys((await secsOf())[1].projects.map((p) => p._ref)) === 'chat')
   await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('Delete'); await settle(100)
   check('a piece of Home is never removed', (await secsOf()).length === 4 && (await page.locator('[data-remove]').count()) === 0)
@@ -2440,17 +2440,17 @@ for (const size of SIZES) {
   check('phone: a change that is not saved is said', (await phone.locator('[data-not-saved]').count()) === 1)
   await phone.evaluate(() => { window.__fail = false }); await phone.waitForTimeout(3300)
   check('phone: and is written when it can be', (await home())[0].heading === 'Typed again x' && (await phone.locator('[data-not-saved]').count()) === 0)
-  const row = phone.locator('[data-home-face="homeRowSection"]'); await row.scrollIntoViewIfNeeded(); await row.tap(); await psettle(300); await phone.locator('[data-project="mug"]').tap(); await psettle(100)
+  const row = phone.locator('[data-home-face="homeRowSection"]'); await row.scrollIntoViewIfNeeded(); await row.tap(); await psettle(300); await phone.locator('[data-work-choose="mug"]').tap(); await psettle(100)
   check('phone: the row is chosen by pictures', (await home())[1].projects[0]._ref === 'mug')
   await phone.evaluate(() => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeWorkSection"]').getBoundingClientRect().top - 60 }); await psettle(100); await phone.touchscreen.tap(200, 300); await psettle(500)
-  check('phone: what the field begins with is chosen on the screen, not under it', await phone.locator('[data-project-picks]').evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector('[data-canvas]').getBoundingClientRect().bottom + 1))
+  check('phone: what the field begins with is chosen on the screen, not under it', await phone.locator('[data-work-picker]').evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector('[data-canvas]').getBoundingClientRect().bottom + 1))
   /* the projects open under the finger: the tap that opens them does not choose one */
   { const kept = JSON.stringify(await home()); let opened = 0
     for (const y of [420, 500, 580, 640]) {
       await phone.evaluate(() => { window.__route = {}; window.__rerender() }); await psettle(100)
       await phone.evaluate(() => { window.__route = {docId: 'hm'}; window.__rerender() }); await psettle(400)
       await phone.evaluate((y) => { const s = document.querySelector('[data-canvas]'); s.scrollTop += document.querySelector('[data-home-face="homeRowSection"]').getBoundingClientRect().top - y + 40 }, y); await psettle(80)
-      await phone.touchscreen.tap(120, y); await psettle(300); opened += await phone.locator('[data-project-picks]').count()
+      await phone.touchscreen.tap(120, y); await psettle(300); opened += await phone.locator('[data-work-picker]').count()
     }
     check('phone: the tap that opens the projects does not choose one', opened > 0 && JSON.stringify(await home()) === kept, String(opened)) }
   await ctx.close()

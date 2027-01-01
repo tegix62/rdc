@@ -4,17 +4,17 @@
 */
 import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode} from 'react'
 import {ASSET_TYPES, WORK_CATEGORIES} from '../../lib/categories'
-import {isSketch, isVideo, matchPieces, pictureOf, type Piece} from '../../lib/pieces'
+import {isSketch, isVideo, pictureOf, type Piece} from '../../lib/pieces'
 import {Group, RButton} from '../button'
 import {Icon} from '../icons'
+import {WorkPicker} from '../WorkPicker'
 import {cdnSrc} from '../pages/Pictures'
 import {AltBox} from '../pages/Pictures'
 import type {Problem} from '../pages/newPage'
 import {Choices, FIELD_LABEL, SITS, useTitleAddress} from '../pages/PageSettings'
-import {FIELD} from '../look'
 import {useKeyboard} from '../pages/PhoneChrome'
 import type {Change} from '../pages/usePageDoc'
-import {ALERT, COLOR, FONT, INK, NAVY} from '../look'
+import {ALERT, COLOR, FIELD, FONT, INK, NAVY} from '../look'
 import {PieceMore, type PictureField} from './PieceMore'
 
 const PICTURE: CSSProperties = {display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 240, padding: 0, border: 0, borderRadius: 0, background: COLOR.gray, color: NAVY, overflow: 'hidden', flex: 'none'}
@@ -39,7 +39,7 @@ function useKept(commit: () => void) {
 
 export function PiecePanel({doc, published, projects, others, parentName, picture, alt, bad, phone, onWrite, onAlt, onPicture, onChoose, onParent, onClose, onEdit, onCopy, onTakeOff, onDelete}: {
   doc: any; published: boolean
-  projects: {id: string; title: string}[]
+  projects: {id: string; title: string; ref: string | null}[]
   /** the pieces this one can hang off (never itself, a sketch, or what hangs off it) */ others: (Piece & {ref: string | null})[]
   parentName: string
   picture: (ref: string, w: number) => string | null
@@ -75,12 +75,13 @@ export function PiecePanel({doc, published, projects, others, parentName, pictur
   useEffect(() => { if (bad) boxes[bad].current?.focus() }, [bad])
   const red = (on: boolean) => (on ? {...box, border: `2px solid ${ALERT}`} : box)
 
+  /* what it belongs to: a case study, or another piece */
   const parent: string | undefined = doc.parentBrand?._ref
-  const isProject = !parent || projects.some((p) => p.id === parent)
-  const [choosing, setChoosing] = useState(false) // the list of pieces to hang off
-  const [search, setSearch] = useState('')
-  useEffect(() => { setChoosing(false); setSearch('') }, [parent])
-  const found = choosing ? matchPieces(others, {query: search}).slice(0, 30) as typeof others : []
+  const study = projects.find((p) => p.id === parent)
+  const [choosing, setChoosing] = useState(false)
+  useEffect(() => { setChoosing(false) }, [parent])
+  const parentRef = study?.ref ?? others.find((o) => o._id === parent)?.ref
+  const small = (ref: string | null | undefined, w: number) => (ref ? picture(ref, w) : null)
   const shot = pictureOf(doc).ref
   const src = shot ? picture(shot, 720) : null
 
@@ -93,32 +94,15 @@ export function PiecePanel({doc, published, projects, others, parentName, pictur
       <input id="pc-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={red(bad === 'title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={enter} />
       {shot && <div style={{marginTop: 16}}><AltBox key={shot} value={alt} onSave={(text) => onAlt(shot, text)} /></div>}
 
-      <label style={FIELD_LABEL} htmlFor="pc-project">Project</label>
-      <select id="pc-project" data-field="project" style={box} value={choosing || !isProject ? 'piece' : parent ?? ''} onChange={(e) => {
-        const v = e.target.value
-        if (v === 'piece') { setChoosing(true); return }
-        setChoosing(false)
-        onParent(v || null)
-      }}>
-        <option value=""></option>
-        {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-        <option value="piece">Another piece</option>
-      </select>
-      {!isProject && !choosing && <RButton edge data-parent-change onClick={() => setChoosing(true)} style={{maxWidth: '100%', marginTop: 4}}><span style={{overflow: 'hidden', whiteSpace: 'normal', textAlign: 'left'}}>{parentName}</span></RButton>}
-      {choosing && (
-        <div data-parent-list>
-          <label style={FIELD_LABEL} htmlFor="pc-find">Search</label>
-          <input id="pc-find" data-field="parent-search" autoFocus style={box} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div style={{maxHeight: 264, overflowY: 'auto', borderBottom: `1px solid ${INK}`}}>
-            {found.map((o) => (
-              <button key={o._id} type="button" data-rfocus data-parent={o._id} onClick={() => { setChoosing(false); onParent(o._id) }} style={{display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 48, padding: '2px 0', border: 0, borderRadius: 0, background: COLOR.white, color: INK, textAlign: 'left', cursor: 'pointer', fontFamily: FONT.body, fontSize: 15}}>
-                <span style={{width: 44, height: 44, flex: 'none', background: COLOR.gray}}>{o.ref && <img src={picture(o.ref, 88) ?? undefined} alt="" loading="lazy" style={IMG} />}</span>
-                <span>{o.title || 'Untitled'}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <div style={FIELD_LABEL}>Project</div>
+      <RButton edge data-field="project" aria-label={parent ? undefined : 'Choose a project'} title={parent ? undefined : 'Choose a project'} aria-expanded={choosing} onClick={() => setChoosing((c) => !c)} style={{display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-start', width: '100%', minHeight: 48}}>
+        {parent ? <>
+          <span style={{width: 44, height: 44, flex: 'none', background: COLOR.gray}}>{parentRef && <img src={picture(parentRef, 88) ?? undefined} alt="" style={IMG} />}</span>
+          <span style={{overflow: 'hidden', whiteSpace: 'normal', textAlign: 'left'}}>{study?.title ?? parentName}</span>
+        </> : <Icon name="plus" />}
+      </RButton>
+      {choosing && <WorkPicker style={{marginTop: 8}} chosen={parent ? [parent] : []} onPick={(id) => { setChoosing(false); onParent(id === parent ? null : id) }}
+        items={[...projects.map((p) => ({_id: p.id, title: p.title, src: small(p.ref, 240)})), ...others.filter((o) => !projects.some((p) => p.id === o._id)).map((o) => ({...o, src: small(o.ref, 240)}))]} />}
 
       <label style={FIELD_LABEL} htmlFor="pc-category">Category</label>
       <select id="pc-category" data-field="category" style={box} value={doc.category ?? ''} onChange={(e) => onWrite({category: e.target.value || undefined})}>

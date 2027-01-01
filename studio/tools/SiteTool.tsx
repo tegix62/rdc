@@ -100,7 +100,7 @@ function SiteTool() {
       <style>{R_CSS + WORDS_CSS}</style>
       <ToolBar name="Site" history={history}
         actions={ready ? <PublishButton id="siteSettings" type="siteSettings" hasDraft={s.hasDraft} also={{id: 'contactForm', type: 'contactForm', hasDraft: f.hasDraft}} idle={idle} /> : <RButton variant="primary" disabled>Publish</RButton>} />
-      {error && <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: '#fff', font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div>}
+      {error && <div data-not-saved role="alert" style={{flex: 'none', padding: '6px 16px', background: ALERT, color: COLOR.white, font: '700 14px/20px "Inter Tight", sans-serif'}}>{error}</div>}
       <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, overflow: 'hidden'}}>
         <div data-scrolls style={{height: '100%', overflowY: 'auto', overflowX: 'hidden', paddingBottom: 96, boxSizing: 'border-box'}}>
           {ctl && <>

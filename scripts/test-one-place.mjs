@@ -13,7 +13,7 @@ const {transformSync} = createRequire(import.meta.url)('esbuild')
 const JOBS = [
   {
     id: 'field', what: 'a browser field (typing box, file chooser, tick box)',
-    use: 'RoomsTextInput, RoomsTextArea, RoomsCheckbox, TypeWords, Pictures', home: ['studio/tools/rooms/RoomsTextInput.tsx', 'studio/tools/rooms/RoomsTextArea.tsx', 'studio/tools/rooms/RoomsCheckbox.tsx', 'studio/tools/pages/TypeWords.tsx'],
+    use: 'RoomsTextInput, RoomsTextArea, RoomsCheckbox, TypeWords, Pictures, WorkPicker', home: ['studio/tools/rooms/RoomsTextInput.tsx', 'studio/tools/rooms/RoomsTextArea.tsx', 'studio/tools/rooms/RoomsCheckbox.tsx', 'studio/tools/pages/TypeWords.tsx', 'studio/tools/WorkPicker.tsx'],
     find: /<input\b|<textarea\b|\bcontentEditable[={\s]/g,
   },
   {
@@ -23,7 +23,7 @@ const JOBS = [
   },
   {
     id: 'button', what: 'a drawn button',
-    use: 'RButton, IconButton, Group in studio/tools/button.tsx', home: ['studio/tools/button.tsx'],
+    use: 'RButton, IconButton, Group in studio/tools/button.tsx', home: ['studio/tools/button.tsx', 'studio/tools/WorkPicker.tsx'],
     find: /<button\b|createElement\(\s*['"]button['"]/g,
   },
   {

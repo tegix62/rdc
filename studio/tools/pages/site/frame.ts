@@ -119,7 +119,7 @@ export function align(doc: Document): void {
 
 export interface Box {x: number; y: number; w: number; h: number}
 export interface ItemBox extends Box {cap: number; capAt?: number}
-export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
+export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string; /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
 export interface Sizes {height: number; blocks: Map<string, Measured>}
 
 const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height} }

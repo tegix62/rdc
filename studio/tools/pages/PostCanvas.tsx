@@ -40,24 +40,24 @@ import {addContent} from '../../../src/lib/layout/pageBody'
 import type {NewKind} from '../../../src/lib/layout/pageBody'
 import {Chooser} from './Chooser'
 import {createPortal, flushSync} from 'react-dom'
-import {useKeepTyping} from './useKeepTyping'
+import {CanvasFrame, useCanvas} from './canvas'
 import {afterPress, OnPiece} from './PhoneChrome'
 import type {Beside} from './PhoneChrome'
 import {tappedAt} from './caret'
-import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
+import {addOrDrop, oneOrNone, tapDoes, tappedTwice} from './taps'
 import {cdnSrc, Pictures, sendFile} from './Pictures'
 import {carry} from './carry'
-import {useHold, type Press, TAP_PX, touchScreen} from './hold'
+import {type Press, TAP_PX, touchScreen} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
 import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
-import {PickButtons, PieceFields, underPiece} from './PickedPiece'
+import {PickButtons, PieceFields, rowButtons, underPiece} from './PickedPiece'
 import {newPicture, setHeading, setImage, setItemField, setRow as setRowField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
-import {FEEL_CSS, give, lean, step, useSlide, useArea} from './feel'
+import {FEEL_CSS, give, lean, step, useSlide} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
@@ -299,8 +299,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const column = useMemo(() => (hasContent ? stackLayout(dealBody, gridId) : blankLayout(gridId)), [hasContent, dealBody, gridId])
   const body = useMemo(() => withHeader(content, headerImage, doc.title, layout), [content, headerImage, doc.title, layout])
 
+  const docId = String(doc._id ?? '').replace(/^drafts\./, '')
+  const {scroller, area, asked, setAsked, fresh, setFresh, typingField, setTypingField, rowTyping, setRowTyping, lastTap, hold, carried} = useCanvas<{key: string; item?: string; poster?: boolean; video?: boolean}>(docId)
   /* how wide the area is, and the page in it (the width a case study has) */
-  const {scroller, area} = useArea()
   const full = pageSize(area.w).width
   const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
   const sized = useRef<{model: unknown; area: unknown; out: boolean} | null>(null) // what `ratio` was last measured for
@@ -321,10 +322,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [refKey, client])
 
   const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
-  const [rowTyping, setRowTyping] = useState<RowTyping | null>(null) // a row's heading or a picture's caption
   const [fieldsAt, setFieldsAt] = useState<{x: number; y: number; width: number} | null>(null) // under a picked Button or Embed
-  const [fresh, setFresh] = useState<string | null>(null) // the one just placed: its first field takes the cursor
-  const [typingField, setTypingField] = useState(false)
   /* What is dragged or resized is the page itself: its real words and pictures on the layout so far. A drop stays until the
      document says the same, so nothing jumps back meanwhile. */
   const [live, setLive] = useState<{lay: Layout; dropped?: unknown} | null>(null)
@@ -385,14 +383,11 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     setPickKeys(list.flatMap((i) => { const c = model?.cells.find((k) => k.index === i); return c ? [keysOf(c)] : [] }))
   }
   const selected: number | null = picked.length === 1 ? picked[0] : null
-  const [asked, setAsked] = useState<{key: string; item?: string; poster?: boolean; video?: boolean} | null>(null) // the box the pictures are shown for
   const closePictures = useCallback(() => setAsked(null), [])
   const [chooser, setChooser] = useState<{x: number; y: number; before?: string; after?: string} | null>(null) // `before`: a plus between two pieces, in front of this block; `after`: the plus of the words, behind this paragraph
   const [lift, setLift] = useState<{index: number; dx: number; dy: number; at: string; scale: number; line: number | null} | null>(null) // Phone: the piece under the finger, and where it would land
-  const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   const {list: deals, add: addDeal, keep: keepDeal} = useDeals<Layout>(docId)
   useEffect(() => { setPicked([]); setAsked(null) }, [docId])
-  useEffect(() => () => carried.current?.(), [docId])
   /* the box that is typed in is the picked one, however the typing began (a new text's does by itself) */
   useEffect(() => {
     const at = editing === null || picked.length ? undefined : model?.cells.find((c) => c.piece.items.some((i) => i?._key === editing))
@@ -400,10 +395,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [editing, model])
   const fingers = useMemo(coarse, [])
   const justDragged = useRef(false) // a drag just ended: the tap it ends with is not a pick
-  /* stops following the hand (carry.ts): a post left with a piece in the hand gives the drag up */
-  const carried = useRef<(() => void) | null>(null)
   const byTouch = useRef(false) // the last press on a piece was a finger's
-  const lastTap = useRef<LastTap>(null)
   const titleDown = useRef(false) // the press began on the title while nothing was being typed
 
   /* one change, one patch: the layout as the draft's layoutSpec; Undo (the tool's) puts the earlier one back */
@@ -677,12 +669,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const below = el.getBoundingClientRect().top - page.getBoundingClientRect().top < 52
     if (below !== barBelow) setBarBelow(below)
   })
-  const setVideo = (field: string, value: unknown) => {
-    const rowKey = pickedFirst?._key
-    if (typeof rowKey !== 'string' || !pickedVideo) return
-    const next = setItemField(list, rowKey, pickedVideo._key, field, value)
-    if (next !== list) write({body: next}, {body: list})
-  }
   const pickedCell = selected !== null ? model?.cells.find((c) => c.index === selected) : undefined
   const pickedFirst = pickedCell?.piece.items[0]
   const pickedIsText = pickedFirst?._type === 'block'
@@ -690,7 +676,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* a video in a row: its settings go in the bar */
   const pickedVideo = pickedFirst?._type === 'mediaRowSection' ? (pickedFirst.items ?? []).find((i: any) => i?._type === 'mediaVideo') : undefined
   const pickedFields = picked.length === 1 && (hasFields(pickedFirst?._type) || !!pickedVideo)
-  const askPicture = (poster = false) => { const at = poster ? {key: pickedFirst?._key, item: pickedVideo?._key} : pickedPicture; if (typeof at?.key === 'string') setAsked({...(at as {key: string; item?: string}), poster}) }
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
 
@@ -821,7 +806,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     }
     carried.current = carry(sc, e.pointerId, {move, up, cancel: gone})
   }
-  const hold = useHold()
   const pressed = useRef<string | null>(null) // the picture of a row last pressed: Caption is for it
   const cellDown = (e: React.PointerEvent, c: Cell) => {
     if (out || !e.isPrimary) return
@@ -854,20 +838,21 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   useEffect(() => { onState({hasContent, picked: picks}) }, [hasContent, picks])
   const one = picked.length === 1
   const text = one && pickedIsText && typeof pickedFirst?._key === 'string'
-  /* a picture row: Caption for the picture pressed (or the first) if it has none, Heading if the row has none */
+  /* a picture row: its buttons are for the picture pressed, else the first (Caption: the first that has none) */
   const rowOfPick = one && pickedFirst?._type === 'mediaRowSection' && typeof pickedFirst._key === 'string' ? pickedFirst : null
   const media: any[] = (rowOfPick?.items ?? []).filter((i: any) => i?._type === 'mediaImage' || i?._type === 'mediaVideo')
-  const forCaption = media.find((i) => i._key === pressed.current) ?? media.find((i) => !captionWords(i.caption))
-  /* the link is for the picture pressed, or the row's first */
-  const linked = media.find((i) => i._key === pressed.current) ?? media[0]
+  const under = media.find((i) => i._key === pressed.current)
+  const forCaption = under ?? media.find((i) => !captionWords(i.caption))
+  const target = under ?? media[0]
+  /* Change image, as on a page: the box's one picture, or the one pressed in a row of several */
+  const changing = one ? pickedPicture ?? (target?._type === 'mediaImage' ? {key: rowOfPick!._key, item: target._key} : null) : null
   const actions = rowTyping?.item === null && !phone ? null : rowTyping && !quiet && !out ? <PickButtons words={rowTyping.item === null ? undefined : {linkOnly: true}} keyboard={!!phone && !beside} /> : newWords && !quiet && !out ? <PickButtons words={{onAdd: plusInWords}} keyboard={!!phone && !beside} /> : !(picked.length && !quiet && !out) ? null : (
     <PickButtons
-      onCaption={forCaption && !captionWords(forCaption.caption) && (forCaption.image?.asset || forCaption._type === 'mediaVideo') ? () => typeRow(null, rowOfPick!._key, forCaption._key) : undefined}
-      onHeading={media.length && !rowOfPick!.heading ? () => typeRow(null, rowOfPick!._key, null) : undefined}
-      video={one && pickedVideo && typeof pickedFirst?._key === 'string' ? {phone: !!phone, item: pickedVideo, onSet: setVideo, onPoster: () => { askPicture(true) }, onChange: () => setAsked({key: pickedFirst._key, item: pickedVideo._key, video: true})} : undefined}
-      onPicture={one && pickedPicture ? () => { askPicture() } : undefined}
-      link={linked?._type === 'mediaImage' && linked.image?.asset ? {of: linked._key, value: linked.linkTo?._ref, self: doc._id, onSet: (v) => setRow(rowOfPick!._key, linked._key, v, 'linkTo')} : undefined}
-      rowShape={media.length ? {of: rowOfPick!._key, layout: rowOfPick!.rowLayout, shape: rowOfPick!.cellShape, onSet: (f, v) => write((d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const next = setRowField(all, rowOfPick!._key, f, v); return next === all ? null : {body: next} })} : undefined}
+      {...rowButtons({row: media.length ? rowOfPick : null, caption: forCaption, link: target, video: one ? pickedVideo : undefined, phone: !!phone, self: doc._id,
+        type: (item) => typeRow(null, rowOfPick!._key, item), set: (item, f, v) => setRow(rowOfPick!._key, item, v, f),
+        shape: (f, v) => write((d: any) => { const all: any[] = Array.isArray(d.body) ? d.body : []; const next = setRowField(all, rowOfPick!._key, f, v); return next === all ? null : {body: next} }),
+        ask: (item, what) => setAsked({key: rowOfPick!._key, item, [what]: true})})}
+      onPicture={changing ? () => setAsked(changing) : undefined}
       /* a picture that is a piece of its own: its form */
       onEdit={one && pickedPicture && !pickedPicture.item && !pickedVideo ? () => onEdit(pickedPicture.key, pickedPicture.item) : undefined}
       onWords={text && !editing ? () => { const items = pickedCell?.piece.items ?? []; if (canType(items)) setEditing(items[items.length - 1]._key); else onEdit(pickedFirst._key) } : undefined}
@@ -875,7 +860,6 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       keyboard={text && !!editing && !!phone && !beside}
       onRemove={() => { setEditing(null); removePicked() }} />
   )
-  const kbPad = useKeepTyping(!!phone && !beside && (!!editing || !!rowTyping || typingField), scroller, () => caretLine() ?? scroller.current?.querySelector<HTMLElement>('[data-typing], [data-block-fields] :focus') ?? null, [editing, rowTyping, typingField])
   /* a picked Button or Embed shows what it is made of under it: where that is, measured on the page */
   useLayoutEffect(() => {
     const cell = pickedFields && !out && !moving && !lift ? scroller.current?.querySelector<HTMLElement>(`[data-cell][data-index="${picked[0]}"]`) : null
@@ -892,9 +876,10 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   const baseline = gridOn && moving // the text lines are there only while a box moves, as on every page
   return (
     <EditContext.Provider value={edit}>
-    <div style={{position: 'absolute', inset: 0, ...(phone ? {display: 'flex', flexDirection: 'column'} : {})}}>
-      <div ref={scroller} data-canvas data-post data-phone={phone} onPointerDownCapture={closePictures} style={{...(phone ? {position: 'relative', flex: '1 1 0', minHeight: 0} : {position: 'absolute', inset: 0}), overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#fff', paddingBottom: kbPad || (phone && chooser ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: phone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget) setPicked([]) }}>
-        <div data-page-wrap style={{position: 'relative', width: dw, margin: phone ? '0 auto 140px' : '24px auto 96px', background: '#fff', outline: 'none'}}>
+    <CanvasFrame post scroller={scroller} phone={phone} zoomedIn={zoomedIn} beside={beside} choosing={!!chooser} actions={actions} slot={slot}
+      typing={!!editing || !!rowTyping || typingField} typingAt={[editing, rowTyping, typingField]}
+      onPointerDownCapture={closePictures} onEmpty={() => setPicked([])} wrap={{width: dw}}
+      under={(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}>
           <div data-page data-hover={!phone && !out && !moving && editing === null ? '' : undefined} ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
             <style>{FEEL_CSS + TYPE_CSS}</style>
             <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
@@ -966,12 +951,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only={chooser.after ? ['image', 'button', 'embed'] : ['image', 'text', 'button', 'embed']} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
           {fieldsAt && pickedFields && pickedFirst && <PieceFields key={pickedVideo?._key ?? pickedFirst._key} piece={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} video={pickedVideo} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...fieldsAt} focus={fresh === pickedFirst._key} onPiece={setBlock} onTyping={setTypingField} />}
-        </div>
-      </div>
-      {phone && actions && slot && createPortal(actions, slot)}
+    </CanvasFrame>
       {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
-      {(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}
-    </div>
     </EditContext.Provider>
   )
 }

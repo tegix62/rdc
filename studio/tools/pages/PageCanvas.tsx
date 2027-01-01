@@ -9,7 +9,6 @@
 */
 import {FAINT} from '../buttonStyle'
 import {Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import {createPortal} from 'react-dom'
 import type {CSSProperties, MouseEvent as ReactMouseEvent, ReactNode} from 'react'
 import {roomAt} from '../../../src/lib/measure'
 import {RowWordsTyping} from './RowWords'
@@ -24,16 +23,16 @@ import {LATTICE_OF, gridOf} from './gridLines'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import type {Layout} from '../../../src/lib/layout/types'
 import {boxOf} from '../../../src/lib/builder/shuffle'
-import {FEEL_CSS, give, lean, onLine, ruled, step, useArea} from './feel'
-import {TypeWords, caretLine} from './TypeWords'
+import {FEEL_CSS, give, lean, onLine, ruled, step} from './feel'
+import {TypeWords} from './TypeWords'
 import {DrawnWords} from './DrawnWords'
 import {canType} from '../../../src/lib/builder/words'
 import type {Hold, Spot} from './feel'
 import type {RowBox, RowItem} from '../../../src/lib/builder/rows'
 import {Chooser} from './Chooser'
-import {useKeepTyping} from './useKeepTyping'
+import {CanvasFrame, useCanvas} from './canvas'
 import {carry} from './carry'
-import {useHold, type Press, TAP_PX, touchScreen} from './hold'
+import {type Press, TAP_PX, touchScreen} from './hold'
 import {PlaceHere, Plus, PlusButton} from './Plus'
 import {cdnSrc, Pictures} from './Pictures'
 import type {PictureList} from './Pictures'
@@ -44,12 +43,12 @@ import {BESIDE_W, OnPiece, PanelChoice} from './PhoneChrome'
 import {Group, IconButton} from '../button'
 import type {Beside} from './PhoneChrome'
 import {caretToTap, tappedAt} from './caret'
-import {addOrDrop, oneOrNone, tapDoes, tappedTwice, type LastTap} from './taps'
+import {addOrDrop, oneOrNone, tapDoes, tappedTwice} from './taps'
 import {HEADING, newPicture, setBody} from '../../../src/lib/builder/edit'
 import {isLine} from '../../../src/lib/blocks'
 import {WorkFace} from './WorkFace'
 import {BlockFace, hasFields} from './BlockFace'
-import {PickButtons, PieceFields, underPiece} from './PickedPiece'
+import {PickButtons, PieceFields, rowButtons, underPiece} from './PickedPiece'
 import {FormFace} from './FormFace'
 import {HomeFace} from './HomeFace'
 import {isOwnBlock, POST_LIST} from '../../../src/lib/homeBlocks'
@@ -184,18 +183,15 @@ type Drop = {kind: 'row'; rowKey: string; index: number} | {kind: 'new'; at: num
 function itemOf(sec: any, key: string): any {
   return sec?._type === 'mediaRowSection' ? (sec.items ?? []).find((i: any) => i._key === key) : sec
 }
-const secOfKey = (sections: any[], key: string) => sections.find((s: any) => s._key === key)
 
 /* The computer page as a phone shows it with Computer on: a 1200 wide window, drawn at the phone's width. */
 const WIDE_W = 1200
 const PHONE_H = 844
 
 export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, zoomOut, api, layout = null, free, picks: picksIn, onPicks, phone, zoomedIn, slot, beside, top, color, mainHeading, band}: CanvasProps) {
-  const {scroller, area} = useArea()
+  /* a row's heading or a picture's caption being typed carries what it says so far: the row makes room as it grows */
+  const {scroller, area, asked, setAsked, fresh, setFresh, typingField, setTypingField, rowTyping, setRowTyping, lastTap, hold, carried} = useCanvas<Pick & {poster?: boolean; video?: boolean}, RowTyping & {now?: string}>()
   const pageEl = useRef<HTMLDivElement>(null)
-  const [asked, setAsked] = useState<(Pick & {poster?: boolean; video?: boolean}) | null>(null) // the box the pictures are shown for
-  const [fresh, setFresh] = useState<string | null>(null) // the Button or Embed just placed: its first field takes the cursor
-  const [typingField, setTypingField] = useState(false)
   const [listOf, setListOf] = useState<string | null>(null) // the Mosaic or Gather whose pictures are shown
   const closePictures = useCallback(() => { setAsked(null); setListOf(null) }, [])
   const [ownPicks, setOwnPicks] = useState<Pick[]>([])
@@ -206,8 +202,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const [editing, setEditing] = useState<{rowKey: string; itemKey: string; para: string} | null>(null)
   /* what is being typed, not saved yet: the box grows with it and the page below moves down */
   const [typedBody, setTypedBody] = useState<{rowKey: string; itemKey: string | null; body: any[]} | null>(null)
-  /* a row's heading or a picture's caption being typed, and what it says so far: the row makes room as it grows */
-  const [rowTyping, setRowTyping] = useState<(RowTyping & {now?: string}) | null>(null)
   const [hover, setHover] = useState<Target | null>(null)
   const [asking, setAsking] = useState<Target | null>(null)
   const [rowAsk, setRowAsk] = useState<{rowKey: string; end: 'start' | 'end'; x: number; y: number} | null>(null) // the plus beside a row: a picture or words
@@ -227,8 +221,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   const sized = useMemo(() => !rowTyping ? measured : measured.map((s: any) => (s._key !== rowTyping.row ? s : rowTyping.item === null ? {...s, heading: rowTyping.now || s.heading || 'x'}
     : {...s, items: s.items.map((i: any) => (i._key === rowTyping.item ? {...i, caption: rowTyping.now || (captionWords(i.caption) ? i.caption : 'x')} : i))})), [measured, rowTyping])
   const stripLeft = useRef<Record<string, number>>({}) // how far each strip is scrolled sideways
-  const tap = useRef<{key: string; x: number; y: number; moved: boolean} | null>(null) // a finger down on a piece that is not picked
-  const lastTap = useRef<LastTap>(null)
   const emptyTapped = useRef<Pick | null>(null)
   const typed = useRef(false) // the press on empty page began while words were being typed
 
@@ -404,7 +396,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const it = r?.items[0]
     return it ? {x: Math.min(...r!.items.map((i) => i.x)), y: r!.y, w: it.w, pushed: lay.boxes.filter((b, i) => b.id !== boxOf(lay, key)?.id && b.y > base.boxes[i].y).map((b) => b.id!), lay} : null
   }
-  const hold = useHold()
   /* the piece out of its row, the page round it where it is */
   const lift = (rowKey: string, itemKey: string, whole?: boolean): Lift | null => {
     const u = room / 58, row = rowOf(rowKey), it = row?.items.find((i) => i.key === itemKey)
@@ -430,9 +421,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     carried.current?.()
     carried.current = carry(scroller.current!, e.pointerId, {move: (e) => latest.current.hear(e), up: (e) => latest.current.put(e), cancel: () => latest.current.drop()})
   }
-  /* stops following the hand (carry.ts) */
-  const carried = useRef<(() => void) | null>(null)
-  useEffect(() => () => carried.current?.(), [])
   const moveDrag = (e: {clientX: number; clientY: number}) => {
     const d = dragRef.current
     if (!d) return
@@ -729,12 +717,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const media = pickedRow.type === 'mediaRowSection' && (picture || video)
     const own = media ? itemOf(secOf(pickedRow.key), pickedItem.key) : null
     return <PickButtons
-      onCaption={own && (own.image?.asset || video) && !captionWords(own.caption) ? () => typeRow(null, pickedRow, pickedItem.key) : undefined}
-      onHeading={media && !secOf(pickedRow.key).heading ? () => typeRow(null, pickedRow, null) : undefined}
-      video={video ? {phone: onPhone, item: itemOf(secOf(pickedRow.key), pickedItem.key), onSet: (f, v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, f, v), onPoster: () => askPicture(pickedRow.key, pickedItem.key, true), onChange: () => askPicture(pickedRow.key, pickedItem.key, false, true)} : undefined}
+      {...rowButtons({row: media ? secOf(pickedRow.key) : null, caption: own, link: picture ? own : undefined, video: video ? own : undefined, phone: onPhone, self: api!.self,
+        type: (item) => typeRow(null, pickedRow, item), set: (item, f, v) => api!.onSetItem?.(pickedRow.key, item, f, v), shape: (f, v) => api!.onSetRow(pickedRow.key, f, v),
+        ask: (item, what) => askPicture(pickedRow.key, item, what === 'poster', what === 'video')})}
       onPicture={LIST_FIELD[pickedRow.type] ? () => setListOf(pickedRow.key) : (picture && pickedItem.kind === 'image') || home ? () => askPicture(pickedRow.key, pickedItem.key) : undefined}
-      link={own && picture && own._type === 'mediaImage' && own.image?.asset ? {of: pickedItem.key, value: own.linkTo?._ref, self: api!.self, onSet: (v) => api!.onSetItem?.(pickedRow.key, pickedItem.key, 'linkTo', v)} : undefined}
-      rowShape={media ? {of: pickedRow.key, layout: secOf(pickedRow.key).rowLayout, shape: secOf(pickedRow.key).cellShape, onSet: (f, v) => api!.onSetRow(pickedRow.key, f, v)} : undefined}
       onEdit={pickedRow.kind === 'block' && hasEdit(pickedRow.type) ? () => api!.onEditBlock(pickedRow.key) : undefined}
       settings={picture && <>
         <Group>
@@ -749,14 +735,12 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       keyboard={!!editing && onPhone && !beside}
       onRemove={!isOwnBlock(pickedRow.type) ? () => { setEditing(null); api!.onRemove(pickedRow.key, pickedRow.kind === 'pictures' ? pickedItem.key : null); setPicked(null) } : undefined} />
   })() : null
-  /* the keyboard must not cover the line being typed: scroll it into the part of the screen the keyboard leaves */
-  const kbPad = useKeepTyping(onPhone && !beside && (!!editing || !!rowTyping || !!line || typingField), scroller, () => caretLine() ?? pageEl.current?.querySelector<HTMLElement>('[contenteditable]') ?? scroller.current?.querySelector<HTMLElement>('[data-block-fields] :focus') ?? null, [editing?.rowKey, editing?.itemKey, editing?.para, rowTyping?.row, rowTyping?.item])
-
   return (
     <>
-    <div ref={scroller} data-canvas data-phone={phone} onPointerDownCapture={closePictures} style={{position: 'absolute', inset: 0, overflowX: phone === 'wide' && zoomedIn ? 'auto' : 'hidden', overflowY: 'auto', background: '#fff', paddingBottom: kbPad || (onPhone && asking ? 320 : undefined), boxSizing: 'border-box', overscrollBehavior: onPhone ? 'contain' : undefined}} onPointerDown={(e) => { if (e.target === e.currentTarget && live) clearAll() }}>
-      {top?.({width, scale, phoneView, onPhone, beside: !!beside, quiet, slot, away: picks.length > 0 || !!asking || !!rowAsk, src: (ref, w) => cdnSrc(ref, projectId, dataset, w), onTyping: setTypingField})}
-      <div data-page-wrap style={{position: 'relative', width: width * scale, height: pageH * scale, margin: onPhone ? '0 auto 140px' : top ? '0 auto 96px' : '24px auto 96px', background: '#fff'}}>
+    <CanvasFrame scroller={scroller} phone={phone} zoomedIn={zoomedIn} beside={beside} choosing={!!asking} actions={actions} slot={slot}
+      typing={!!editing || !!rowTyping || !!line || typingField} typingAt={[editing?.rowKey, editing?.itemKey, editing?.para, rowTyping?.row, rowTyping?.item]}
+      onPointerDownCapture={closePictures} onEmpty={() => { if (live) clearAll() }} wrap={{width: width * scale, height: pageH * scale}}
+      above={top?.({width, scale, phoneView, onPhone, beside: !!beside, quiet, slot, away: picks.length > 0 || !!asking || !!rowAsk, src: (ref, w) => cdnSrc(ref, projectId, dataset, w), onTyping: setTypingField})}>
         <div ref={pageEl} data-page data-moving={moving && gridOn ? '' : undefined} data-still={settledAt !== sizeKey ? '' : undefined} data-hover={live && !onPhone && !moving && !editing ? '' : undefined} style={pageStyle}>
           <style>{FEEL_CSS}</style>
           {/* the text lines are there only while a piece moves */}
@@ -877,10 +861,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           const at = underPiece(pickedItem.x * scale, (pickedRow.y + padOf(pickedRow) + (pickedItem.y ?? 0) + pickedItem.h) * scale, width * scale, !onPhone && !barAbove)
           return <PieceFields key={video ? pickedItem.key : pickedRow.key} piece={sec} video={video} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...at} focus={fresh === (video ? pickedItem.key : pickedRow.key)} onTyping={setTypingField} onPiece={(next) => { if (next._type !== pickedRow.type) setPicks([]); api.onSetBlock!(pickedRow.key, next) }} />
         })()}
-        {onPhone && actions && slot && createPortal(actions, slot)}
         {zoomOut && !onPhone && api && <button type="button" data-zoom-back aria-label="Zoom back in here" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); api.onZoomIn((e.clientY - b.top + (b.top - (scroller.current?.querySelector('[data-case-top]')?.getBoundingClientRect().top ?? b.top))) / scale, scroller.current) }} style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 90, margin: 0, padding: 0, border: 0, background: 'none', cursor: 'zoom-in'}} />}
-      </div>
-    </div>
+    </CanvasFrame>
     {listOf && api && secOf(listOf) && LIST_FIELD[secOf(listOf)._type] && <Pictures list={listFor(secOf(listOf))} phone={onPhone} onClose={closePictures} />}
     {asked && api && <Pictures now={(() => { const sec = secOf(asked.rowKey), it = isOwnBlock(sec?._type) ? sec : itemOf(sec, asked.itemKey); return (asked.poster ? it?.videoPoster : it?.image)?.asset?._ref })()} phone={onPhone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && secOf(asked.rowKey)?._type === 'mediaRowSection' ? (address) => api.onVideo?.(asked.rowKey, asked.itemKey, address) : undefined} onPick={(id) => (asked.poster ? api.onPoster?.(asked.rowKey, asked.itemKey, id) : isOwnBlock(secOf(asked.rowKey)?._type) ? api.onSetHome?.(asked.rowKey, 'image', newPicture(id)) : api.onImage(asked.rowKey, asked.itemKey, id))} />}
     </>

@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101757,
-    "why": "1 Jan 2027: the weekly Rooms backup and its test."
+    "max": 101940,
+    "why": "1 Jan 2027: E1, one canvas for pages and posts; most of the growth is test-pages-both."
   },
   "onePlace": {
     "field": {
@@ -92,12 +92,12 @@
       "studio/tools/pages/CaseTop.tsx": 9,
       "studio/tools/pages/DealsStrip.tsx": 5,
       "studio/tools/pages/HomeFace.tsx": 16,
-      "studio/tools/pages/PageCanvas.tsx": 21,
+      "studio/tools/pages/PageCanvas.tsx": 19,
       "studio/tools/pages/PageSettings.tsx": 5,
       "studio/tools/pages/PhoneChrome.tsx": 5,
       "studio/tools/pages/Pictures.tsx": 6,
       "studio/tools/pages/Plus.tsx": 3,
-      "studio/tools/pages/PostCanvas.tsx": 12,
+      "studio/tools/pages/PostCanvas.tsx": 10,
       "studio/tools/pages/PostSettings.tsx": 2,
       "studio/tools/pages/PostsFace.tsx": 3,
       "studio/tools/pages/RowShape.tsx": 1,

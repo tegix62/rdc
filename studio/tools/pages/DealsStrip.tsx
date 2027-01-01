@@ -7,7 +7,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {dealMini} from '../../../src/lib/builder/deals'
 import type {Layout} from '../../../src/lib/layout/types'
-import {COLOR, NAVY} from '../look'
+import {COLOR, NAVY, GUIDE} from '../look'
 
 export type DealShot = {sections: any[]; layout: Layout | null}
 
@@ -47,7 +47,7 @@ export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, lattic
     const flat = Math.max(0.15, Math.min(1, tall / Math.max(...m.minis.map((q) => q.y + q.h))))
     return (
       <button key={n ?? 'rows'} type="button" data-deal={n === null ? undefined : n - 1} data-deal-rows={n === null ? '' : undefined} data-deal-current={on || undefined} aria-label={n === null ? 'Use the rows' : `Shuffle ${n}`} aria-pressed={on} onClick={pick}
-        style={{position: 'relative', display: 'block', flex: '0 0 auto', padding: 0, margin: 0, background: COLOR.white, border: `2px solid ${on ? NAVY : COLOR.guide}`, borderRadius: 0, boxSizing: 'border-box', width: 64, height: tall + 4, cursor: 'pointer'}}>
+        style={{position: 'relative', display: 'block', flex: '0 0 auto', padding: 0, margin: 0, background: COLOR.white, border: `2px solid ${on ? NAVY : GUIDE}`, borderRadius: 0, boxSizing: 'border-box', width: 64, height: tall + 4, cursor: 'pointer'}}>
         <span style={{position: 'relative', display: 'block', width: 60, height: tall, background: COLOR.white, overflow: 'hidden'}}>
           {m.minis.map((q, k) => <span key={k} style={{position: 'absolute', left: q.x, top: q.y * flat, width: q.w, height: Math.max(1, q.h * flat - (flat < 1 ? 1 : 0)), background: q.color}} />)}
         </span>

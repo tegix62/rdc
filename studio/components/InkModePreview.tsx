@@ -1,6 +1,5 @@
 import {useCallback} from 'react'
 import {set, useFormValue, type StringInputProps} from 'sanity'
-import {COLOR} from '../tools/look'
 
 /*
   A live preview for the "Print mode treatment" field.
@@ -123,7 +122,7 @@ export function InkModePreview(props: StringInputProps) {
               // selecting does not resize the button and shuffle the row.
               border: `2px solid ${selected ? '#101112' : 'transparent'}`,
               borderRadius: 3,
-              color: selected ? COLOR.white : 'inherit',
+              color: selected ? '#fff' : 'inherit',
             }}
           >
             <span

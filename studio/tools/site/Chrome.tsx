@@ -16,7 +16,7 @@ import {Words} from './Words'
 import {Item} from './Item'
 import {SiteDraw} from './SiteDraw'
 import {addItem, caseStudies, listOf, setField, setItem, type Ctl} from './ctl'
-import {COLOR} from '../look'
+import {COLOR, FAINT} from '../look'
 
 /** an address outside: the social links and the form elsewhere are kept as web addresses (the schema's url) */
 export const webAddress = (v: string): string | null => { const to = buttonLink(v); return to && /^https?:/i.test(to) ? to : null }
@@ -108,7 +108,7 @@ export function Footer({ctl}: {ctl: Ctl}) {
           ? <div className="wrap site-footer__blurb"><Words label="Footer line" value={ctl.s.footerText} typing={line} onTyping={setLine} onSave={(v) => setField(ctl, 's', 'footerText', v)} /></div>
           : (
             <div className="wrap" style={{paddingBottom: 16}}>
-              <button type="button" data-rfocus data-empty="footerText" aria-label="Add a line" title="Add a line" onClick={() => setLine(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: 'min(100%, 28ch)', height: 44, padding: 0, background: 'none', border: `2px dashed ${COLOR.faint}`, color: COLOR.navy, cursor: 'pointer'}}><Icon name="text" size={20} /></button>
+              <button type="button" data-rfocus data-empty="footerText" aria-label="Add a line" title="Add a line" onClick={() => setLine(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: 'min(100%, 28ch)', height: 44, padding: 0, background: 'none', border: `2px dashed ${FAINT}`, color: COLOR.navy, cursor: 'pointer'}}><Icon name="text" size={20} /></button>
             </div>
           )}
         <div className="wrap site-footer__tray">

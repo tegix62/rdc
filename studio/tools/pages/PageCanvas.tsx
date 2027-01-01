@@ -59,11 +59,11 @@ import {baselinePhase, BASELINE_STEP, columnLines, squaresPath} from './gridLine
 export type {GridId} from './gridLines'
 
 import type {GridId} from './gridLines'
-import {COLOR, INK, NAVY} from '../look'
+import {COLOR, INK, NAVY, GUIDE} from '../look'
 import {readableOn} from '../../../src/lib/color'
 export type Pick = {rowKey: string; itemKey: string}
-const GRID_BLUE = COLOR.faint
-const BASE_BLUE = COLOR.guide
+const GRID_BLUE = FAINT
+const BASE_BLUE = GUIDE
 const PAD = 12 // round words being typed in: where they are taken hold of to move, nothing drawn
 const SIDE = 48 // never wider than the area less 48px each side
 const MAX_PAGE = 1512
@@ -802,7 +802,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       {/* while its words are typed in, a text moves by the edge of its box */}
                       {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, top: boxOfWords(r, it).top - PAD, height: boxOfWords(r, it).height + 2 * PAD, zIndex: -1, cursor: 'grab'}} />}
                       {face(r, it, sec)}
-                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? COLOR.guide : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
+                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? GUIDE : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
                     {/* under its picture, as the site draws it, and goes with it while it is dragged */}
                     {(caption || typingCaption) && <div data-caption={it.key} {...(!typingCaption && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, it.key)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: live && !drag?.moved ? 'auto' : 'none', cursor: live && !quiet ? 'text' : undefined, font: '400 16px/24px "Gothic A1", sans-serif', color: r.panel === 'dark' ? `color-mix(in srgb, ${COLOR.white} 70%, ${INK})` : '#666666', background: r.panel === 'dark' ? INK : r.panel === 'light' ? COLOR.gray : tint?.page ?? COLOR.white, overflowWrap: 'break-word'}}>

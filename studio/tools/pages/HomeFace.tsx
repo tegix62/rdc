@@ -15,7 +15,7 @@ import {WorkPicker} from '../WorkPicker'
 import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {composeParagraph} from '../../../src/lib/compose/paragraph'
 import {hyphenateSync} from 'hyphen/en-us'
-import {COLOR, INK, NAVY} from '../look'
+import {COLOR, INK, NAVY, FAINT} from '../look'
 
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
@@ -60,7 +60,7 @@ function Line({name, value, say, on, style, onDone, compose}: {/** set as the si
     look={{...style, minHeight: value ? '1em' : tall.current || '1em', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}}
     onStop={() => onDone(null)} onDone={(body) => onDone(plainText(body).replace(/\s+/g, ' ').trim())} />
   /* its own element for each text and width: the composer changes what is in it, which React must not then reuse */
-  return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: COLOR.faint})}}>{value || say}</div>
+  return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: FAINT})}}>{value || say}</div>
 }
 
 const button = (words: string, line = false): ReactNode => (
@@ -109,7 +109,7 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
       <div style={{display: 'grid', gap: 3, gridTemplateColumns: phone ? 'minmax(0, 1fr)' : `repeat(${shown.length}, minmax(0, 1fr))`, marginTop: 16}}>
         {shown.map((w) => <div key={w._id} data-home-tile={w._id} style={{position: 'relative', aspectRatio: '4 / 3', overflow: 'hidden', background: COLOR.gray}}>{img(src(w.ref, 800), {width: '100%', height: '100%', objectFit: 'cover'})}<span style={{position: 'absolute', left: 0, bottom: 0, padding: '8px 12px', background: COLOR.white, color: NAVY, font: `700 13px/16px ${HEAD}`, letterSpacing: '0.06em', textTransform: 'uppercase'}}>{w.title}</span></div>)}
       </div>
-    ) : <div data-home-empty style={{height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: `2px dashed ${COLOR.faint}`, boxSizing: 'border-box', color: NAVY, font: `400 15px ${BODY}`}}>Case studies</div>
+    ) : <div data-home-empty style={{height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, border: `2px dashed ${FAINT}`, boxSizing: 'border-box', color: NAVY, font: `400 15px ${BODY}`}}>Case studies</div>
   } else if (item._type === 'homeWorkSection') {
     const projects = [...picked, ...work.filter((w) => w.own && !picked.includes(w._id)).map((w) => w._id)]
     const pieces = projects.flatMap((id) => { const all = work.filter((w) => w.project === id); return [...all.filter((w) => w.own), ...all.filter((w) => !w.own).slice(0, PER)] })

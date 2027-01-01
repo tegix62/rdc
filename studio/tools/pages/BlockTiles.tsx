@@ -9,9 +9,9 @@ import {gatherLayout} from '../../../src/lib/gather'
 import {gatherPiece, pieceImage} from '../../../src/lib/gatherPiece'
 import {hotspotPosition, imageDimensions} from '../../../src/lib/assetSize'
 import {Plus} from './Plus'
-import {COLOR, NAVY} from '../look'
+import {COLOR, NAVY, GUIDE} from '../look'
 
-const BASE_BLUE = COLOR.guide
+const BASE_BLUE = GUIDE
 
 /** The two blocks that hold a list of pictures, and the field it is in. */
 export const LIST_FIELD: Record<string, 'tiles' | 'pieces'> = {gridSection: 'tiles', gatherSection: 'pieces'}

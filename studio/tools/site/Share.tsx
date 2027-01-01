@@ -5,14 +5,14 @@
 import {DEFAULT_SITE_NAME} from '../../../src/lib/meta'
 import {Icon} from '../icons'
 import {Field} from '../pages/BlockFace'
-import {COLOR, INK, LABEL, NAVY} from '../look'
+import {COLOR, INK, LABEL, NAVY, FAINT} from '../look'
 import {Words} from './Words'
 import {setField, type Ctl} from './ctl'
 
 const HOST = 'rumeaudesign.co'
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
-const DASHED = {background: 'none', border: `2px dashed ${COLOR.faint}`, color: NAVY} as const
+const DASHED = {background: 'none', border: `2px dashed ${FAINT}`, color: NAVY} as const
 const PLAIN_FIELDS: [string, string][] = [['founderName', 'Founder'], ['founderRole', 'Role'], ['locality', 'Town or state'], ['areaServed', 'Area served'], ['metaPixelId', 'Meta pixel']]
 const digits = (v: string) => (v.trim() && !/^\d{8,20}$/.test(v.trim()) ? 'Just the digits' : null)
 

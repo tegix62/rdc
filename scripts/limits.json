@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 102969,
-    "why": "1 Jan 2027: the Rooms rebuild and its tests, plus E6 (one picker, WorkPicker, with search; three replaced)."
+    "max": 102943,
+    "why": "1 Jan 2027: E9 (one block list for Rooms) and E11 (colors by name)."
   },
   "onePlace": {
     "field": {
@@ -60,9 +60,10 @@
       "studio/tools/site/Share.tsx": 2
     },
     "color": {
-      "studio/components/InkModePreview.tsx": 3,
+      "studio/components/InkModePreview.tsx": 4,
+      "studio/components/StudioLook.tsx": 3,
       "studio/components/VideoPosterPicker.tsx": 1,
-      "studio/components/VideoUpload.tsx": 17,
+      "studio/components/VideoUpload.tsx": 18,
       "studio/components/rowEditor/RowMiniature.tsx": 5,
       "studio/components/rowEditor/RowThumb.tsx": 3,
       "studio/lib/roomsWatermark.ts": 3,

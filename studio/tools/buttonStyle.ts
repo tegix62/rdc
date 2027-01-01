@@ -5,7 +5,7 @@
   the 4px bar); confirm is the second tap of a removal. What is chosen looks the same everywhere (SELECTED).
 */
 import type {CSSProperties} from 'react'
-import {COLOR, FONT} from './look.ts'
+import {COLOR, FAINT, FONT} from './look.ts'
 
 export type Variant = 'primary' | 'quiet'
 export type BtnState = 'rest' | 'pressed' | 'disabled' | 'busy' | 'confirm'
@@ -13,7 +13,7 @@ export type BtnState = 'rest' | 'pressed' | 'disabled' | 'busy' | 'confirm'
 /** a finger's height */
 export const FINGER = 44
 /** the words and icon of a button that does nothing now */
-export const FAINT = COLOR.faint
+export {FAINT}
 
 /** what is chosen, in both tools: a navy line under it, and bold. Never a box, never colour alone. */
 const LINE = `inset 0 -3px 0 ${COLOR.navy}`

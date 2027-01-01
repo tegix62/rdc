@@ -19,7 +19,7 @@ import type {LabelKey} from '../../../src/lib/rooms/deckData'
 import type {Ctx} from '../../../src/lib/rooms/deck/render'
 import type {DeckUpdate, Page} from '../../../src/lib/rooms/deck/types'
 import {isNarrow} from './narrow'
-import {COLOR} from '../look'
+import {COLOR, GUIDE} from '../look'
 
 export type WordsAt = 'words' | 'next' | `note:${string}:heading` | `note:${string}:text`
   | `title:${string}` | `word:${string}:${LabelKey}` | `question:${number}` | `file:${number}`
@@ -295,7 +295,7 @@ export function useTypeOnPreview(words: PreviewWords | undefined, frame: {curren
 
   const editor = typing && createPortal(
     <TypeWords key={typing.n} plain line={typing.line} body={plainBody(typing.text)} at={`p${plainBody(typing.text).length - 1}`}
-      look={{position: 'relative', zIndex: 6, minHeight: '1em', background: typing.ground, outline: `1.5px solid ${dark(typing.ground) ? COLOR.guide : COLOR.navy}`}}
+      look={{position: 'relative', zIndex: 6, minHeight: '1em', background: typing.ground, outline: `1.5px solid ${dark(typing.ground) ? GUIDE : COLOR.navy}`}}
       onType={(body) => {
         api.current?.type(typing.at, putSlice(typing.before, typing.after, plainText(body)))
         const box = typing.host.firstElementChild as HTMLElement | null

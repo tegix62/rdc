@@ -1,6 +1,6 @@
 /* PAGES: the plus on the strips and the empty places. Drawn, not typed: two bars, navy unless the page's colour needs white, 2px, square ends, 16px across. */
 import type {CSSProperties, MouseEvent} from 'react'
-import {COLOR, NAVY} from '../look'
+import {COLOR, NAVY, FAINT} from '../look'
 import {afterPress} from './PhoneChrome'
 
 export function Plus({color = NAVY}: {color?: string}) {
@@ -14,7 +14,7 @@ export function Plus({color = NAVY}: {color?: string}) {
 
 const middle: CSSProperties = {display: 'flex', alignItems: 'center', justifyContent: 'center'}
 /** Where a piece can go: a dashed box. */
-export const dashed = (color: string = COLOR.faint) => `2px dashed ${color}`
+export const dashed = (color: string = FAINT) => `2px dashed ${color}`
 
 /** A plus that is pressed, on a spot of a finger's size (`hole`: the white it clears round its two bars). `bar`: the long dashed one at the end. */
 export function PlusButton({kind, label = 'Place here', open, onPress, style, hole, bar}: {kind: 'gap' | 'row' | 'end'; label?: string; open: boolean; onPress: (e: MouseEvent<HTMLElement>) => void; style: CSSProperties; hole: CSSProperties; bar?: boolean}) {

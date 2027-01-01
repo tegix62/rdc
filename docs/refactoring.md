@@ -161,9 +161,10 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
 - [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`; it draws a row its own way on a computer and on a
   phone, as before. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
-- [x] E11 (1 Jan) Every hand-written copy of a shared color in the Studio now takes its name from `look.ts` (249 places
-  written by hand, now 72). Same values, nothing looks different. Added there: `faint` (light navy) and `guide`. What is
-  left are one-off colors: the drawing of the site's own page, the video upload in the old form, the watermark.
+- [x] E11 (1 Jan) Every hand-written copy of a shared color in the Studio's tools now takes its name from `look.ts` (250
+  places written by hand in the Studio, now 77). Same values, nothing looks different. Added there, beside the palette:
+  `FAINT` (light navy) and `GUIDE`. What is left are one-off colors (the drawing of the site's own page, the watermark)
+  and `studio/components`, which belongs to the old form and its look.
 - [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
   differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
   but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?

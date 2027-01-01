@@ -9,10 +9,6 @@ export const COLOR = {
   gray: '#f4f4f4',
   white: '#ffffff',
   alert: '#a31515',
-  /** light navy: what does nothing now, and guide lines (docs/ui-rules.md) */
-  faint: '#8fa5e6',
-  /** paler still: lines drawn over a dark panel or under pictures */
-  guide: '#c3cde8',
 } as const
 
 export const FONT = {
@@ -22,6 +18,12 @@ export const FONT = {
 
 /** The name over a field or a choice, in both tools: ink, for navy is what can be pressed. */
 export const LABEL = {fontFamily: FONT.head, fontSize: 13, fontWeight: 600, lineHeight: '18px', color: COLOR.ink} as const
+
+/* Beside the palette, not in it: words are never in these (docs/ui-rules.md). */
+/** light navy: what does nothing now, and guide lines */
+export const FAINT = '#8fa5e6'
+/** paler still: lines drawn over a dark panel or under pictures */
+export const GUIDE = '#c3cde8'
 
 /* the ones a style line names most */
 export const NAVY = COLOR.navy

@@ -20,7 +20,7 @@ import {newPicture} from '../../../src/lib/builder/edit'
 import {Plus} from './Plus'
 import {PostSettings} from './PostSettings'
 import {useKeyboard} from './PhoneChrome'
-import {ALERT, COLOR, FIELD, INK, LABEL as NAME, NAVY} from '../look'
+import {ALERT, COLOR, FIELD, INK, LABEL as NAME, NAVY, FAINT} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -151,7 +151,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
       {listed && <>
         <div style={FIELD_LABEL}>{pictureName}</div>
-        <button type="button" data-listed-picture={PICTURE} aria-label={pictureName} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: study && picture ? COLOR.gray : COLOR.white, border: picture ? 0 : `2px dashed ${COLOR.faint}`, borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+        <button type="button" data-listed-picture={PICTURE} aria-label={pictureName} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: study && picture ? COLOR.gray : COLOR.white, border: picture ? 0 : `2px dashed ${FAINT}`, borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
           {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: study ? 'contain' : 'cover'}} /> : <Plus />}
         </button>
         {study && <Choices label="How it sits" field="tileTreatment" value={doc.tileTreatment} options={SITS} onPick={(v) => write({tileTreatment: doc.tileTreatment === v ? undefined : v})} />}

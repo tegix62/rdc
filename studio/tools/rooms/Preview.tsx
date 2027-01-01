@@ -17,7 +17,7 @@ import {useDrag} from '../useDrag'
 import {freeSpace} from './spaceKey'
 import {HOLD_MS, TAP_PX} from '../pages/hold'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
-import {COLOR} from '../look'
+import {COLOR, FAINT} from '../look'
 
 const TOKENS = `:root{--color-navy:${COLOR.navy};--color-navy-dark:${COLOR.navyDark};--color-white:${COLOR.white};--color-gray-light:${COLOR.gray};--color-gray:#666;--color-border:#e5e5e5;--color-ink:${COLOR.ink};
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
@@ -105,7 +105,7 @@ const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('in
 function columnsCss(name: LatticeName | undefined): string {
   const cols = LATTICES[name ?? 'six'].cols
   const edges = [...new Set(cols.flatMap((c) => [M + c.s, M + c.s + c.w]))].sort((a, b) => a - b)
-  const line = (e: number) => `linear-gradient(to right,transparent calc(${e}*100%/62),${COLOR.faint} calc(${e}*100%/62),${COLOR.faint} calc(${e}*100%/62 + 1px),transparent calc(${e}*100%/62 + 1px))`
+  const line = (e: number) => `linear-gradient(to right,transparent calc(${e}*100%/62),${FAINT} calc(${e}*100%/62),${FAINT} calc(${e}*100%/62 + 1px),transparent calc(${e}*100%/62 + 1px))`
   return `.lines .fr{background-image:${edges.map(line).join(',')},repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}`
 }
 

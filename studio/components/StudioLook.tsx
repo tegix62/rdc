@@ -2,7 +2,6 @@ import {useMemo} from 'react'
 import type {LayoutProps} from 'sanity'
 import {ThemeProvider, useRootTheme} from '@sanity/ui'
 import {createGlobalStyle} from 'styled-components'
-import {COLOR} from '../tools/look'
 
 /*
   TIGHTER SPACING (Chris: "the designs use a lot of margins/padding where
@@ -49,11 +48,11 @@ const HouseStyle = createGlobalStyle`
     publish (or publishing blocked): pale and outlined, no heavy edge.
   */
   [data-testid="action-publish"]:not([data-ui="MenuItem"]):not([data-disabled="true"]):not(:disabled) {
-    background: ${COLOR.navy} !important;
-    box-shadow: inset 0 -3px 0 ${COLOR.navyDark} !important;
+    background: #002885 !important;
+    box-shadow: inset 0 -3px 0 #001c5e !important;
   }
   [data-testid="action-publish"]:not([data-ui="MenuItem"]):not([data-disabled="true"]):not(:disabled) * {
-    color: ${COLOR.white} !important;
+    color: #ffffff !important;
   }
   [data-testid="action-publish"]:not([data-ui="MenuItem"])[data-disabled="true"],
   [data-testid="action-publish"]:not([data-ui="MenuItem"]):disabled {

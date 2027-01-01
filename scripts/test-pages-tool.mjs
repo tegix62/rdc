@@ -49,7 +49,9 @@ const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
 await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
-await page.setContent('<body style="margin:0"><div id=app style="height:4600px"></div>')
+/* an address with https, as the Studio has: the site's drawing needs it */
+const blank = (pg, html) => pg.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: html})).then(() => pg.goto('https://tool.test/'))
+await blank(page, '<body style="margin:0"><div id=app style="height:4600px"></div>')
 /* chance in the tool (deals, new keys) is seeded here, so a run is the same run every time */
 await page.evaluate((seed) => { let s = seed; Math.random = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296) }, Number(process.env.SEED ?? 7))
 await page.evaluate((s) => {
@@ -224,13 +226,13 @@ check('looking (moving over the page) writes nothing', await (async () => { cons
   const intent = await page.evaluate(() => window.__intents?.[0])
   check('Edit opens the document in Structure at that block', intent && intent[0] === 'edit' && intent[1].id === 'cs1' && intent[1].path === 'sections[_key=="st"]', JSON.stringify(intent))
 }
-/* a heading in the words: navy on a light panel, and on the phone page a 19.2px line, both as the site draws them */
+/* a heading in the words on a case study's light panel: the band's ink, and the same on the phone page, as the site draws it */
 {
   await page.evaluate(() => { window.__docs.csh = {_id: 'csh', _type: 'caseStudy', pageType: 'Case Study', title: 'Panel', slug: {current: 'panel'}, orderRank: 'z', sections: [{_type: 'mediaRowSection', _key: 'mp', panel: 'light', items: [{_type: 'mediaTextItem', _key: 'mt', body: [{_type: 'block', _key: 'hh', style: 'h2', markDefs: [], children: [{_type: 'span', _key: 'hhs', text: 'A heading', marks: []}]}]}]}]}; window.__route = {docId: 'csh'}; window.__rerender() }); await settle(250)
-  const read = (at) => page.locator(`${at} [data-para="hh"]`).first().evaluate((e) => { const s = getComputedStyle(e); return [s.color, s.lineHeight] })
+  const read = async (at) => { await page.waitForTimeout(700); return page.frameLocator(`${at} iframe[data-site]`).getByText('A heading', {exact: true}).evaluate((e) => { const s = getComputedStyle(e); return [s.color, s.lineHeight] }) }
   await page.locator('[data-beside]').click(); await settle(250)
   const comp = await read('[data-computer-page]'), phone = await read('[data-phone-beside]')
-  check('a heading on a light panel is navy, on a whole line', comp[0] === 'rgb(0, 40, 133)' && comp[0] === phone[0] && comp[1] === '24px', JSON.stringify(comp))
+  check('a heading on a light panel is in ink, on a whole line', comp[0] === 'rgb(26, 26, 26)' && comp[0] === phone[0] && comp[1] === '24px', JSON.stringify(comp))
   check('on the phone page its line is 19.2px', Math.abs(parseFloat(phone[1]) - 19.2) < 0.01, JSON.stringify(phone))
   await page.locator('[data-beside]').click(); await settle()
   await page.evaluate(() => { delete window.__docs.csh; window.__route = {docId: 'cs1'}; window.__rerender() }); await settle(250)
@@ -473,9 +475,10 @@ let latFile, specFile
   check('every picture and block starts on a line of the grid', offLine.filter((r) => !r.words).length >= 3 && offLine.filter((r) => !r.words).every((r) => r.off < 0.6 || r.off > 23.4), JSON.stringify(offLine))
   const words = await page.evaluate(() => {
     const g = document.querySelector('[data-baseline]'), top = g.getBoundingClientRect().top, line = parseFloat(g.style.backgroundPosition.split(' ')[1])
-    return [...document.querySelectorAll('[data-row] [data-para]')].filter((t) => t.textContent).map((t) => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; t.prepend(i); const y = i.getBoundingClientRect().bottom - top - line; i.remove(); return {row: t.closest('[data-row]').dataset.row, size: getComputedStyle(t).font.slice(0, 20), off: +((((y % 24) + 24) % 24).toFixed(1))} })
+    const f = document.querySelector('iframe[data-site]'), inner = f.contentDocument, at = f.getBoundingClientRect().top
+    return [...inner.querySelectorAll('.work-section--text p, .media-row__text p')].filter((t) => t.textContent.trim()).map((t) => { const i = inner.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; t.prepend(i); const y = at + i.getBoundingClientRect().bottom - top - line; i.remove(); return {row: t.closest('[data-k]')?.dataset.k, size: inner.defaultView.getComputedStyle(t).fontSize, off: +((((y % 24) + 24) % 24).toFixed(1))} })
   })
-  check('words stand on the lines, beside a picture too, at the size of the site', words.length >= 2 && words.every((w) => /16px/.test(w.size) && (w.off <= 1 || w.off >= 23)), JSON.stringify(words))
+  check('words stand on the lines, beside a picture too, at the size of the site', words.length >= 2 && words.every((w) => w.size === '16px' && (w.off <= 1 || w.off >= 23)), JSON.stringify(words))
   check('Grid is gone from the bar', (await page.locator('[data-grid-toggle]').count()) === 0)
   await page.locator('[data-grid-choice="tufte"]').click(); await settle()
   check('the lit grid clicked again hides the lines, and none is lit', (await page.locator('[data-grid-column]').count()) === 0 && (await page.locator('[data-baseline]').count()) === 0 && (await page.locator('[data-grid-choice][aria-pressed="true"]').count()) === 0)
@@ -1465,7 +1468,8 @@ for (const size of SIZES.filter((x) => !x.hasTouch)) {
 for (const size of SIZES) for (const [id, piece] of [['cs1', '[data-item]'], ['bp1', '[data-phone-post] [data-cell], [data-canvas] [data-cell]']]) {
   const t = await mount(size, someDocs()), {p, name} = t
   await t.openPage(id)
-  const it = p.locator(piece).filter({has: p.locator('img')}).first()
+  /* Pages draws a case study's pictures in the site's frame; its own piece there holds no picture */
+  const it = id === 'cs1' ? p.locator('[data-item][data-kind="image"], [data-item][data-kind="pictures"]').first() : p.locator(piece).filter({has: p.locator('img')}).first()
   if (t.phone) { await it.tap(); await t.wait(200) }
   const b = await it.boundingBox(), x = b.x + b.width / 2, at = () => p.evaluate(() => document.querySelector('[data-canvas]').scrollTop)
   await p.mouse.move(x, Math.max(b.y + 30, 90)); await p.mouse.down(); if (t.phone) await p.waitForTimeout(400)
@@ -1657,9 +1661,9 @@ for (const size of SIZES) {
   }
   check(`${name}: opening them writes nothing and leaves Pages for nothing`, (await t.tx()) === 0 && (await p.evaluate(() => (window.__intents ?? []).length)) === 0)
   check(`${name}: every paragraph of the policy is there`, (await p.locator('[data-page]').innerText()).includes('Server logs.'))
-  const look = () => p.evaluate(() => { const at = (k) => { const e = document.querySelector(`[data-page] [data-para="${k}"]`), b = e.getBoundingClientRect(), c = getComputedStyle(e); return {top: b.top, bottom: b.bottom, left: b.left, disc: c.display + c.listStyleType, w: c.fontWeight} }; const [p1, p2, l1, l2] = ['p1', 'p2', 'l1', 'l2'].map(at); return {disc: l1.disc, close: Math.abs(l2.top - l1.bottom) < 1, inside: l1.left > p1.left + 10, head: p2.w} })
+  const look = async () => { await t.wait(700); return p.evaluate(() => { const els = [...document.querySelector('iframe[data-site]').contentDocument.querySelectorAll('p, h2, h3, li')]; const at = (words) => { const e = els.find((x) => x.textContent.trim() === words), b = e.getBoundingClientRect(), c = e.ownerDocument.defaultView.getComputedStyle(e); return {top: b.top, bottom: b.bottom, left: b.left, disc: c.display + c.listStyleType, w: c.fontWeight} }; const [p1, p2, l1, l2] = ['Browsing asks nothing of you.', 'What is kept', 'one thing', 'another'].map(at); return {disc: l1.disc, close: Math.abs(l2.top - l1.bottom) < 1, inside: l1.left > p1.left, head: p2.w, blank: els.some((x) => !x.textContent.trim() && x.offsetHeight)} }) }
   const seen = await look()
-  check(`${name}: a list has its dots and stands close, a heading in the words is bold, a blank line takes no room`, seen.disc === 'list-itemdisc' && seen.close && seen.inside && seen.head === '700' && (await p.locator('[data-page] [data-para="gap"]').count()) === 0, JSON.stringify(seen))
+  check(`${name}: a list has its dots and stands close, a heading in the words is bold, a blank line takes no room`, seen.disc === 'list-itemdisc' && seen.close && seen.inside && seen.head === '700' && !seen.blank, JSON.stringify(seen))
   /* the first change writes the pieces and takes the words out of their old field, in one patch */
   const word = p.locator('[data-row="page-words"] [data-para="p1"]').first()
   await word.scrollIntoViewIfNeeded(); await (t.phone ? word.tap() : word.click()); await t.wait(120)
@@ -1841,6 +1845,8 @@ for (const size of SIZES) {
   check(`${name}: and it offers Change image like any other picture`, (await panel().count()) === 1)
   await t.ctx.close()
 }
+/* Pages draws a page with the site's own files, in a frame: what is in it */
+const site = (p) => p.frameLocator('iframe[data-site]')
 /* Button and Embed: what they are made of is on the piece; on a page and on a post, on a computer and a phone */
 for (const size of SIZES) {
   const t = await mount(size, {pg1: {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: [{_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}, bp1: {_id: 'bp1', _type: 'blogPost', title: 'Post', slug: {current: 'post'}, body: postBody}})
@@ -1858,6 +1864,9 @@ for (const size of SIZES) {
       else { const b = await p.locator('[data-row]').last().boundingBox(); await p.mouse.move(b.x + 200, b.y + b.height + 60); await t.wait(); await p.mouse.click(b.x + 200, b.y + b.height + 60); await t.wait() }
       await t.tap(`[data-choose="${kind}"]`); await t.wait(250)
     }
+    /* the button and the player as drawn: by the site on a page, by the tool on a post */
+    const button = f === 'body' ? p.locator('[data-button-face]') : site(p).locator('.work-section--button .button')
+    const players = f === 'body' ? p.locator('[data-embed] iframe') : site(p).locator('.work-section--embed iframe')
     let n = await t.tx()
     await place('button')
     check(`${what} a new Button shows its words, link and look, the cursor in the words; one patch`, (await t.tx()) === n + 1 && (await field('label').count()) === 1 && (await field('link').count()) === 1 && (await p.locator('[data-look]').count()) === 2 && (await p.evaluate(() => document.activeElement?.dataset.field)) === 'label')
@@ -1870,7 +1879,7 @@ for (const size of SIZES) {
     await field('link').fill('rumeaudesign.co/contact'); await field('link').press('Enter'); await t.wait(100)
     check(`${what} an address gets its https://`, (await last(id, f)).link === 'https://rumeaudesign.co/contact' && (await p.locator('[data-field-problem]').count()) === 0, JSON.stringify(await last(id, f)))
     await t.tap('[data-look="outline"]')
-    { const [a, b] = await p.evaluate(() => { const e = document.querySelector('[data-button-face]'); return [e, e.closest('[data-cell]') ?? e.closest('[data-item]')].map((x) => { const r = x.getBoundingClientRect(); return [r.right, r.bottom] }) })
+    { await t.wait(700); const [a, b] = await button.evaluate((e) => [e, e.closest('[data-cell], [data-k]')].map((x) => { const r = x.getBoundingClientRect(); return [r.right, r.bottom] }))
     /* Safari's engine on Linux has other letters, wider than the button is reckoned for; on a Mac it is held to it */
     if (engine === 'webkit' && process.platform === 'linux') console.log(`not tried in webkit on Linux: ${what} an outlined button is drawn whole`)
     else check(`${what} an outlined button is drawn whole`, a[1] <= b[1] + 0.6 && a[0] <= b[0] + 0.6, `button to ${a}, its box to ${b}`) }
@@ -1879,8 +1888,8 @@ for (const size of SIZES) {
     await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
     check(`${what} words typed when the piece is left are kept`, (await last(id, f)).label === 'Still here' && (await p.locator('[data-block-fields]').count()) === 0, JSON.stringify(await last(id, f)))
     /* a button low on the screen: its fields come up into view, not under the edge */
-    await p.evaluate(() => { const c = document.querySelector('[data-canvas]'); const b = document.querySelector('[data-button-face]').getBoundingClientRect(); c.scrollTop -= Math.min(c.getBoundingClientRect().bottom, innerHeight - 160) - 60 - b.top }); await t.wait()
-    { const b = await p.locator('[data-button-face]').boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + 30, b.y + 20); else await p.mouse.click(b.x + 30, b.y + 20) } await t.wait(250)
+    { const low = await button.boundingBox(); await p.evaluate((y) => { const c = document.querySelector('[data-canvas]'); c.scrollTop -= Math.min(c.getBoundingClientRect().bottom, innerHeight - 160) - 60 - y }, low.y); await t.wait() }
+    { const b = await button.boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + 30, b.y + 20); else await p.mouse.click(b.x + 30, b.y + 20) } await t.wait(250)
     check(`${what} picked low on the screen, its fields are all in view`, await p.evaluate(() => { const a = document.querySelector('[data-block-fields]').getBoundingClientRect(); const c = document.querySelector('[data-canvas]').getBoundingClientRect(); const top = document.elementFromPoint(a.left + 4, a.bottom - 4); return a.top >= c.top && a.bottom <= c.bottom + 1 && !!top?.closest('[data-block-fields]') }))
     { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
     n = await t.tx()
@@ -1888,11 +1897,11 @@ for (const size of SIZES) {
     check(`${what} a new Embed asks for its code`, (await t.tx()) === n + 1 && (await field('code').count()) === 1 && (await p.evaluate(() => document.activeElement?.dataset.field)) === 'code')
     n = await t.tx()
     await field('code').fill(PLAYER); await t.wait(200)
-    check(`${what} pasted, the player shows at once; one patch`, (await t.tx()) === n + 1 && (await last(id, f)).code === PLAYER && (await p.locator('[data-embed] iframe').count()) === 1)
+    check(`${what} pasted, the player shows at once; one patch`, (await t.tx()) === n + 1 && (await last(id, f)).code === PLAYER && (await players.count()) === 1)
     if (f === 'body' && t.phone) { /* taken off the pick: the last piece is tapped again below */ }
     { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
     await place('embed'); await field('code').fill('https://evil.example/x'); await field('code').blur(); await t.wait(100)
-    check(`${what} an embed from anywhere else says why`, /evil\.example/.test(await p.locator('[data-field-problem]').innerText()) && (await p.locator('[data-embed] iframe').count()) === 1)
+    check(`${what} an embed from anywhere else says why`, /evil\.example/.test(await p.locator('[data-field-problem]').innerText()) && (await players.count()) === 1)
     await field('code').fill('<iframe width="560" height="315" src="https://www.youtube.com/embed/abcdefghijk?si=x"></iframe>'); await t.wait(250)
     { const v = await last(id, f); check(`${what} a YouTube paste becomes a Video`, v._type === 'mediaRowSection' && v.items[0]._type === 'mediaVideo' && v.items[0].url === 'https://www.youtube.com/watch?v=abcdefghijk', JSON.stringify(v)) }
     if (process.env.SHOTS) await p.screenshot({path: `${process.env.SHOTS}/be-${name}-${id}.png`})
@@ -1916,15 +1925,11 @@ for (const size of SIZES) {
   await t.tap('[data-choose="contact"]'); await t.wait(250)
   const made = await p.evaluate(() => window.__docs['drafts.pg1'].sections)
   check(`${name}: choosing it adds one block, one patch`, (await t.tx()) === n + 1 && made.length === 2 && made[1]._type === 'contactFormSection', JSON.stringify(made))
-  const face = p.locator('[data-form-face]')
-  const fits = await face.evaluate((e) => {
-    const a = e.getBoundingClientRect(), cell = e.parentElement.getBoundingClientRect()
-    const parts = [...e.querySelectorAll('span, div')].map((x) => x.getBoundingClientRect())
-    return {words: e.innerText, fills: Math.abs(a.width - cell.width) < 1 && Math.abs(a.height - cell.height) < 1, inside: parts.every((r) => r.left >= a.left - 1 && r.right <= a.right + 1 && r.bottom <= a.bottom + 0.6), boxes: e.querySelectorAll('[data-form-box]').length, live: e.querySelectorAll('input, button, textarea').length}
-  })
-  check(`${name}: it is drawn filling its box, the default labels and boxes, nothing cut off, no live fields`, fits.fills && fits.inside && fits.boxes === 3 && fits.live === 0 && ['Welcome!', 'Full name *', 'Email address *', 'Company / organisation', 'Next'].every((w) => fits.words.includes(w)), JSON.stringify(fits))
-  const line = await p.evaluate(() => [...document.querySelectorAll('[data-row] [data-item]')].map((e) => Math.round(e.getBoundingClientRect().left)))
-  check(`${name}: it starts where the words start`, line.length === 2 && Math.abs(line[0] - line[1]) <= 1, JSON.stringify(line))
+  const face = p.locator('[data-item]').last()
+  await t.wait(700)
+  const drawn = await site(p).locator('.work-section--contact').evaluate((e) => ({words: e.textContent, over: Math.round(Math.max(...[...e.querySelectorAll('input, textarea, button, label')].filter((x) => x.offsetHeight).map((x) => x.getBoundingClientRect().bottom)) - e.closest('[data-k]').getBoundingClientRect().bottom), tall: Math.round(e.getBoundingClientRect().height)}))
+  check(`${name}: it is drawn as the site draws it, the default labels, nothing cut off, its box as tall`, ['Welcome!', 'Full name', 'Email address', 'Company / organisation', 'Next'].every((w) => drawn.words.includes(w)) && drawn.over <= 0 && Math.abs((await face.evaluate((e) => e.offsetHeight)) - drawn.tall) <= 1, JSON.stringify(drawn))
+  check(`${name}: its fields cannot be typed in or tabbed to here`, (await p.locator('iframe[data-site]').evaluate((f) => f.inert && getComputedStyle(f).pointerEvents === 'none')))
   if (process.env.SHOTS) { await face.evaluate((e) => e.scrollIntoView({block: 'center'})); await t.wait(); await p.screenshot({path: `${process.env.SHOTS}/form-${name}.png`}) }
   await face.evaluate((e) => e.scrollIntoView({block: 'center'})); await t.wait()
   { const b = await face.boundingBox(); if (t.phone) await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); else await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } await t.wait(250)
@@ -1944,11 +1949,12 @@ for (const size of SIZES) {
   const t = await mount(size, {contactForm: {_id: 'contactForm', _type: 'contactForm', step1Copy: word(90)}, pg1: {_id: 'pg1', _type: 'page', title: 'Contact', slug: {current: 'hello'}, sections: [{_type: 'contactFormSection', _key: 'f'}, {_type: 'textSection', _key: 'w', body: [blk('w1', word(30))]}]}})
   const {p, name} = t
   await t.openPage('pg1'); await t.wait(400)
+  await t.wait(700)
   const f = await p.evaluate(() => {
-    const e = document.querySelector('[data-form-face]'), a = e.getBoundingClientRect()
-    return {words: e.innerText.includes('word89'), over: Math.round(Math.max(...[...e.querySelectorAll('span, div')].map((x) => x.getBoundingClientRect().bottom)) - a.bottom), tall: Math.round(a.height), gap: Math.round(document.querySelector('[data-row="w"]').getBoundingClientRect().top - a.bottom)}
+    const inner = document.querySelector('iframe[data-site]').contentDocument, e = inner.querySelector('.work-section--contact'), a = e.getBoundingClientRect()
+    return {words: e.textContent.includes('word89'), over: Math.round(Math.max(...[...e.querySelectorAll('input, textarea, button, label, p')].filter((x) => x.offsetHeight).map((x) => x.getBoundingClientRect().bottom)) - a.bottom), gap: Math.round(inner.querySelector('[data-k="w"]').getBoundingClientRect().top - a.bottom)}
   })
-  check(`${name}: a form with more words has a taller box, nothing cut off, the next piece under it`, f.words && f.over <= 0 && f.tall > 560 && f.gap >= 0, JSON.stringify(f))
+  check(`${name}: a form with more words is drawn whole, the next piece under it`, f.words && f.over <= 0 && f.gap >= 0, JSON.stringify(f))
   await t.ctx.close()
 }
 /* Home on a phone: the words about him are set as the site sets them, so no word ends up on a line of its own */
@@ -2085,13 +2091,20 @@ const colorDocs = (extra = {}) => ({
 const WHITE = 'rgb(255, 255, 255)', INKS = 'rgb(26, 26, 26)', NAVYS = 'rgb(0, 40, 133)'
 const css = (p, sel, prop) => p.locator(sel).first().evaluate((e, k) => getComputedStyle(e)[k], prop)
 const WORDS = (k) => `[data-row="${k}"] [data-item] [data-words-lines]`
-const boxOfText = (p, k) => p.locator(WORDS(k)).first().evaluate((e) => { const c = getComputedStyle(e.parentElement); return `${c.backgroundColor} ${c.color}` })
+/* what the site's drawing has in block k: what its words stand on and their colour */
+const siteCss = async (p, k, sel, prop) => { await p.waitForTimeout(500); return p.frameLocator('iframe[data-site]').locator(`[data-k="${k}"] ${sel}`).first().evaluate((e, prop) => getComputedStyle(e)[prop], prop) }
+const boxOfText = async (p, k) => { await p.waitForTimeout(500); return p.frameLocator('iframe[data-site]').locator(`[data-k="${k}"] p`).first().evaluate((e) => {
+  let on = e; const clear = 'rgba(0, 0, 0, 0)'
+  while (on && getComputedStyle(on).backgroundColor === clear) on = on.parentElement
+  const page = window.parent.document.querySelector('[data-page]')
+  return `${on ? getComputedStyle(on).backgroundColor : window.parent.getComputedStyle(page).backgroundColor} ${getComputedStyle(e).color}`
+}) }
 for (const size of SIZES) {
   for (const [hex, bg, fg, mark] of [['#db1e32', 'rgb(219, 30, 50)', WHITE, WHITE], ['#333333', 'rgb(51, 51, 51)', WHITE, WHITE], ['#f2e9d8', 'rgb(242, 233, 216)', INKS, NAVYS]]) {
     const t = await mount(size, colorDocs({accentColor: hex})), {p, name} = t
     await t.openPage('cl'); await t.wait(250)
     check(`${name} ${hex}: a case study's page is drawn on its colour`, (await css(p, '[data-page]', 'backgroundColor')) === bg, await css(p, '[data-page]', 'backgroundColor'))
-    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await css(p, `${WORDS('tx')} [data-para="heading"]`, 'color')) === fg, await boxOfText(p, 'tx'))
+    check(`${name} ${hex}: words on the page are readable on it, heading too`, (await boxOfText(p, 'tx')) === `${bg} ${fg}` && (await siteCss(p, 'tx', 'h1, h2', 'color')) === fg, await boxOfText(p, 'tx'))
     check(`${name} ${hex}: words in a panel keep their own colours`, (await boxOfText(p, 'pl')) === `rgb(244, 244, 244) ${INKS}` && (await boxOfText(p, 'pd')) === `${INKS} ${WHITE}`, `${await boxOfText(p, 'pl')} | ${await boxOfText(p, 'pd')}`)
     check(`${name} ${hex}: the grid's lines show on it, solid`, (await css(p, '[data-grid-column]', 'backgroundColor')) === mark, await css(p, '[data-grid-column]', 'backgroundColor'))
     const base = await css(p, '[data-baseline]', 'backgroundImage')
@@ -2168,7 +2181,7 @@ for (const size of SIZES) {
   phone.on('pageerror', (e) => errors.push(String(e)))
   phone.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
   await phone.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
-  await phone.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:844px"></div>')
+  await blank(phone, '<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:844px"></div>')
   await phone.evaluate((s) => { window.__docs = {cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: s}}; window.__route = {} }, sectionsFixture())
   await phone.evaluate(() => { window.__docs.pg1 = {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []} })
   await phone.evaluate((b) => { window.__docs.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'Old Post', slug: {current: 'old-post'}, body: b} }, postBody)

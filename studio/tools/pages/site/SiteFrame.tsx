@@ -61,5 +61,5 @@ export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: 
     doc.fonts?.addEventListener?.('loadingdone', soon)
     return () => { cancelAnimationFrame(queued); sizes.disconnect(); doc.removeEventListener('load', soon, true) }
   }, [])
-  return <iframe ref={frame} data-site title="The page" tabIndex={-1} scrolling="no" style={{position: 'absolute', left: 0, top: 0, width, height, border: 0, zIndex: 0, pointerEvents: 'none', background: 'transparent'}} />
+  return <iframe inert ref={frame} data-site title="The page" tabIndex={-1} scrolling="no" style={{position: 'absolute', left: 0, top: 0, width, height, border: 0, zIndex: 0, pointerEvents: 'none', background: 'transparent'}} />
 }

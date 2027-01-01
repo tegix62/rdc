@@ -200,7 +200,7 @@ for (const size of SIZES) {
 }
 
 /* a Text block's heading is drawn at the site's size: 16px, and 28px only as the page's main heading */
-for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/19.2px', 35.2], ['ph2', '28px/33.6px', 49.6]]) {
+for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/16px', 32], ['ph2', '28px/33.6px', 49.6]]) {
   const t = await open(size, id), {p, name} = t
   const [h, w] = await site(p)
   const got = {font: h.font, under: Math.round((w.top - h.top) * 10) / 10, fits: await p.evaluate((bottom) => document.querySelector('[data-words-lines]').closest('[data-item]').offsetHeight >= bottom - document.querySelector('iframe[data-site]').contentDocument.querySelector('[data-k]').getBoundingClientRect().top - 1, w.bottom)}

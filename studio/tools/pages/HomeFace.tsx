@@ -1,7 +1,7 @@
 /*
   PAGES: Home's own pieces (src/lib/homeBlocks.ts), drawn as the site draws them (components/home/*, 15-homepage.css).
   Their words are typed in place, a line at a time; a picture is changed from the bar; the row and the field of work are
-  chosen by pictures of the projects (ProjectPicks), numbered in the order they come.
+  chosen by pictures of the projects (ProjectPicks, over WorkPicker), numbered in the order they come.
 
   The field is a picture of itself: the same work in the same order, in plain squares. How the site fits the pieces
   together is worked out when the site is built.
@@ -11,6 +11,7 @@ import type {CSSProperties, ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {HOME_HEADLINE, HOME_ROW_MAX} from '../../../src/lib/homeBlocks'
 import {TypeWords} from './TypeWords'
+import {WorkPicker} from '../WorkPicker'
 import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {composeParagraph} from '../../../src/lib/compose/paragraph'
 import {hyphenateSync} from 'hyphen/en-us'
@@ -41,7 +42,6 @@ function useWork(): Piece[] {
 }
 const idsOf = (item: any): string[] => (Array.isArray(item?.projects) ? item.projects : []).map((p: any) => p?._ref).filter(Boolean)
 
-/** One line of words, typed where it stands. Enter or a click elsewhere ends it; Escape puts it back. */
 /** One line of words, typed where it stands (TypeWords). Enter or a click elsewhere ends it; Escape puts it back. */
 function Line({name, value, say, on, style, onDone, compose}: {/** set as the site sets it on a phone */ compose?: boolean; name: string; value: string; say: string; on: boolean; style: CSSProperties; onDone: (text: string | null) => void}) {
   /* an empty line keeps the height of what it says until something is typed: shrunk under the finger, the end of the same tap fell on the page and ended the typing */
@@ -140,19 +140,5 @@ export function ProjectPicks({item, src, onChange}: {item: any; src: (ref: unkno
     if (picked.includes(id)) onChange({...item, projects: item.projects.filter((p: any) => p?._ref !== id)})
     else if (!full) onChange({...item, projects: [...(item.projects ?? []).filter((p: any) => picked.includes(p?._ref)), {_type: 'reference', _key: `p${Date.now().toString(36)}${picked.length}`, _ref: id}]})
   }
-  return (
-    <div ref={el} data-project-picks style={{display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'start', gap: 8, padding: 2, maxHeight: 336, overflowY: 'auto', overscrollBehavior: 'contain'}}>
-      {work.map((w) => {
-        const at = picked.indexOf(w._id)
-        return (
-          <button key={w._id} type="button" data-project={w._id} aria-pressed={at >= 0} aria-label={w.title} disabled={at < 0 && full} onClick={() => press(w._id)}
-            style={{position: 'relative', minWidth: 0, padding: 0, border: 0, borderRadius: 0, background: '#fff', textAlign: 'left', cursor: at < 0 && full ? 'default' : 'pointer', boxShadow: at >= 0 ? `0 0 0 2px ${NAVY}` : undefined}}>
-            <span style={{display: 'block', aspectRatio: '4 / 3', background: '#f4f4f4', overflow: 'hidden'}}><img src={src(w.ref, 240) ?? undefined} alt="" draggable={false} style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} /></span>
-            <span style={{display: 'block', padding: '4px 4px 2px', font: `400 13px/16px ${BODY}`, color: at < 0 && full ? '#8fa5e6' : NAVY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{w.title}</span>
-            {at >= 0 && <span data-place style={{position: 'absolute', left: 0, top: 0, width: 24, height: 24, background: NAVY, color: '#fff', font: `700 14px/24px ${HEAD}`, textAlign: 'center'}}>{at + 1}</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
+  return <div ref={el}><WorkPicker numbered full={full} chosen={picked} onPick={press} items={work.map((w) => ({_id: w._id, title: w.title, src: src(w.ref, 240)}))} /></div>
 }

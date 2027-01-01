@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101973,
-    "why": "1 Jan 2027: E1 (one canvas, with test-pages-both) and E4 (open-one) and E5 (pop.ts for four menus, with menu closing checks)."
+    "max": 102004,
+    "why": "1 Jan 2027: E6 (one picker, WorkPicker, with search; three replaced). It is a little longer than the copies, plus its parts-page entry and tests."
   },
   "onePlace": {
     "field": {
@@ -13,7 +13,7 @@
       "studio/tools/pages/PageSettings.tsx": 7,
       "studio/tools/pages/Pictures.tsx": 3,
       "studio/tools/pages/PostSettings.tsx": 4,
-      "studio/tools/pieces/Panel.tsx": 5,
+      "studio/tools/pieces/Panel.tsx": 4,
       "studio/tools/pieces/PieceMore.tsx": 3,
       "studio/tools/rooms/BlockList.tsx": 1,
       "studio/tools/rooms/Drawer.tsx": 2,
@@ -41,16 +41,14 @@
       "studio/tools/DocList.tsx": 4,
       "studio/tools/ToolBar.tsx": 1,
       "studio/tools/pages/BlockTiles.tsx": 1,
-      "studio/tools/pages/CaseLink.tsx": 1,
       "studio/tools/pages/DealsStrip.tsx": 1,
-      "studio/tools/pages/HomeFace.tsx": 1,
       "studio/tools/pages/PageCanvas.tsx": 3,
       "studio/tools/pages/PageSettings.tsx": 1,
       "studio/tools/pages/Pictures.tsx": 4,
       "studio/tools/pages/Plus.tsx": 1,
       "studio/tools/pages/PostSettings.tsx": 1,
       "studio/tools/pages/RowShape.tsx": 1,
-      "studio/tools/pieces/Panel.tsx": 2,
+      "studio/tools/pieces/Panel.tsx": 1,
       "studio/tools/pieces/Wall.tsx": 2,
       "studio/tools/rooms/LayoutBar.tsx": 1,
       "studio/tools/rooms/MoodBoardPicker.tsx": 1,
@@ -85,10 +83,9 @@
       "studio/tools/pages/BarPop.tsx": 1,
       "studio/tools/pages/BlockFace.tsx": 6,
       "studio/tools/pages/BlockTiles.tsx": 2,
-      "studio/tools/pages/CaseLink.tsx": 2,
       "studio/tools/pages/CaseTop.tsx": 9,
       "studio/tools/pages/DealsStrip.tsx": 5,
-      "studio/tools/pages/HomeFace.tsx": 16,
+      "studio/tools/pages/HomeFace.tsx": 12,
       "studio/tools/pages/PageCanvas.tsx": 19,
       "studio/tools/pages/PageSettings.tsx": 5,
       "studio/tools/pages/PhoneChrome.tsx": 5,

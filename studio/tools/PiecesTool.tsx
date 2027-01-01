@@ -80,7 +80,7 @@ function PiecesTool() {
     return p ? withWaiting(id, p.draft ?? p.published) : null
   }
   const isPublished = (id: string) => !!(pieces.get(id) ?? studies.get(id))?.published
-  const projects = [...studies.keys()].map((id) => ({id, title: current(id)?.title || 'Untitled'})).sort((a, b) => a.title.localeCompare(b.title))
+  const projects = [...studies.keys()].map((id) => { const d = current(id); return {id, title: d?.title || 'Untitled', ref: (d?.mainImage?.asset?._ref ?? d?.thumbnail?.asset?._ref ?? null) as string | null} }).sort((a, b) => a.title.localeCompare(b.title))
   const items = [...pieces.values()].map((p) => ({id: p.id, pair: p, d: current(p.id), at: bornAt(p)})).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1))
   const differs = (i: (typeof items)[number]) => i.d._id.startsWith('drafts.') && (!i.pair.published || contentOf(i.d) !== contentOf(i.pair.published))
   const parentName = (d: any) => (d?.parentBrand?._ref ? current(d.parentBrand._ref)?.title ?? '' : '')

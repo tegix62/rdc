@@ -1,0 +1,142 @@
+/*
+  The frame the site's drawing stands in, and where everything in it landed. Plain DOM work, no React: the page is put
+  in (`put`), the site's own scripts that lay a page out are run on it (`hydrate`), and each block and item is read
+  back as a box (`measure`) for the picking, typing and dragging on top (PageCanvas).
+*/
+import {alignTops} from '../../../../src/lib/layout/tops'
+import {setUp as mosaic} from '../../../../src/scripts/mosaic'
+import {setUp as gather} from '../../../../src/scripts/gather-block'
+import {wireStrips} from '../../../../src/scripts/strips'
+import {readableOn} from '../../../../src/lib/color'
+import globalCss from '../../../../src/styles/global.css?inline'
+import fontsCss from '../../../../src/styles/fonts.css?inline'
+import interCss from '../../../node_modules/@fontsource-variable/inter-tight/index.css?inline'
+
+/* `vh` is the window's height on the site; the frame is as tall as its whole page, so it is told what a screen is. */
+const screens = (css: string) => css.replace(/(\d*\.?\d+)(?:s|d|l)?vh\b/g, 'calc($1 * var(--screen, 1vh))')
+
+/** How the site wraps a page's blocks, by what the page is. */
+export interface Wrap {kind: 'caseStudy' | 'whole' | 'video' | 'own'; color?: string; title?: string; /** no block has a heading: the name is there for a screen reader */ hidden?: boolean}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+
+function wrapped(wrap: Wrap, html: string): string {
+  const name = esc(wrap.title ?? '')
+  if (wrap.kind === 'caseStudy') {
+    const fg = wrap.color ? readableOn(wrap.color) : null
+    const style = wrap.color ? `--work-accent: ${esc(wrap.color)};${fg ? `--work-accent-fg: ${fg}` : ''}` : ''
+    return `<div class="work-band full-bleed" style="${style}"><div class="work-band__inner">${html}</div></div>`
+  }
+  if (wrap.kind === 'own') return `<div class="vp"><h1 class="vp__title">${name}</h1><div class="page-sections">${html}</div></div>`
+  const whole = `${wrap.hidden ? `<h1 class="visually-hidden">${name}</h1>` : ''}<div class="page-sections page-sections--whole">${html}</div>`
+  return wrap.kind === 'video' ? `<div class="vp">${whole}</div>` : whole
+}
+
+/* what Pages needs of its own: the frame never scrolls or catches a press, and a block that draws nothing keeps a place */
+const OWN = `html,body{margin:0;overflow:hidden;background:transparent!important}
+main.wrap{background:transparent}
+.work-band{background:transparent!important}
+[data-nothing]{height:160px}
+.strip-rule{pointer-events:none}`
+
+/** Makes the frame's document ready; `screen`: the height of the window it stands for. */
+export function prepare(doc: Document): void {
+  if (doc.getElementById('site-css')) return
+  doc.open()
+  doc.write('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><main class="wrap" id="main-content"></main></body></html>')
+  doc.close()
+  const style = doc.createElement('style')
+  style.id = 'site-css'
+  doc.head.append(style)
+}
+
+export function put(doc: Document, html: string, wrap: Wrap, screen: number): void {
+  prepare(doc)
+  const own = [...((globalThis as any).__siteCss ?? [])].join('\n')
+  const css = screens(`${interCss}\n${fontsCss}\n${globalCss}\n${own}`) + `\n${OWN}\n:root{--screen:${screen / 100}px}`
+  const style = doc.getElementById('site-css')!
+  if (style.textContent !== css) style.textContent = css
+  const main = doc.getElementById('main-content')!
+  const next = doc.createElement('template')
+  next.innerHTML = screens(wrapped(wrap, html))
+  const fresh = doc.importNode(next.content, true)
+  /* A block that is as it was keeps its element, so its pictures and players do not start again */
+  const old = new Map<string, Element>()
+  for (const e of Array.from(main.querySelectorAll('[data-k]'))) old.set(`${e.getAttribute('data-k')}\n${(e as any).__source}`, e)
+  for (const [key, el] of marked(fresh, 'k')) {
+    const source = el.outerHTML
+    const was = old.get(`${key}\n${source}`)
+    if (was) el.replaceWith(was)
+    else { el.setAttribute('data-k', key); (el as any).__source = source }
+  }
+  main.replaceChildren(fresh)
+}
+
+/* The element each comment names: the one after it, or a place kept for a block that draws nothing. */
+function marked(root: Node, what: 'k' | 'i'): [string, HTMLElement][] {
+  const doc = root.ownerDocument ?? (root as Document)
+  const walker = doc.createTreeWalker(root, 128 /* comments */)
+  const marks: Comment[] = []
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if ((n as Comment).data.startsWith(`${what}:`)) marks.push(n as Comment)
+  return marks.map((c) => {
+    let next = c.nextSibling
+    while (next && next.nodeType === 3 && !next.textContent?.trim()) next = next.nextSibling
+    if (!next || next.nodeType !== 1) {
+      const empty = doc.createElement('div')
+      empty.setAttribute('data-nothing', '')
+      empty.className = 'work-section'
+      c.after(empty)
+      next = empty
+    }
+    return [c.data.slice(2), next as HTMLElement]
+  })
+}
+
+/** What the site's scripts do once a page is up: Mosaic and Gather laid out, strips marked, pieces put on lines. */
+export function hydrate(doc: Document): void {
+  for (const [key, el] of marked(doc.getElementById('main-content')!, 'i')) el.setAttribute('data-i', key)
+  for (const img of Array.from(doc.querySelectorAll('img'))) img.loading = 'eager'
+  for (const v of Array.from(doc.querySelectorAll('video'))) v.preload = 'metadata'
+  for (const [selector, setUp] of [['[data-mosaic]', mosaic], ['[data-gather]', gather]] as const)
+    for (const block of Array.from(doc.querySelectorAll<HTMLElement>(selector))) if (block.dataset.ready === undefined) { block.dataset.ready = ''; setUp(block) }
+  wireStrips(doc)
+  align(doc)
+}
+
+export function align(doc: Document): void {
+  for (const e of Array.from(doc.querySelectorAll<HTMLElement>('.page-sections, .work-band__inner'))) {
+    const grid = e.querySelector<HTMLElement>(':scope > .work-section--layout-pages .layout-post__grid')
+    if (grid) alignTops(grid)
+    else if (!e.querySelector(':scope > .work-section--layout')) alignTops(e)
+  }
+}
+
+export interface Box {x: number; y: number; w: number; h: number}
+export interface ItemBox extends Box {cap: number; capAt?: number}
+export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the site's colours in it */ /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
+export interface Sizes {height: number; blocks: Map<string, Measured>}
+
+const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height} }
+
+/* The paragraphs of a text, as its body has them: each line of a list is one. */
+const parasOf = (e: Element): Box[] => Array.from(e.querySelectorAll(':scope p, :scope li, :scope h2:not(.t-h3), :scope h3, :scope h4')).filter((p) => !p.parentElement?.closest('li, blockquote p') && !p.closest('figcaption')).map(boxOf)
+
+export function measure(doc: Document): Sizes {
+  const blocks = new Map<string, Measured>()
+  for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) {
+    const head = e.querySelector(':scope > .media-row__heading')
+    const row = e.querySelector<HTMLElement>('.media-row__items')
+    const items = new Map<string, ItemBox & {paras: Box[]}>()
+    const slid = row?.scrollLeft ?? 0
+    for (const figure of Array.from(e.querySelectorAll<HTMLElement>('[data-i]'))) {
+      const box = boxOf(figure), caption = figure.querySelector(':scope > figcaption')
+      const capAt = caption ? boxOf(caption).y : undefined
+      const picture = capAt === undefined ? box.h : Math.max(0, capAt - box.y - parseFloat(doc.defaultView!.getComputedStyle(caption!).marginTop || '0'))
+      items.set(figure.dataset.i!, {...box, x: box.x + slid, h: picture, cap: box.h - picture, capAt, paras: parasOf(figure)})
+    }
+    const strip = row && row.scrollWidth - row.clientWidth > 1 ? row.scrollWidth : undefined
+    const words = e.matches('.work-section--text') ? e : e.querySelector(':scope > .work-section--text')
+    blocks.set(e.dataset.k!, {box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
+  }
+  return {height: Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom), blocks}
+}

@@ -19,8 +19,8 @@ import { imageUrl, hotspotPosition, imageDimensions, buildSrcSet } from '../lib/
 // The width a page's grid spans at the reference window: what a box measures on a computer, for tablets (--box-w, 03-blog.css).
 const PAGE_ROOM = roomAt(REFERENCE.width);
 
-interface Props { layout: Layout; body: unknown; where: string }
-const { layout, body, where } = Astro.props;
+interface Props { layout: Layout; body: unknown; where: string; /* the Pages tool only (Sections.astro) */ edit?: boolean }
+const { layout, body, where, edit } = Astro.props;
 const { cells, rest, units } = postCells(layout, body);
 const pages = layout.boxes.some((b) => b.from === 'pages'); // written by the Pages tool (03-blog.css, .layout-post--pages)
 // Placed by their boxes on a wide screen; stacked on a phone, in the order of the page's sections (not of the boxes).
@@ -67,7 +67,7 @@ const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0
           ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
           : c.piece.kind === 'prose' && !pages
             ? <div class="prose" set:html={renderPortableText(c.piece.items)} />
-            : <Sections sections={c.piece.items} where={where} />}
+            : <Sections sections={c.piece.items} where={where} edit={edit} />}
       </div>
       )
     ))}

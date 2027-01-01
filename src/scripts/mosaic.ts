@@ -11,7 +11,9 @@ import {eachBlock, openOne, place, type Side} from './open-one';
 
 const PHONE_MAX = 768;
 
-function setUp(block: HTMLElement) {
+/* The window is the block's own: Pages draws these in a frame of its own (studio/tools/pages/site). */
+export function setUp(block: HTMLElement) {
+  const win = block.ownerDocument.defaultView ?? window;
   const stage = block.querySelector<HTMLElement>('.mosaic__stage');
   if (!stage) return;
   const tiles = [...stage.querySelectorAll<HTMLButtonElement>('.mosaic__tile')];
@@ -23,7 +25,7 @@ function setUp(block: HTMLElement) {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     if (!width || !height) return;
-    const boxes = mosaicLayout(pieces, {width, height, phone: window.innerWidth < PHONE_MAX, open, side});
+    const boxes = mosaicLayout(pieces, {width, height, phone: win.innerWidth < PHONE_MAX, open, side});
     for (const box of boxes) {
       const t = byId.get(box.id);
       if (!t) continue;
@@ -33,10 +35,10 @@ function setUp(block: HTMLElement) {
     block.toggleAttribute('data-open', open !== null);
   };
 
-  const again = openOne({stage, tiles, lay, keys: document});
+  const again = openOne({stage, tiles, lay, keys: block.ownerDocument});
   let lastW = 0;
   let lastH = 0;
-  new ResizeObserver(() => {
+  new win.ResizeObserver(() => {
     if (stage.clientWidth === lastW && stage.clientHeight === lastH) return;
     lastW = stage.clientWidth;
     lastH = stage.clientHeight;

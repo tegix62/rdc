@@ -8,6 +8,7 @@
 import path from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {buildTo} from './bundle.mjs'
+import {astroEsbuild} from '../../studio/astro.mjs'
 
 export async function buildPagesTool(root, name = 'pages-tool', entry = {file: 'PagesTool', tool: 'pagesTool'}) {
 
@@ -90,7 +91,7 @@ window.__rerender = () => root.render(createElement(tool.component, {tool}))
 window.__rerender()`,
     resolveDir: root, loader: 'tsx',
   },
-  format: 'iife', platform: 'browser', plugins: [stub],
+  format: 'iife', platform: 'browser', plugins: [astroEsbuild(), stub], nodePaths: [path.join(root, 'node_modules')],
   alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"', 'import.meta.env': '{"SANITY_STUDIO_UPLOAD_URL":"https://upload.test/"}'},
 })
 return readFile(outfile, 'utf8')

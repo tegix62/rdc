@@ -53,6 +53,10 @@ After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3)
 After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out even).
 After M7 (30 Dec): **101,068**. Up by its new test (about 270); the studio code is about even (+17).
 
+After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: about 170 is new tests; the app code is
+about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E9, E11, E3,
+E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)

@@ -63,6 +63,7 @@ const itemTiles = (u: DeckUpdate): Tile[] =>
       ratio: i.width && i.height && i.width > 0 && i.height > 0 ? i.width / i.height : 1,
       source: 'item' as const,
       ...(setOf(u.blocks, i.number)?.pick === false ? {look: true as const} : {}),
+      ...(setOf(u.blocks, i.number)?.numbers === false ? {bare: true as const} : {}),
     }));
 
 /** The pictures one Media shows: its own, or for the first every one no other holds. */

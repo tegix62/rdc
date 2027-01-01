@@ -76,6 +76,14 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
   Client room or a Deck ("Deck" is a suggested name), the unused pitch storage (`pitch_refs_json`) going then; adding a whole
   case study, its pictures trimmed on the way in. Open: whether a Deck may crop pictures to fill a page.
 
+## From your site (Chris, 1 Jan)
+
+- A Media has "From your site": Pages' chooser, picking only. The search finds a picture by the name of any piece holding it.
+- Picked pictures go up as dropped sketches do, but with no watermark unless Watermark is ticked.
+- A Media has a Numbers tick. It starts off when its first pictures come from the site; a picked one still shows its number.
+  Dropped sketches stay numbered and watermarked.
+- Studio only: the standalone Rooms page cannot read the site's work, so it has no button.
+
 ## Left
 
 - The phone and computer lists are one (`BlockList`), with one set of settings for a block (`BlockSettings`). An opened

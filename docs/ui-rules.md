@@ -77,6 +77,7 @@ site gets a better version of a thing while the others keep the old one.
 | How a set of pictures fills pages, a new way each time | `src/lib/layout/mixSet.ts` |
 | Showing pages full screen: keys, click, swipe, Escape | `src/lib/rooms/deck/present.ts` (the client's room and the Studio) |
 | Saving pages as a PDF: a sheet each, through the browser's print window | `src/lib/rooms/deck/pdf.ts`, sheet sizes in `src/styles/room.css` ("on paper"). Its button is in Presentation's bar |
+| Choosing work from the site: Pages' picture chooser (`Pictures`, with `add` where it only chooses) | `studio/tools/pages/Pictures.tsx`; Rooms' Media opens it through `studio/tools/rooms/FromSite.tsx` |
 | Choosing or uploading a picture, or a box's video (Media); alt text; a Mosaic's or Gather's list of them | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
 | Sending a video file to the video store | `studio/lib/uploadVideo.ts` |
 | A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |

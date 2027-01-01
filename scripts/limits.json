@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 103063,
-    "why": "1 Jan 2027: saving a room's pages as a PDF, which is new: about 75 lines of it, and 95 of its test."
+    "max": 103225,
+    "why": "1 Jan 2027: saving a room's pages as a PDF, and choosing work from the site into a Media, both new; about half is their tests."
   },
   "onePlace": {
     "field": {

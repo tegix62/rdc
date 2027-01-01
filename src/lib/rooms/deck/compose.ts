@@ -7,16 +7,21 @@
   It never reads picks or answers, so a page never moves under the client
   (anti-goal: "a layout that changes under the client").
 */
-import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
+import type {HandBox, DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
 import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
-import {gatherFit, gatherLeadFit} from './gatherSet.ts';
+import {fillSet} from '../../layout/sets.ts';
+import {mixFit, mixGround, mixMax, mixSplit} from '../../layout/mixSet.ts';
 
 /** How a set is laid out: gatherL and gatherR are the gather with its first sketch large on that side (Fit.mode stays 'gather'). */
-type SetMode = 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
-const isGather = (m: SetMode) => m === 'gather' || m === 'gatherL' || m === 'gatherR';
-const gatherOf = (m: SetMode, t: Tile[], w: number, h: number, strict: boolean) => (m === 'gatherL' ? gatherLeadFit(t, w, h, 0.8, 'left', strict) : m === 'gatherR' ? gatherLeadFit(t, w, h, 0.8, 'right', strict) : gatherFit(t, w, h, 0.8, strict));
-import {coverTitle, wordsOnCover, type BlockSpec} from './blocks.ts';
+type SetMode = 'mix' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
+const isGather = (m: SetMode): m is 'gather' | 'gatherL' | 'gatherR' => m === 'gather' || m === 'gatherL' || m === 'gatherR';
+/** The mix: the next pictures, as many as a page takes, filling the region. The way is chosen for a 16:9 page of that width, so 3:2 draws the same one. */
+function mixOf(R: Region, tiles: Tile[], seed: number, take = Math.min(tiles.length, mixMax(tiles.length))): Fit {
+  const w = bodyW(R), wide = (R.h * 28) / FIELD.h;
+  return {cap: take, take, mode: 'gather', mix: true, spots: mixFit(tiles.slice(0, take), w, R.h, 1, seed, {w, h: wide})};
+}
+import {coverTitle, wordsOnCover, type BlockSpec, mainSet, setOf} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
 
 const IMAGE_KINDS = new Set(['sketch', 'image']);
@@ -32,16 +37,23 @@ export function boardTiles(u: DeckUpdate): Tile[] {
 
 /**
  * The update's sketch set: its own sketches and images, or (older updates) the room's Are.na board, anchors first.
+ * With more than one Media the pictures the others hold come too, whatever the first one shows (tilesOf: one Media's alone).
  * which = 'board': the update's own mood board.
  */
 export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'board' = 'sketches'): Tile[] {
   if (which === 'board') return boardTiles(u);
-  if (u.setSource === 'board' && u.board?.length) return boardTiles(u);
+  const held = () => itemTiles(u).filter((t) => u.blocks?.some((b) => b.items?.includes(t.number)));
+  if (u.setSource === 'board' && u.board?.length) return [...boardTiles(u), ...held()];
   if (u.setSource === 'board') {
     const b = [...room.board.filter((x) => x.anchor), ...room.board.filter((x) => !x.anchor)];
-    return b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const}));
+    return [...b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const})), ...held()];
   }
-  return u.items
+  return itemTiles(u);
+}
+
+/** The update's own pictures. */
+const itemTiles = (u: DeckUpdate): Tile[] =>
+  u.items
     .filter((i) => IMAGE_KINDS.has(i.kind))
     .map((i) => ({
       key: `${u.number}:${i.number}`,
@@ -50,8 +62,12 @@ export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'boa
       src: i.src,
       ratio: i.width && i.height && i.width > 0 && i.height > 0 ? i.width / i.height : 1,
       source: 'item' as const,
+      ...(setOf(u.blocks, i.number)?.pick === false ? {look: true as const} : {}),
     }));
-}
+
+/** The pictures one Media shows: its own, or for the first every one no other holds. */
+export const tilesOf = (u: DeckUpdate, room: DeckRoom, b: BlockSpec | undefined): Tile[] =>
+  tilesFor(u, room).filter((t) => (t.source !== 'item' ? !b?.items : !u.blocks || (b ? setOf(u.blocks, t.number)?.id === b.id : !u.blocks.some((x) => x.items?.includes(t.number)))));
 
 /*
   Chris's paragraphs, with any paragraph too long for one full page cut at a
@@ -197,7 +213,7 @@ function need(e: Entry, R: Region, c: Ctx): Fit | null {
 
 /* A sketch set in a region: lattice cells (one, two or three a column, 4:3), or a cluster. */
 /** gatherFit answers for the compose in progress (reset at the start of each). */
-let gcache = new Map<string, ReturnType<typeof gatherFit>>();
+let gcache = new Map<string, ReturnType<typeof fillSet>>();
 
 /** Browse: the set alone on a page, 6 across and 4 down at a readable size (8 by 6 units), 24 to a page. Any smaller region cannot hold it. */
 function browseFit(R: Region, left: number): Fit | null {
@@ -228,13 +244,14 @@ function largeFit(R: Region, left: number, total: number): Fit {
 }
 
 function setFit(R: Region, left: number, mode: SetMode, lattice: LatticeName, rest: Tile[] = [], strict = true, total = left): Fit | null {
+  if (mode === 'mix') return mixOf(R, rest.slice(0, left), 1);
   if (mode === 'browse') return browseFit(R, left);
   if (mode === 'large') return R.w < 58 || R.h < 28 ? null : largeFit(R, left, total);
   if (R.w < 8) return null;
   if (isGather(mode)) {
     // the dealer tries the same region sizes many times over: one answer per size and place in the set
     const key = `${mode}:${rest.length}:${left}:${bodyW(R)}:${R.h}:${strict}`;
-    if (!gcache.has(key)) gcache.set(key, gatherOf(mode, rest.slice(0, left), bodyW(R), R.h, strict));
+    if (!gcache.has(key)) gcache.set(key, fillSet(mode, rest.slice(0, left), bodyW(R), R.h, 0.8, strict));
     const g = gcache.get(key)!;
     return g ? {cap: g.take, take: g.take, mode: 'gather', spots: g.spots} : null;
   }
@@ -360,10 +377,11 @@ const halfUp = (v: number) => Math.ceil(v * 2) / 2;
 /** A sketch set in a hand box: whatever mode is chosen, as many as fit; take 0 when the box is too small for one. */
 function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeName): Fit {
   const left = tiles.length;
+  if (mode === 'mix') return mixOf(R, tiles, left);
   if (mode === 'large') return largeFit(R, left, left);
   if (mode === 'browse') mode = 'grid'; // a hand box is not a full page of 24: it shows as many as fit, as a grid
   if (isGather(mode)) {
-    const g = gatherOf(mode, tiles, bodyW(R), R.h, false);
+    const g = fillSet(mode, tiles, bodyW(R), R.h, 0.8, false);
     if (g) return {cap: g.take, take: g.take, mode: 'gather', spots: g.spots};
     mode = 'cluster';
   }
@@ -399,20 +417,23 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   // 6 to a page is for sketches: a mood board keeps its scatter
   if (settings.inside === 'large' && u.setSource === 'board') settings = {...settings, inside: 'dealt'};
   const large = settings.inside === 'large';
+  const mix = settings.inside === 'mix';
+  /** the sketches have pages of their own, apart from the words */
+  const ownPages = large || mix || settings.inside === 'browse';
   // every sketch is already large, so none is shown twice
-  if (large && settings.media) settings = {...settings, media: 0};
+  if ((large || mix) && settings.media) settings = {...settings, media: 0};
   gcache = new Map();
   const lat = settings.lattice;
   const ng = LATTICES[lat].groups.length;
   const n = u.number;
-  const tiles = tilesFor(u, room);
+  const tiles = tilesOf(u, room, mainSet(u.blocks));
   const parts = wordParts(u);
   const blocks = u.blocks && u.blocks.length ? u.blocks : null;
   const notes = new Map<string, string[]>();
   for (const b of blocks ?? []) if (b.type === 'note' && b.text?.trim()) notes.set(b.id, noteParts(b));
   const c: Ctx = {u, room, parts, settings, last, notes};
   const counts = (b: BlockSpec): number =>
-    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? tiles.length
+    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? (b.items ? 0 : tiles.length)
     : b.type === 'video' ? (u.loom ? 1 : 0) : b.type === 'quote' ? (u.quote ? 1 : 0) : b.type === 'next' ? (u.next ? 1 : 0)
     : b.type === 'questions' ? (u.questions.length ? 1 : 0) : b.type === 'asked' ? (u.asked.length ? 1 : 0) : b.type === 'agreed' ? (u.agreed.length ? 1 : 0)
     : b.type === 'files' ? (last && room.files.length ? 1 : 0) : b.type === 'ask' ? (last && room.ask ? 1 : 0) : b.type === 'progress' ? (room.phases.length ? 1 : 0) : 0;
@@ -473,7 +494,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     if (u.loom) add('video');
     if (!cover.words && parts.length) packParas(parts, headH(u.phase, full.w), 'words');
     setOrd = ord;
-    const browseSet = (settings.inside === 'browse' || large) && tiles.length > 0;
+    const browseSet = ownPages && tiles.length > 0;
     if (browseSet) grp++; // the set is its own pages, between the video and the quote
     setGrp = grp;
     if (tiles.length) add('set');
@@ -500,7 +521,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       // what a hand page took leaves the flow: a whole block, or the paragraphs and sketches it holds
       const tk = hand?.taken.get(b.id);
       if (tk && (HAND_WHOLE.has(b.type) || freeRuns(counts(b), tk).length === 0)) continue;
-      const alone = b.own || (b.type === 'set' && (settings.inside === 'browse' || large));
+      const alone = b.own || (b.type === 'set' && (ownPages || !!b.items));
       if (alone) grp++;
       const before = kinds.length;
       switch (b.type) {
@@ -514,7 +535,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
           if (u.loom) add('video');
           break;
         case 'set':
-          if (dealtTiles.length) {
+          if (!b.items && dealtTiles.length) {
             setOrd = ord;
             setGrp = grp;
             setBi = bi;
@@ -560,10 +581,22 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   const mode: SetMode =
     settings.inside !== 'dealt' ? settings.inside : u.setSource === 'board' ? 'cluster' : pick(rng(seedFor(layout, n, `${n}:mode`)), ['grid', 'grid', 'cluster'] as const);
   const pending = entries.filter((e) => e.kind !== 'set');
-  let left = !blocks || blocks.some((b) => b.type === 'set') ? dealtTiles.length : 0;
+  let left = !blocks || mainSet(blocks) ? dealtTiles.length : 0;
   let from = 0;
   let guard = 0;
+  /** where in the set each page of the mix starts, for putting a page made by hand back among them */
+  const mixAt = new Map<Page, number>();
   while ((pending.length || left > 0) && guard++ < 60) {
+    // the mix: every page of the set at once, when its turn comes
+    if (mix && left > 0 && (!pending.length || setGrp < pending[0].grp)) {
+      for (const [pg, first] of mixPages(tiles, new Set(takenTiles), 's', n, layout, full)) {
+        out.push(pg);
+        biOf.set(pg, setBi);
+        mixAt.set(pg, first);
+      }
+      left = 0;
+      continue;
+    }
     const key = `${n}:${out.length}`;
     const seed = seedFor(layout, n, key);
     const r = rng(seed);
@@ -654,24 +687,36 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     biOf.set(mp, setBi);
     mediaFollowsHand = true;
   }
+  /** pages of one block's own, put where the running order has the block */
+  const putAt = (bi: number, made: Page[]) => {
+    let at = 1;
+    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) < bi) at = i + 1;
+    for (const pg of made) biOf.set(pg, bi);
+    out.splice(at, 0, ...made);
+  };
   // The mood board block: its own pages, dealt as a set of its own and put where the running order puts the block.
   const bb = blocks ? blocks.findIndex((b) => b.type === 'board') : -1;
   if (bb >= 0 && u.board?.length) {
+    const ofMix = mix && mixPages(boardTiles(u), new Set(), 'b', n, layout, full).map(([pg]) => pg);
     const solo: DeckUpdate = {...u, words: [], loom: null, quote: null, next: null, questions: [], asked: [], agreed: [], items: [], setSource: 'board', blocks: [{id: 'board', type: 'set'}], layout: null};
-    const made = composeIn(solo, {...room, files: [], ask: null}, settings, null, {last: false})
+    const made = ofMix || composeIn(solo, {...room, files: [], ask: null}, settings, null, {last: false})
       .filter((p) => p.type !== 'cover')
       .map((p, i) => ({...p, key: `${n}:b${i}`}));
-    let at = 1;
-    for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) < bb) at = i + 1;
-    for (const pg of made) biOf.set(pg, bb);
-    out.splice(at, 0, ...made);
+    putAt(bb, made);
   }
+  // every other Media: pages of its own too, always by the mix
+  blocks?.forEach((b, bi) => { if (b.items) putAt(bi, mixPages(tilesOf(u, room, b), new Set(), `m-${b.id.replace(/\W/g, '_')}-`, n, layout, full, b.id).map(([pg]) => pg)); });
   if (hand) {
     for (const use of hand.uses) {
       const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);
       let at = 1; // after the cover
       for (let i = 1; i < out.length; i++) if ((biOf.get(out[i]) ?? -1) <= A) at = i + 1;
+      // pictures placed by hand stay in number order among the pages of the mix they came from
+      const first = mix && blocks?.[A]?.type === 'set' ? Math.min(...use.boxes.filter((x) => x.b.type === 'set').map((x) => x.from)) : Infinity;
+      const next = first < Infinity ? out.findIndex((p) => (mixAt.get(p) ?? -1) > first) : -1;
+      if (next > 0) at = next;
       const made = handPages(use, c, settings, lat, ng, tiles, n, mode);
+      if (first < Infinity) for (const pg of made) mixAt.set(pg, first);
       for (const pg of made) biOf.set(pg, A);
       out.splice(at, 0, ...made);
     }
@@ -685,6 +730,30 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       }
     }
   }
+  return out;
+}
+
+/**
+  The pages of the mix, each with the place in the set it starts at. How many pictures go on each page is drawn from the
+  update's own `mode` seed, which Shuffle keeps while any page is kept (steer.ts), so a kept page keeps its pictures.
+  Pictures a hand page took leave a gap in their own page and move no other.
+*/
+function mixPages(tiles: Tile[], taken: Set<number>, set: string, n: number, layout: Layout | null, full: Region, block?: string): [Page, number][] {
+  const out: [Page, number][] = [];
+  const free = tiles.filter((_, i) => !taken.has(i));
+  let at = 0, from = 0;
+  mixSplit(tiles.length, seedFor(layout, n, `${n}:mode`) + (set === 's' ? 0 : set === 'b' ? 1 : [...set].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), (i) => (tiles[i].ratio || 1) / (full.w / full.h) >= 0.65).forEach((k, i) => {
+    let take = 0;
+    for (let t = at; t < at + k; t++) if (!taken.has(t)) take++;
+    if (take) {
+      const key = `${n}:${set}${i}`;
+      const seed = seedFor(layout, n, key);
+      const ground = mixGround(seed);
+      out.push([{type: 'page', update: n, key, seed, lay: [{kind: 'set', R: full, fit: mixOf(full, free.slice(from), seed, take), from, ...(block ? {block} : {})}], tiles: free, ...(ground ? {ground} : {})}, at]);
+    }
+    at += k;
+    from += take;
+  });
   return out;
 }
 
@@ -789,7 +858,7 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
   }
   // every box went on: the hand page is the first of them, not a blank
   if (!lay.length && spill.length) lay.push(...spill.shift()!);
-  const pages: Page[] = [{type: 'page', update: n, key: `${n}:${use.key}`, seed: 0, lay, tiles, hand: use.key}];
+  const pages: Page[] = [{type: 'page', update: n, key: `${n}:${use.key}`, seed: 0, lay, tiles, hand: use.key, ...(use.page.ground ? {ground: use.page.ground} : {})}];
   spill.forEach((l, i) => pages.push({type: 'page', update: n, key: `${n}:${use.key}c${i + 1}`, seed: 0, lay: l, tiles}));
   return pages;
 }

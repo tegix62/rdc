@@ -12,7 +12,7 @@ import {DEFAULT_LABELS, parseDeck, type DeckSettings, type LabelKey} from '../..
 import {BlockList} from './BlockList'
 import {PhoneBlockList} from './PhoneBlockList'
 import {useNarrow} from './narrow'
-import {GridAndSets} from './LayoutBar'
+import {GridPick} from './LayoutBar'
 import {BlockWording, NoteFields} from './BlockWording'
 import {WordingField} from './WordingField'
 import {SUGGESTIONS, suggestionsFor} from '../../../src/lib/rooms/deck/suggestions'
@@ -27,10 +27,9 @@ const BLOCK_KEYS = new Set(Object.values(WORDING).flat())
 /** The words the deck draws around the blocks: everything no block type rewords. */
 const CHROME = (Object.keys(DEFAULT_LABELS) as LabelKey[]).filter((k) => !BLOCK_KEYS.has(k))
 
-/** The look's lists; the grid and the way sets sit are pictures (LayoutBar). */
-const LOOK: {key: 'type' | 'media'; name: string; options: [string, string][]}[] = [
+/** The look's lists; the grid is pictures (LayoutBar), and how pictures sit is Shuffle's. */
+const LOOK: {key: 'type'; name: string; options: [string, string][]}[] = [
   {key: 'type', name: 'Type', options: [['display', 'Display'], ['two', 'Two sizes'], ['one', 'One size']]},
-  {key: 'media', name: 'Pictures on their own page', options: [['0', 'None'], ['1', 'One'], ['2', 'Two'], ['3', 'Three'], ['4', 'Four'], ['-3', 'Three, side by side']]},
 ]
 
 function Group({title, hint, children}: {title: string; hint?: string; children: React.ReactNode}) {
@@ -162,13 +161,13 @@ export function WordsPanel({env, roomId, onChanged}: {env: Env; roomId: number; 
 
       <Group title="Look" hint="How the room is drawn by default. An update can differ.">
         <div style={{display: 'flex', gap: 20, flexWrap: 'wrap'}}>
-          <GridAndSets lattice={deck.lattice} onLattice={(v) => setLook('lattice', v)} inside={deck.inside} onInside={(v) => setLook('inside', v)} />
+          <GridPick value={deck.lattice} onChange={(v) => setLook('lattice', v)} />
         </div>
         <Flex gap={3} wrap="wrap">
           {LOOK.map((l) => (
             <Stack key={l.key} gap={2} style={{minWidth: 170}}>
               <Text size={1} weight="medium">{l.name}</Text>
-              <Select aria-label={l.name} value={String(deck[l.key])} onChange={(e) => setLook(l.key, l.key === 'media' ? Number(e.currentTarget.value) : e.currentTarget.value)}>
+              <Select aria-label={l.name} value={String(deck[l.key])} onChange={(e) => setLook(l.key, e.currentTarget.value)}>
                 {l.options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </Select>
             </Stack>

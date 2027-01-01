@@ -35,7 +35,7 @@ const ROW = {display: 'flex', alignItems: 'center', justifyContent: 'space-betwe
 export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, onChange, onMovePage, canEarlier, canLater, onClose}: Props) {
   const i = Math.min(selected, Math.max(0, hand.boxes.length - 1))
   const has = hand.boxes.length > 0
-  const others = hand.boxes.map((b, k) => ({b, k})).filter(({b, k}) => k !== i && b.block !== hand.boxes[i]?.block)
+  const others = hand.boxes.map((b, k) => ({b, k})).filter(({b, k}) => k !== i && swapBoxes(hand, blocks, i, k) !== hand)
   return (
     <>
       {/* the room the rows stand over, so the end of the page can still be scrolled to */}
@@ -52,7 +52,7 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
           <IconButton icon="remove" label={L.moveOff} off={!has} onPress={() => { onChange(pushBlock(hand, i)); onSelect(0) }} />
           {others.length > 0 && (
             <BarPop button={(press, open) => <RButton aria-label={L.swapTitle} title={L.swapTitle} aria-expanded={open} onClick={press} style={{width: 44, height: 44, padding: 0, background: COLOR.white}}><Icon name="swap" /></RButton>}>
-              {(close) => <div data-swap style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>{others.map(({b, k}) => <RButton key={k} data-swap-with onClick={() => { close(); onChange(swapBoxes(hand, blocks, i, k)) }} style={{height: 44}}>{name(b.block) || `${k + 1}`}</RButton>)}</div>}
+              {(close) => <div data-swap style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>{others.map(({b, k}) => <RButton key={k} data-swap-with onClick={() => { close(); onChange(swapBoxes(hand, blocks, i, k)) }} style={{height: 44}}>{[name(b.block), (!name(b.block) || hand.boxes.some((x, j) => j !== k && x.block === b.block)) && k + 1].filter(Boolean).join(' ')}</RButton>)}</div>}
             </BarPop>
           )}
           <span style={{flex: 1}} />

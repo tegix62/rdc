@@ -46,25 +46,25 @@ const before = await count()
 
 // the page bar is icons: every control has a name and none prints a word
 const names = await bar.locator('button').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label') ?? '', e.innerText.trim()]))
-check('every page bar button is an icon with a name and no printed words', names.every(([n, t]) => n && t === ''), JSON.stringify(names))
+check('every page bar button is an icon with a name; only Try another and Keep print it', names.every(([n, t]) => n && (t === '' || t === 'Try another' || t === 'Keep')), JSON.stringify(names))
 check('the page bar has a plus', (await bar.locator('[data-add]').count()) === 1)
 
-// the plus on the cover adds a page straight away (nothing else fits on a cover)
-await bar.locator('[data-add]').click(); await page.waitForTimeout(2500)
-check('the plus on the cover adds a page', (await count()) === before + 1 && !(await chooser.count()))
+// from the cover, Page makes one right after it
+await bar.locator('[data-add]').click(); await chooser.locator('[data-choose="newpage"]').click(); await page.waitForTimeout(2500)
+check('Page, from the cover, adds a page after it', (await count()) === before + 1 && !(await chooser.count()) && /Page 2 /.test(await bar.locator('[data-page-of]').innerText()))
 await bar.getByRole('button', {name: 'Previous page'}).click(); await page.waitForTimeout(500)
 
-// the plus on a content page asks what: text, image, sketches, new page, each drawn with its name
+// the plus asks what: Pages' words first, each drawn with its name
 await bar.getByRole('button', {name: 'Next page'}).click(); await page.waitForTimeout(600)
 await bar.locator('[data-add]').click()
-check('the plus opens four drawings with their names', (await chooser.locator('button svg').count()) === 4 && (await chooser.locator('button').allInnerTexts()).join() === 'Text,Image,Sketches,New page', (await chooser.locator('button').allInnerTexts()).join())
+check('the plus opens drawings with their names', (await chooser.locator('button svg').count()) === (await chooser.locator('button').count()) && (await chooser.locator('button').allInnerTexts()).slice(0, 3).join() === 'Text,Media,Page', (await chooser.locator('button').allInnerTexts()).join())
 await page.keyboard.press('Escape'); await page.waitForTimeout(300)
 check('Escape closes the choices', !(await chooser.count()))
 await bar.locator('[data-add]').click(); await chooser.waitFor()
 await page.mouse.click(4, 4); await page.waitForTimeout(300)
 check('a press elsewhere closes them', !(await chooser.count()))
 await bar.locator('[data-add]').click(); await chooser.waitFor()
-await chooser.locator('[data-choose="text"]').click(); await page.waitForTimeout(2500)
+await chooser.locator('[data-choose="note"]').click(); await page.waitForTimeout(2500)
 { const prev = page.frameLocator('iframe[data-preview]'), typing = prev.locator('[data-typing]')
   check('a new text has the cursor at once', (await typing.count()) === 1 && (await typing.innerText()).trim() === 'New text')
   await page.keyboard.type('Colours'); await page.waitForTimeout(300)

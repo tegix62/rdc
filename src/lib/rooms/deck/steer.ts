@@ -4,7 +4,7 @@
   re-flow by themselves), Lock keeps a page's seed through Deal. Pure: the
   Rooms tool saves the result as the update's layout_json.
 */
-import type {Layout, PhoneLooks} from '../deckData.ts';
+import {PAGE_KEY, type Layout, type PhoneLooks} from '../deckData.ts';
 import type {HandPage} from './types.ts';
 import {seedFor} from './grid.ts';
 import type {DeckUpdate} from './types.ts';
@@ -76,5 +76,5 @@ export function giveBackPage(l: Layout, key: string): Layout {
   return Object.keys(left).length ? {...rest, hand: left} : rest;
 }
 
-/** A page the dealer deals (key like 2:1): the only kind Reshape and Lock can steer. Hand pages, their continuations and the media row are not. */
-export const isDealtKey = (key: string): boolean => /^\d+:\d+$/.test(key);
+/** A page the dealer deals: the only kind Reshape and Lock can steer. Hand pages, their continuations and the media row are not. */
+export const isDealtKey = (key: string): boolean => PAGE_KEY.test(key);

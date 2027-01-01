@@ -5,10 +5,11 @@
   fields), every word from ui/copy.ts. The desktop list is BlockList; Composer and "Words and look" pick one by useNarrow().
 */
 import {useEffect, useRef, useState} from 'react'
-import {REPEATABLE, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import type {BlockType} from '../../../src/lib/rooms/deck/blocks'
 import type {Props} from './BlockList'
-import {ADDABLE, BLOCK_NAME, moveBlock as moveTo} from './blocksUi'
-import {blockItems} from './BlockArt'
+import {BLOCK_NAME, moveBlock as moveTo, offers} from './blocksUi'
+import {addItems} from './BlockArt'
+import {Tick} from './Tick'
 import {AddGrid} from '../AddGrid'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
@@ -59,11 +60,7 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
               <div style={{display: 'flex', flexDirection: 'column', gap: 12, padding: '0 12px 12px'}}>
                 {inline?.(b) && <div data-inline>{inline(b)}</div>}
                 {!cover && b.type !== 'newpage' && (
-                  <label style={{display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontFamily: FONT.body, fontSize: 15, color: COLOR.ink, cursor: 'pointer'}}>
-                    <input type="checkbox" aria-label={COPY.blocks.startsNewPage} checked={!!b.own} style={{width: 24, height: 24, margin: 0, accentColor: COLOR.navy}}
-                      onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
-                    {COPY.blocks.startsNewPage}
-                  </label>
+                  <Tick label={COPY.blocks.startsNewPage} on={!!b.own} onChange={(on) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: on || undefined} : x)))} />
                 )}
                 {!cover && (
                   <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
@@ -87,7 +84,7 @@ export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onO
       </button>
       {adding && (
         <div ref={list} data-add-list style={{scrollMarginBottom: 80, margin: '0 -8px'}}>
-          <AddGrid items={blockItems(ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))}
+          <AddGrid items={addItems(offers(blocks, hidden))}
             onChoose={(t) => { setAdding(false); const id = onAdd(t as BlockType); if (typeof id === 'string') setRow(id) }} />
         </div>
       )}

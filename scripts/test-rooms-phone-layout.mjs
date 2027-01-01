@@ -1,6 +1,6 @@
 /*
   Layout on a phone (spec 2026-12-16 rooms UX, section 6; plan 2026-12-17-rooms-phone-layout-slice-2).
-  Phone format: Shuffle all layouts and Sets only (they reach the client's phone). 16:9 and 3:2: one page at a time,
+  Phone format: Shuffle all layouts only (it reaches the client's phone). 16:9 and 3:2: one page at a time,
   Try another / Keep, and an Arrange sheet that moves boxes with buttons. Desktop is untouched.
 
   Usage: node scripts/build-rooms-demo.mjs && node scripts/test-rooms-phone-layout.mjs
@@ -32,12 +32,8 @@ await page.waitForTimeout(1800)
 
 // ---- Phone format: only what reaches the client's phone
 const bar = page.locator('[data-layout-bar]')
-// on a phone the grids, sets and looks open from the options button, so the page comes first
-check('the options button is closed to begin with: the page comes first', (await bar.getByRole('radiogroup', {name: 'Sets'}).count()) === 0)
-await page.locator('[data-layout-more]').click()
-await page.waitForTimeout(300)
 check('the Phone preview has a layout bar', (await bar.count()) === 1)
-check('with Shuffle all layouts and the Sets pictures', (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1 && (await bar.getByRole('radiogroup', {name: 'Sets'}).count()) === 1)
+check('with Shuffle all layouts, and nothing to open: no grid reaches the phone', (await bar.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1 && (await bar.locator('[data-layout-more]').count()) === 0)
 check('and no Grid and no Try another layout (those only change the desktop pages)', (await bar.getByRole('radiogroup', {name: 'Grid'}).count()) === 0 && (await page.getByRole('button', {name: 'Try another layout'}).count()) === 0)
 await bar.getByRole('button', {name: 'Shuffle all layouts'}).click()
 await page.waitForTimeout(1200)
@@ -46,9 +42,7 @@ check('Shuffle reseeds the phone layout (phoneSeed saved)', Number.isInteger(see
 await bar.getByRole('button', {name: 'Shuffle all layouts'}).click()
 await page.waitForTimeout(1200)
 check('and shuffling again changes it', (await layoutOf()).phoneSeed !== seed1)
-await bar.getByRole('radio', {name: 'Sets: grid'}).click()
-await page.waitForTimeout(1200)
-check('choosing Sets: grid is saved', (await settingsOf()).inside === 'grid', JSON.stringify(await settingsOf()))
+check('its pictures are laid out the one way', (await settingsOf()).inside === 'mix', JSON.stringify(await settingsOf()))
 check('no sideways scroll with the bar', (await overflow(page)) <= 0, `${await overflow(page)}px`)
 const text = await bar.innerText()
 check('no dot-like character in the bar', !DOTS.test(text), text)
@@ -82,6 +76,8 @@ check('Keep this layout locks the page', ((await layoutOf()).locks || []).length
 await keep.click()
 await page.waitForTimeout(1000)
 check('and again unlocks it', ((await layoutOf()).locks || []).length === 0)
+// on a phone the grids open from the options button, so the page comes first
+await page.locator('[data-layout-more]').click()
 check('16:9 has the Grid pictures and the Shuffle button too', (await page.locator('[data-layout-bar]').getByRole('radiogroup', {name: 'Grid'}).count()) === 1 && (await page.getByRole('button', {name: 'Shuffle all layouts'}).count()) === 1)
 check('no sideways scroll at 16:9', (await overflow(page)) <= 0, `${await overflow(page)}px`)
 

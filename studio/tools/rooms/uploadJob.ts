@@ -27,7 +27,7 @@ export type JobState = {
   source: 'device' | 'memory'
   total: number
 }
-export type Place = {roomId: number; updateId?: number; slot: 'sketches' | 'image'}
+export type Place = {roomId: number; updateId?: number; slot: 'sketches' | 'image'; /** the Media block they are for, past the first */ into?: string}
 /** Where an image drawn on the page goes once its pictures are in. */
 export type ImageMeta = {page?: string; rect?: Rect; cell?: boolean; before: number}
 type Init = Place & {env: Env; phaseId: number; /** the update the batch belongs to, where a batch left behind says otherwise */ sendTo?: number; disclaimer: string; files: File[]; resume?: QueueRecord; meta?: ImageMeta}
@@ -40,7 +40,7 @@ const watchers = new Set<() => void>()
 const changed = () => watchers.forEach((f) => f())
 const watch = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
 
-const keyOf = (p: Place) => `${p.roomId}:${p.updateId}:${p.slot}`
+const keyOf = (p: Place) => `${p.roomId}:${p.updateId}:${p.slot}:${p.into ?? ''}`
 const updateKey = (p: {roomId: number; updateId?: number}) => `${p.roomId}:${p.updateId}`
 
 /** The batches on the device that a job here already has in hand: nothing else may run them. */
@@ -177,6 +177,7 @@ function makeJob(init: Init) {
     id: newBatchId(),
     updateKey: updateKey(init),
     meta: init.meta,
+    into: init.into,
     pre,
     state: () => s,
     recordId: () => rec?.id,

@@ -27,6 +27,8 @@ const stacked = {after: null, boxes: [{block: idOf('words'), x: 0, y: 0, w: 18, 
 check('a swap that puts text on text is refused (a picture may sit over text, text may not sit on text)', same(swapBoxes(stacked, ORDER, 1, 2), stacked))
 const parts = {after: null, boxes: [{block: idOf('words'), part: [0, 3], x: 0, y: 0, w: 18, h: 8}, {block: idOf('words'), part: [3, 6], x: 20, y: 0, w: 18, h: 8}]}
 check('two parts of one block never swap (their order is the reading order)', same(swapBoxes(parts, ORDER, 0, 1), parts))
+const two = {after: null, boxes: [{block: idOf('set'), part: [0, 1], x: 0, y: 0, w: 18, h: 8}, {block: idOf('set'), part: [1, 2], x: 20, y: 0, w: 28, h: 18}]}
+check('two pictures of one Media do trade places', box(swapBoxes(two, ORDER, 0, 1), 0).w === 28 && box(swapBoxes(two, ORDER, 0, 1), 0).part[0] === 0)
 check('the page keeps its other fields (free, after)', swapBoxes(page({free: true, after: 'b3'}), ORDER, 0, 1).free === true && swapBoxes(page({free: true, after: 'b3'}), ORDER, 0, 1).after === 'b3')
 
 const right = nudgeBox(page(), ORDER, 0, 'right', 'six')

@@ -7,14 +7,15 @@
 import {eatSecondPress} from '../secondPress'
 import type {ReactNode} from 'react'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
-import {REPEATABLE, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import type {BlockSpec, BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {PopMenu} from './PopMenu'
-import {ADDABLE, BLOCK_NAME, moveBlock} from './blocksUi'
-import {blockItems} from './BlockArt'
+import {BLOCK_NAME, moveBlock, offers} from './blocksUi'
+import {addItems} from './BlockArt'
 import {COPY} from './ui/copy'
 import {Icon} from '../icons'
 import {TIGHT, useNarrow} from './narrow'
 import {RButton} from '../button'
+import {Tick} from './Tick'
 import {useDrag} from '../useDrag'
 
 /* The row's own controls (new page, up, down, Wording) show on the row under the pointer, the open row and the row with focus; a touch screen has no pointer, so there they always show. They stay in the page either way. */
@@ -67,10 +68,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         const cover = b.type === 'cover'
         /* where it is tight it is inside the opened row: beside the buttons it lay over the block's name */
         const newPage = !cover && b.type !== 'newpage' && (
-          <label data-row-controls style={{display: 'flex', flex: 'none', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '14px 4px', margin: tight ? 0 : '-14px 0'}}>
-            <input type="checkbox" aria-label="Starts a new page" checked={!!b.own} onChange={(e) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: e.currentTarget.checked || undefined} : x)))} />
-            <Text size={0} muted>Starts a new page</Text>
-          </label>
+          <Tick data-row-controls="" label={COPY.blocks.startsNewPage} on={!!b.own} onChange={(on) => onChange(blocks.map((x) => (x.id === b.id ? {...x, own: on || undefined} : x)))} style={{flex: 'none', gap: 6, fontSize: 13, padding: '0 4px', margin: tight ? 0 : '-14px 0'}} />
         )
         return (
           <Card key={b.id} border data-block data-block-id={b.id} data-type={b.type} {...(isOpen ? {'data-row-open': ''} : {})} style={drag.look(b.id)}
@@ -114,7 +112,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
         )
       })}
       <Flex>
-        <PopMenu text="Add a block" onChoose={(t) => onAdd(t as BlockType)} grid={blockItems(ADDABLE.filter((t) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))))} />
+        <PopMenu text="Add a block" onChoose={(t) => onAdd(t as BlockType)} grid={addItems(offers(blocks, hidden))} />
       </Flex>
     </Stack>
   )

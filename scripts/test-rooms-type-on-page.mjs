@@ -9,7 +9,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A as ADMIN, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {A as ADMIN, contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -20,6 +20,7 @@ async function start(phone) {
   const page = await ctx.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
+  await contentsOpen(page)
   await page.goto(DEMO)
   const call = roomsCall(page)
   let rooms = await seededRooms(page, call)
@@ -74,7 +75,7 @@ async function start(phone) {
   await toEnd()
   await page.keyboard.type(' Then call me.')
   await wait(200)
-  check('the panel shows the words as they are typed', (await page.getByLabel('Your words').inputValue()).endsWith('second one. Then call me.'), await page.getByLabel('Your words').inputValue())
+  check('the panel shows the words as they are typed', (await page.locator('[data-type="words"] textarea').first().inputValue()).endsWith('second one. Then call me.'), await page.locator('[data-type="words"] textarea').first().inputValue())
   check('typing keeps the cursor: the page was not drawn again under it', (await typing.count()) === 1 && (await typing.evaluate((e) => e === e.ownerDocument.activeElement)))
   check('nothing is saved while typing', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one.')
   await page.keyboard.press('Control+b')

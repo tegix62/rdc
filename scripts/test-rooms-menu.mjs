@@ -6,7 +6,7 @@
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A, DEMO} from './lib/rooms-demo.mjs'
+import {A, contentsOpen, DEMO} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const shots = process.argv[2]
@@ -17,6 +17,7 @@ await Promise.all([['computer', 1440, 900], ['laptop', 1280, 720], ['phone', 390
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
   const shot = async (name) => { if (shots) await page.screenshot({path: path.join(shots, `${size}-${name}.png`), style: '#demo-toast, #bar {visibility: hidden}'}) }
+  await contentsOpen(page)
   await page.goto(DEMO)
   // the demo answers the admin API only once it has swapped in its fetch, and is ready when its last room is closed
   await page.waitForFunction(() => !String(window.fetch).includes('[native code]'), null, {polling: 250, timeout: 120000})

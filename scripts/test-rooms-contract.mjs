@@ -48,19 +48,19 @@ check('a missing person is refused', await throws(() => S.setContractSigned(db, 
   await mark(false)
   check('Undo clears it', (await at()) === null)
 }
-// ---- 6 to a page: written on new updates, never on one already there, and never over a choice Chris made
+// ---- a new update is laid out by Shuffle's one way, whatever was chosen before it; one already there never moves
 {
   const r = await S.createRoom(db, {slug: 'six-co', company: 'Six Co', templateName: 'Brand identity'}, now)
-  const inside = async (u) => JSON.parse((await db.prepare('SELECT settings_json FROM room_updates WHERE id = ?').bind(u.id).first('settings_json'))).inside
+  const set = async (u) => JSON.parse((await db.prepare('SELECT settings_json FROM room_updates WHERE id = ?').bind(u.id).first('settings_json')))
   const a = await S.createUpdate(db, r.id, {}, now)
-  check('a new update shows sketches 6 to a page', (await inside(a)) === 'large')
-  await S.editUpdate(db, a.id, {settings_json: '{"inside":"dealt"}'})
-  check('the next one keeps the way Chris chose', (await inside(await S.createUpdate(db, r.id, {}, now))) === 'dealt')
+  check('a new update starts on the mix', (await set(a)).inside === 'mix')
+  await S.editUpdate(db, a.id, {settings_json: '{"inside":"large","lattice":"gerstner"}'})
+  const b = await set(await S.createUpdate(db, r.id, {}, now))
+  check('the next one does too, and keeps the grid', b.inside === 'mix' && b.lattice === 'gerstner', JSON.stringify(b))
+  check('the one before it stays as it was', (await set(a)).inside === 'large')
   const q = await S.createRoom(db, {slug: 'grid-co', company: 'Grid Co', templateName: 'Brand identity'}, now)
-  await S.updateRoom(db, q.id, {deck_json: '{"lattice":"six","type":"display","inside":"cluster","media":2}'})
-  check('a room with its own way keeps it', (await inside(await S.createUpdate(db, q.id, {}, now))) === undefined)
   await S.updateRoom(db, q.id, {deck_json: '{"lattice":"six","type":"display","inside":"browse","media":2}'})
   const w = await S.createUpdate(db, q.id, {}, now)
-  check('a room whose default is browse: a new update takes it', (await inside(w)) === undefined && parseDeck((await S.getRoom(db, q.id)).deck_json, w.settings_json).inside === 'browse')
+  check('a room whose default is an old way: a new update is still on the mix', parseDeck((await S.getRoom(db, q.id)).deck_json, w.settings_json).inside === 'mix')
 }
 done()

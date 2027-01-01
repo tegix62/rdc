@@ -4,7 +4,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, seededRooms} from './lib/rooms-demo.mjs'
+import {contentsOpen, DEMO, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -15,6 +15,7 @@ async function open(viewport, mobile, room) {
   const page = await browser.newPage({viewport, ...(mobile ? {isMobile: true, hasTouch: true} : {})})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
+  await contentsOpen(page)
   await page.goto(DEMO)
   await page.waitForSelector('#bar [data-view="studio"]')
   await seededRooms(page)
@@ -109,11 +110,11 @@ await page.waitForTimeout(600)
 check('choosing another room opens it and folds the list', /Northline Supply/.test(await head.innerText()) && (await list.count()) === 0)
 await showList()
 check('with that room now the chosen one', (await list.locator('[data-list-room][aria-current="true"]').innerText()).includes('Northline Supply'))
-// one picture per grid and per way of sitting, each its own; the two shuffles are not one icon; one chosen look
+// one picture per grid, each its own; the two shuffles are not one icon; one chosen look
 const pictures = (name) => page.getByRole('radiogroup', {name, exact: true}).locator('button svg').evaluateAll((els) => els.map((e) => e.innerHTML))
-const gridPics = await pictures('Grid'), setPics = await pictures('Sets')
-check('the four grids have four different pictures, and the eight sets eight', gridPics.length === 4 && new Set(gridPics).size === 4 && setPics.length === 8 && new Set(setPics).size === 8)
-check('the chosen grid, set and format are drawn the same way as the chosen chip', await chosen(page.getByRole('radiogroup', {name: 'Grid', exact: true}).locator('[aria-checked="true"]')) && await chosen(page.getByRole('radiogroup', {name: 'Sets', exact: true}).locator('[aria-checked="true"]')) && await chosen(page.locator('[data-layout-bar] [aria-label="Format"] [aria-pressed="true"]')))
+const gridPics = await pictures('Grid')
+check('the four grids have four different pictures', gridPics.length === 4 && new Set(gridPics).size === 4)
+check('the chosen grid and format are drawn the same way as the chosen chip', await chosen(page.getByRole('radiogroup', {name: 'Grid', exact: true}).locator('[aria-checked="true"]')) && await chosen(page.locator('[data-layout-bar] [aria-label="Format"] [aria-pressed="true"]')))
 const icon = (sel) => page.locator(sel).first().evaluate((e) => e.querySelector('svg').innerHTML)
 check('Shuffle all layouts and this page\'s Try another have different icons', (await icon('[data-layout-bar] [data-shuffle]')) !== (await icon('[data-page-bar] [aria-label="Try another layout"]')))
 

@@ -3,7 +3,7 @@
   running order (heading and text, saved and published like any block) that a hand page holds in a box. Pure: returns the
   new running order and layout, or null when nothing fits or a limit is reached.
 */
-import type {BlockSpec} from './blocks.ts';
+import {mainSet, type BlockSpec} from './blocks.ts';
 import type {HandPage, Page} from './types.ts';
 import type {Layout} from '../deckData.ts';
 import {blockOf, afterFor, pullBlock, takeOver} from './hand.ts';
@@ -103,7 +103,7 @@ export function addElement(o: Put): Added | null {
     blocks = n.blocks;
     id = n.id;
   } else {
-    const have = blocks.find((b) => b.type === 'set');
+    const have = mainSet(blocks);
     if (have) id = have.id;
     else {
       if (blocks.length >= MAX_BLOCKS) return null;

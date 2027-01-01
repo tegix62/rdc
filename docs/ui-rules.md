@@ -72,7 +72,10 @@ site gets a better version of a thing while the others keep the old one.
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | Text boxes | `FIELD` in `studio/tools/look.ts` (Rooms: `RoomsTextInput`, `RoomsTextArea`) |
 | A grid to choose, its picture over its name | `studio/tools/GridButton.tsx` |
-| What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block and the chooser on the page) |
+| What a plus can add, as drawings with names | `studio/tools/AddGrid.tsx` (Pages' plus, Rooms' Add a block and the plus on the page; a second group under its own name). What Rooms offers: `offers` in `rooms/blocksUi.ts`, one list for every plus |
+| One switch with its words beside it, in Rooms | `studio/tools/rooms/Tick.tsx` |
+| How a set of pictures fills pages, a new way each time | `src/lib/layout/mixSet.ts` |
+| Showing pages full screen: keys, click, swipe, Escape | `src/lib/rooms/deck/present.ts` (the client's room and the Studio) |
 | Choosing or uploading a picture, or a box's video (Media); alt text; a Mosaic's or Gather's list of them | `Pictures`, `AltText` in `studio/tools/pages/Pictures.tsx` |
 | Sending a video file to the video store | `studio/lib/uploadVideo.ts` |
 | A link or video address under a piece | `BlockFields` in `studio/tools/pages/BlockFace.tsx` |
@@ -86,7 +89,7 @@ Improve the part; never make a second version beside it. If a place cannot use i
 |---|---|---|
 | Choosing a grid on a computer (name beside the picture) | `pages/Bar.tsx` | `rooms/LayoutBar` (name under it, the shared button) |
 | A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` (`PhoneTools`) | `rooms/PhoneBlockBar`, `ArrangeSheet` (same buttons and look, their own holder); `PhonePageBar` |
-| The panel of settings | `pages/PageSettings.tsx` (one long form) | `rooms/Drawer`, `SettingsRows` (the same right-hand panel, in rows) |
+| The panel of settings | `pages/PageSettings.tsx` (one long form) | `rooms/Drawer`, `SettingsRows` (the same right-hand panel, in rows); `rooms/composer/BlockPanel` for what was tapped on the page |
 | Carrying a piece | `pages/carry.ts`, `pages/feel.ts` | `rooms/Preview.tsx` `carry` in the Phone preview (same hold); thumbnails on `useDrag` |
 
 Not on the shared parts at all (Sanity's own look): the plain form. The four tabs plan

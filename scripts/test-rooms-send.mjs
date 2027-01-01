@@ -7,7 +7,7 @@
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const SITE = 'https://rumeaudesign.co', ADMIN = `${SITE}/api/rooms-admin`
@@ -18,6 +18,7 @@ for (const phone of [false, true]) {
   const page = await browser.newPage(phone ? {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true} : {viewport: {width: 1440, height: 900}})
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
+  await contentsOpen(page)
   await page.goto(DEMO)
   const call = roomsCall(page)
   await seededRooms(page, call)
@@ -56,10 +57,10 @@ for (const phone of [false, true]) {
   const add = async (what) => { await page.locator('button:visible', {hasText: 'Add a block'}).first().click(); const item = page.getByRole('menuitem', {name: what, exact: true}); if (await item.count()) await item.click(); else { await page.keyboard.press('Escape'); await page.getByText(what, {exact: true}).last().click() } await page.waitForTimeout(700) }
   const shot = async (n) => { if (process.env.SHOTS) await page.screenshot({path: path.join(process.env.SHOTS, `send-${at}-${n}.png`)}) }
   await shot('room')
-  await add('Your words')
-  await page.locator('textarea:visible').last().fill(WORDS)
+  if (!(await page.locator('[data-type="words"] textarea').count())) await page.locator('[data-type="words"] [data-row-head]').click()
+  await page.locator('[data-type="words"] textarea').first().fill(WORDS)
   await page.waitForTimeout(900)
-  await add('Sketches')
+  if (!(await page.locator('[data-type="set"] input[type=file]').count())) await page.locator('[data-type="set"] [data-row-head]').click()
   await page.locator('input[type=file]').first().setInputFiles(['a', 'b', 'c'].map((n) => ({name: `${n}.png`, mimeType: 'image/png', buffer: png})))
   await page.locator('[data-upload-go]').click()
   await page.locator('[data-upload="done"]').waitFor({timeout: 30000})
@@ -97,7 +98,7 @@ for (const phone of [false, true]) {
 
   await shot('after')
   /* a change after it is sent waits for Send changes */
-  if (!(await page.locator('textarea:visible').count())) { await page.getByText('Your words', {exact: true}).first().click(); await page.waitForTimeout(500) }
+  if (!(await page.locator('textarea:visible').count())) { await page.locator('[data-type="words"] [data-row-head]').click(); await page.waitForTimeout(500) }
   await page.locator('textarea:visible').first().fill(`${WORDS} And a second look.`)
   await page.locator('textarea:visible').first().blur() // words save on leaving the box
   await page.waitForTimeout(1500)

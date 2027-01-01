@@ -54,6 +54,7 @@ export const DEFAULT_LABELS = Object.freeze({
   youPickedThis: 'you picked this',
   menu: 'Menu',
   close: 'Close',
+  present: 'Full screen',
   // Words the deck draws that the spec's table left out (plan stage 2, Task 2):
   // with these, no English is written into the drawing code.
   sketch: 'Sketch',
@@ -148,7 +149,8 @@ export function fillLabel(text: string, vars: Record<string, number | string>): 
 export type DeckSettings = {
   lattice: 'six' | 'rail' | 'gerstner' | 'room';
   type: 'display' | 'two' | 'one';
-  inside: 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
+  /** how pictures are laid out. 'mix' is the one way offered (layout/mixSet.ts); the others are kept to read updates sent before it */
+  inside: 'mix' | 'dealt' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | 'browse' | 'large';
   media: 0 | 1 | 2 | 3 | 4 | -3;
 };
 
@@ -157,7 +159,7 @@ export const DEFAULT_DECK: Readonly<DeckSettings> = Object.freeze({lattice: 'six
 const DECK_VALUES: {[K in keyof DeckSettings]: readonly DeckSettings[K][]} = {
   lattice: ['six', 'rail', 'gerstner', 'room'],
   type: ['display', 'two', 'one'],
-  inside: ['dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'large'],
+  inside: ['mix', 'dealt', 'grid', 'cluster', 'gather', 'gatherL', 'gatherR', 'browse', 'large'],
   media: [0, 1, 2, 3, 4, -3],
 };
 const isDeckKey = (k: string): k is keyof DeckSettings => Object.prototype.hasOwnProperty.call(DECK_VALUES, k);
@@ -192,8 +194,10 @@ export function validateDeck(json: string, {partial}: {partial: boolean}): strin
 
 /** One box on a hand-made page (deck spec 3b): a block, or a range of its paragraphs / sketches, in field units. */
 export type HandBox = {block: string; part?: [number, number]; x: number; y: number; w: number; h: number};
-/** A hand-made page: after a block of the running order (null: the start), its boxes, and whether snapping is off. */
-export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean};
+/** A page's color when it is not white. */
+export type Ground = 'ink' | 'navy';
+/** A hand-made page: after a block of the running order (null: the start), its boxes, whether snapping is off, and its color if it has one. */
+export type HandPage = {after: string | null; boxes: HandBox[]; free?: boolean; ground?: Ground};
 /** The looks Chris chose for blocks on the phone (the rest are dealt): cover 0 to 3 (bit 1 ink, bit 2 the stage as the title), set 0 to 3 (grid, cluster, gather, gather with a lead; Browse is the Sets choice, never a look), board 0 or 1 (grid, cluster), next 0 or 1 (white, ink). */
 export type PhoneLooks = {cover?: number; set?: number; board?: number; next?: number};
 export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 3, board: 1, next: 1};
@@ -201,9 +205,10 @@ export const PHONE_LOOK_MAX: Record<keyof PhoneLooks, number> = {cover: 3, set: 
 export type Layout = {seed: number; pages: Record<string, number>; locks: string[]; phoneSeed: number; phoneLooks?: PhoneLooks; hand?: Record<string, HandPage>; /** Shuffle or Try another has been used: a piece alone on a page may sit left, right or centred */ loose?: 1};
 
 const isSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32;
-const PAGE_KEY = /^\d+:\d+$/;
+/** A page that can be shuffled and kept: by its place in the update (2:1), or a page of the sketches (2:s0), the mood board (2:b0) or another Media (2:m-b7-0) by its place in them. */
+export const PAGE_KEY = /^\d+:(?:[sb]?|m-\w{1,24}-)\d+$/;
 /** A page, or one of the update-wide draws Deal keeps while a page is locked (deck/steer.ts). */
-const PIN_KEY = /^\d+:(\d+|mode|nx)$/;
+const PIN_KEY = /^\d+:((?:[sb]?|m-\w{1,24}-)\d+|mode|nx)$/;
 
 const HAND_KEY = /^h[0-9a-z]{1,8}$/;
 const half = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v * 2);
@@ -228,7 +233,7 @@ export function checkHand(v: unknown): Record<string, HandPage> {
       if (part !== undefined && (!Array.isArray(part) || part.length !== 2 || !Number.isInteger(part[0]) || !Number.isInteger(part[1]) || part[0] < 0 || part[1] <= part[0])) throw new Error(`Hand page ${k}: a part is a range like [0, 3].`);
       return {block, ...(part ? {part: [part[0], part[1]] as [number, number]} : {}), x, y, w, h: bh};
     });
-    out[k] = {after: h.after as string | null, boxes, ...(h.free === true ? {free: true} : {})};
+    out[k] = {after: h.after as string | null, boxes, ...(h.free === true ? {free: true} : {}), ...(h.ground === 'ink' || h.ground === 'navy' ? {ground: h.ground} : {})};
   }
   return out;
 }

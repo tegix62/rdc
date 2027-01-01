@@ -62,7 +62,7 @@ check('no row is open at first', (await page.locator('[data-phone-blocks] [data-
 await head(page, 'set').click()
 check('tapping Sketches opens exactly that row', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'set').getAttribute('data-row-open')) !== null)
 await head(page, 'words').click()
-check('tapping Your words closes Sketches and opens only Your words', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'words').getAttribute('data-row-open')) !== null && (await rowOf(page, 'set').getAttribute('data-row-open')) === null)
+check('tapping Text closes Media and opens only Text', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'words').getAttribute('data-row-open')) !== null && (await rowOf(page, 'set').getAttribute('data-row-open')) === null)
 
 const w = rowOf(page, 'words')
 check('an open row shows its editor and its controls', (await w.locator('textarea').count()) === 1
@@ -76,7 +76,7 @@ await w.getByRole('button', {name: 'Move down'}).click()
 await page.waitForTimeout(500)
 const after = await order(page)
 const expected = [...before]; const wi = expected.indexOf('words'); if (wi >= 0 && wi < expected.length - 1) [expected[wi], expected[wi + 1]] = [expected[wi + 1], expected[wi]]
-check('Move down swaps Your words with the row below it', JSON.stringify(after) === JSON.stringify(expected), `${before} -> ${after}`)
+check('Move down swaps Text with the row below it', JSON.stringify(after) === JSON.stringify(expected), `${before} -> ${after}`)
 
 // a long summary must wrap, never scroll the page sideways or end in dots (Review Focus 2)
 await w.locator('textarea').fill('Here are my first sketches, they build on the coffee tins you liked. '.repeat(7))
@@ -124,15 +124,15 @@ check('back in Edit the rows are there again', (await page.locator('[data-phone-
 
 // Add brings in a block that is in the order but hidden (empty) and opens it, as it does for a brand new one
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'What happens next'}).click()
+await page.getByRole('button', {name: 'Next steps', exact: true}).click()
 await page.waitForTimeout(600)
-check('Add on a hidden block type (What happens next) shows it and opens its row', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
+check('Add on a hidden block type (Next steps) shows it and opens its row', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
 const openRows = await page.locator('[data-phone-blocks] [data-row-open]').count()
 check('and only that row is open', openRows === 1, `open=${openRows}`)
 
 // Remove: one tap, and Undo
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'A note'}).click()
+await page.getByRole('button', {name: 'Text', exact: true}).click()
 await page.waitForTimeout(500)
 check('a note block was added as a row', (await order(page)).includes('note'))
 check('a block brought in with Add opens at once', (await rowOf(page, 'note').getAttribute('data-row-open')) !== null)

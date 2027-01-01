@@ -35,3 +35,9 @@ export function reverseSelected(order: number[], selected: number[]): number[] {
   slots.forEach((slot, k) => { out[slot] = ids[k]; });
   return out;
 }
+
+/** The whole update's order with one Media's pictures in a new order: every other picture keeps its place, so its number. */
+export function inSlots(all: {id: number; number: number}[], mine: number[]): number[] {
+  const left = [...mine];
+  return [...all].sort((a, b) => a.number - b.number).map((i) => (mine.includes(i.id) ? left.shift()! : i.id));
+}

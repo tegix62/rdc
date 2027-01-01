@@ -28,7 +28,9 @@
     "aws4fetch": "^1.0.20",
     "critters": "^0.0.23",
     "esbuild": "^0.28.2",
+    "jscpd": "5.5.0",
     "jsdom": "^31.0.1",
+    "knip": "6.59.0",
     "sql.js": "^1.13.0"
   },
   "engines": {

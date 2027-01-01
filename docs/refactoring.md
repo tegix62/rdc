@@ -3,6 +3,8 @@
 Started 2026-12-28 with Chris. The one list for this project: what is left to unify, shrink or fix, and what is done.
 Read it before refactoring, and update it in the same commit as the work.
 
+Also open: `docs/editor-feedback.md`, what gets in Chris's way when using the Studio (1 Jan), with causes and an order.
+
 ## Goals (Chris)
 
 1. Unify as much as possible: one version of each part, used everywhere.

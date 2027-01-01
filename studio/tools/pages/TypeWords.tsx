@@ -191,8 +191,8 @@ export function WordTools({onAdd, linkOnly}: {/** a plus: something between thes
 
 /** `gap`: the space between paragraphs, px (none: the page's own styles say). `plain`: words stored as a string, so no
     bold, italic or link. `line`: one line of them, which Enter ends. `linkOnly`: a link and no other mark. */
-interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; linkOnly?: boolean; look?: CSSProperties; /** Escape leaves the words as they were, instead of keeping what was typed */ escapeDrops?: boolean; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
-export function TypeWords({body, at, gap, plain, line, linkOnly, look, escapeDrops, onDone, onType, onStop}: Props) {
+interface Props {body: any[]; at: string; gap?: number; plain?: boolean; line?: boolean; linkOnly?: boolean; look?: CSSProperties; /** Escape leaves the words as they were, instead of keeping what was typed */ escapeDrops?: boolean; /** set on the box typed in */ attrs?: Record<string, string>; onDone: (body: any[]) => void; onType?: (body: any[]) => void; onStop: () => void}
+export function TypeWords({body, at, gap, plain, line, linkOnly, look, escapeDrops, attrs, onDone, onType, onStop}: Props) {
   const el = useRef<HTMLDivElement>(null)
   const html = useRef({__html: toHtml(body)})
   const was = useRef(body)
@@ -235,7 +235,7 @@ export function TypeWords({body, at, gap, plain, line, linkOnly, look, escapeDro
     onType?.(fromTyped(was.current, readTyped(e.currentTarget), newKey))
   }
   return (
-    <div ref={el} data-typing contentEditable suppressContentEditableWarning style={style} dangerouslySetInnerHTML={html.current}
+    <div ref={el} {...attrs} data-typing contentEditable suppressContentEditableWarning style={style} dangerouslySetInnerHTML={html.current}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => { /* three clicks take the paragraph; the browser's own reach into the next one, which typing would then swallow */
         const p = e.detail === 3 && (e.target as HTMLElement).closest('[data-para]')
@@ -248,8 +248,9 @@ export function TypeWords({body, at, gap, plain, line, linkOnly, look, escapeDro
         const box = e.currentTarget, doc = box.ownerDocument, html = rich ? e.clipboardData.getData('text/html') : ''
         const pasted = html ? fromPasted(new DOMParser().parseFromString(html, 'text/html').body) : []
         if (pasted.length && pasteIn(box, pasted)) return
-        const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n').trim()
-        ;(line ? [t.replace(/\n/g, ' ')] : t.split('\n')).forEach((words, i) => { if (i) doc.execCommand('insertParagraph'); if (words) doc.execCommand('insertText', false, words) })
+        const t = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\n{2,}/g, '\n')
+        /* into one line, a space at either end stays: it is between two words */
+        ;(line ? [t.replace(/^\n+|\n+$/g, '').replace(/\s+/g, ' ')] : t.trim().split('\n')).forEach((words, i) => { if (i) doc.execCommand('insertParagraph'); if (words) doc.execCommand('insertText', false, words) })
       }}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key === 'Escape' && escapeDrops) over.current = true

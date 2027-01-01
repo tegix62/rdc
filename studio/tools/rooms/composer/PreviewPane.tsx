@@ -34,7 +34,7 @@ import type {Update} from './useUpdate'
 import {rand, type Chosen, type pageEdits} from './pageEdits'
 import {useSpaceKey} from '../spaceKey'
 
-export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, contents, setContents, hidden, onBack, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, onWordsInForm, publish}: {
+export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, contents, setContents, hidden, onBack, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, publish}: {
   env: Env
   u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   pe: ReturnType<typeof pageEdits>
@@ -50,7 +50,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
   stored: (at: WordsAt) => string; editable: (at: WordsAt) => boolean; setTyped: (t: {at: WordsAt; value: string} | null) => void; typedOnPage: (at: WordsAt, value: string) => void
   phoneSel: string | null; setPhoneSel: (id: string | null) => void
   setSel: (i: number) => void; setArmClosed: (v: boolean) => void; setArmSel: (i: number) => void; setAddNote: (v: string) => void; setChooser: (c: Chosen | null) => void
-  onWordsInForm: (block: string) => void; publish: () => unknown
+  publish: () => unknown
 }) {
   const {full, upd, d, commit, dirty, liveOk} = u
   const {ask} = env
@@ -109,11 +109,11 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
         <PhoneBlockBar key={phoneSel} foot={narrow} name={blockLabel(selSpec, blocks)} canMove={selSpec.type !== 'cover'} canUp={phoneIds.slice(0, selAt).some((id) => blocks.find((b) => b.id === id)?.type !== 'cover')} canDown={selAt < phoneIds.length - 1}
           onUp={() => movePhone(phoneSel, phoneIds[selAt - 1], 'before')} onDown={() => movePhone(phoneSel, phoneIds[selAt + 1], 'after')}
           lookKind={selLookKind} look={selLookKind ? layout.phoneLooks?.[selLookKind] : undefined} browseOn={me.settings.inside === 'browse'}
-          onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => { if (narrow) onWordsInForm(phoneSel); else focusBlock(phoneSel) }} />
+          onLook={(v) => selLookKind && steer(setPhoneLook(layout, selLookKind, v))} onWords={() => focusBlock(phoneSel)} />
       )}
       {arrangeOn && edit && (
         <ArrangeSheet hand={edit.hand} blocks={blocks} lattice={lattice} name={name} selected={armIdx} onSelect={setArmSel} onChange={edit.onChange}
-          canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArmClosed(true)}
+          onEdit={focusBlock} canEarlier={canMovePage(-1)} canLater={canMovePage(1)} onClose={() => setArmClosed(true)}
           onMovePage={(delta) => moveCurrentPage(at, delta < 0 ? at - 1 : at + 2)} />
       )}
       {/* below the preview, so the first drag (which makes it appear) never pushes the page or the rail down */}

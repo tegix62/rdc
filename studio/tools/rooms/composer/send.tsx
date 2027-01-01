@@ -3,7 +3,7 @@ import {useRef, useState} from 'react'
 import {Box, Flex, Text} from '@sanity/ui'
 import type {BlockSpec} from '../../../../src/lib/rooms/deck/blocks'
 import {NEW_NOTE} from '../../../../src/lib/rooms/deck/elements'
-import {RButton} from '../../button'
+import {IconButton, RButton} from '../../button'
 import {COLOR, FONT} from '../../look'
 import {LinkDialog} from '../LinkDialog'
 import {COPY} from '../ui/copy'
@@ -99,16 +99,13 @@ export function SendFooter({published, dirty, date, publish}: Bar) {
   )
 }
 
-/** On a phone the bar is at the foot of the screen in both panes: Edit | Preview, and Send. It is data-send too, as the desktop footer is. */
-export function PhoneSendBar({published, dirty, date, publish, pane, onPane}: Bar & {pane: 'form' | 'preview'; onPane: (p: 'form' | 'preview') => void}) {
+/** On a phone the bar is at the foot of the screen: Contents, the plus (on the client's phone view), and Send. It is data-send too, as the desktop footer is. */
+export function PhoneSendBar({published, dirty, date, publish, contents, onContents, onAdd}: Bar & {contents: boolean; onContents: () => void; onAdd?: (at: {left: number; top: number}) => void}) {
   return (
     <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: '#fff', padding: '8px 16px 14px 4px'}}>
-      <Flex data-pane-tabs flex="none">
-        {(['form', 'preview'] as const).map((k) => (
-          <RButton key={k} aria-pressed={pane === k} onClick={() => onPane(k)} style={{height: 48}}>
-            {k === 'form' ? COPY.bar.edit : COPY.bar.preview}
-          </RButton>
-        ))}
+      <Flex flex="none" align="center">
+        <RButton data-contents aria-pressed={contents} title={COPY.layout.contentsTitle} onClick={onContents} style={{height: 48}}>{COPY.layout.contents}</RButton>
+        {onAdd && <IconButton icon="plus" label={COPY.blocks.add} data-add="" onPress={(e?: {currentTarget: Element}) => { const r = e?.currentTarget.getBoundingClientRect(); onAdd({left: r ? r.left + r.width / 2 : 200, top: r?.top ?? window.innerHeight}) }} />}
       </Flex>
       {(!published || dirty) ? (
         <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>

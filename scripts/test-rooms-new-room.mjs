@@ -5,7 +5,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A, openDemo} from './lib/rooms-demo.mjs'
+import {A, openDemo, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -127,11 +127,11 @@ await P.page.getByRole('button', {name: 'Send to client'}).click()
 const pwho = P.page.getByRole('dialog', {name: 'Who is this for?'})
 check('phone: Send with no one asks who it is for', await pwho.waitFor().then(() => true, () => false) && (await P.call(`/rooms/${pr.id}/updates`)).every((u) => u.status === 'draft'))
 await pwho.getByRole('button', {name: /Cancel|Close/}).first().click()
-await P.page.locator('[data-pane-tabs] button:has-text("Layout")').click()
+await phoneView(P.page, 'pages')
 await P.page.getByRole('button', {name: 'Send to client'}).click()
 check('phone: Send asks the same from Layout', await pwho.waitFor({timeout: 5000}).then(() => true, () => false))
 await pwho.getByRole('button', {name: /Cancel|Close/}).first().click()
-await P.page.locator('[data-pane-tabs] button:has-text("Content")').click()
+await phoneView(P.page, 'list')
 await P.page.locator('[data-manage]').click()
 await P.page.locator('[data-manage-row="people"]').click()
 await P.page.locator('input[aria-label="Name"]').fill('Lee')

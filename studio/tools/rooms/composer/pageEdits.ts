@@ -24,14 +24,14 @@ import type {Fields} from '../keptChanges'
 
 export const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
-export type Chosen = {at: {left: number; top: number}; rect?: Rect; cell?: boolean}
+export type Chosen = {/** opened from the phone's bar, not on a page */ bar?: boolean; at: {left: number; top: number}; rect?: Rect; cell?: boolean}
 
-export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents}: {
+export function pageEdits({phoneSel, blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents}: {
   blocks: BlockSpec[]; layout: Layout; pages: Page[]
   ctx: NonNullable<ReturnType<typeof previewCtx> | null>; me: NonNullable<ReturnType<typeof previewCtx>>['updates'][number]
   d: Fields; fmt: 'wide' | 'standard'; sel: number
   /** the client draws hand pages only for an update with a running order saved */
-  listSaved: boolean; sketchCount: number; narrow: boolean; phone: boolean; armClosed: boolean; armSel: number; chooser: Chosen | null
+  phoneSel: string | null; listSaved: boolean; sketchCount: number; narrow: boolean; phone: boolean; armClosed: boolean; armSel: number; chooser: Chosen | null
   commit: (patch: Partial<Fields>) => Promise<unknown>; reload: () => Promise<unknown>
   begin: MutableRefObject<{at: `note:${string}:heading` | null}>
   imageRect: MutableRefObject<Rect | undefined>; imageCell: MutableRefObject<boolean>; imageInput: MutableRefObject<HTMLInputElement | null>
@@ -64,6 +64,7 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   }
   /** a click on the page: the block that piece comes from */
   const onPiece = (kind: string, key: string, blockId?: string) => {
+    if (narrow && arrangeOn) return // a finger on a phone is moving boxes: its Edit button opens the settings
     if (blockId) return focusBlock(blockId)
     const pg = pages.find((p) => p.key === key)
     const own = kind === 'set' && pg?.lay.find((l) => l.kind === 'set')?.block // a Media past the first
@@ -99,6 +100,8 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   const choose = (c: ElementKind | BlockType) => {
     const rect = chooser?.rect
     setChooser(null)
+    // the plus of the phone's own view: after the block that is picked, or at the end
+    if (chooser?.bar) return c === 'newpage' ? addPage() : focusBlock(addBlock(c as BlockType, phoneSel))
     // from the plus: words go in a box on this page (a new one after the cover and the like), a page after it, anything else after what is on it
     if (c === 'newpage' || (c === 'note' && cur?.type !== 'page')) return addPage()
     if (c === 'note') return put('text')

@@ -65,3 +65,9 @@ export async function openDraft({page, call, rooms}) {
   await page.waitForTimeout(1500)
   return {hm, draft}
 }
+
+/** On a phone: the pages, or everything in the update in their place (Contents in the bar at the foot). */
+export async function phoneView(page, view) {
+  const b = page.locator('[data-phone-bar] [data-contents]')
+  if (((await b.getAttribute('aria-pressed')) === 'true') !== (view === 'list')) await b.click()
+}

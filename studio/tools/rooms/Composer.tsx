@@ -2,7 +2,7 @@
   THE COMPOSER: one update, made on its own pages, drawn by the client's own
   code. Tap a piece to change it in the panel beside it (BlockPanel); words are
   typed where they are. Contents opens the whole running order on the left. A
-  phone has one pane at a time: Edit (the order) or Layout (the pages).
+  phone shows the pages, or the list in their place (Contents).
 
   A draft saves as Chris leaves each field (and at once for a click, a drag or
   a switch). A published update is already in the client's room, so changes to
@@ -60,10 +60,6 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   /** a block just brought in with Add: shown even while it is still empty */
   const [fresh, setFresh] = useState<string[]>([]) // blocks brought in here: they stay in the list while they are empty
   const narrow = useNarrow()
-  /** on a phone: one pane at a time, the form or the preview */
-  const [pane, setPane] = useState<'form' | 'preview'>('form')
-  /** the block whose words to open when the Content pane comes up (Words on the Layout tray) */
-  const [wordsFor, setWordsFor] = useState<string | null>(null)
   // a phone opens on the phone preview: the desktop deck would be a postage stamp
   const [phone, setPhone] = useState(isNarrow)
   /** the shape the desktop deck is drawn in: 'wide' is 16:9, 'standard' is 3:2 (taller rows); hand edits are made on 16:9 */
@@ -84,10 +80,10 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const [phoneSel, setPhoneSel] = useState<string | null>(null)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
   useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
-  // the list of everything in the update, beside the pages: closed until asked for, then as Chris left it
+  // the list of everything in the update (beside the pages; on a phone, in their place): closed until asked for, then as Chris left it
   const [contentsOpen, setContentsOpen] = useState(() => { try { return localStorage.getItem(CONTENTS) === '1' } catch { return false } })
   const setContents = (on: boolean) => { setContentsOpen(on); setOpen(null); try { localStorage.setItem(CONTENTS, on ? '1' : '') } catch { /* not kept */ } }
-  const contents = narrow || contentsOpen
+  const contents = contentsOpen
   const who = useWhoFor()
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
   useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
@@ -221,7 +217,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
   // (a sent update's unsent changes count: they are the list it will have once sent)
   const listSaved = !!parseBlocks(upd.blocks_json) || !!waiting.get(upd.id)?.blocks
-  const pe = pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount: mainSketches.length, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents})
+  const pe = pageEdits({phoneSel, blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount: mainSketches.length, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents})
   // what an upload brought: the image drawn on a page goes there; anything else must show among the sketches
   const sendWhere = async (id: string, numbers: number[]) => {
     const sent = parseBlocks(upd.blocks_json) ?? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active')
@@ -260,26 +256,26 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
-      {(narrow ? pane === 'form' : contents) && (
-      <FormPane env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} wordsFor={wordsFor} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
+      {contents && (
+      <FormPane env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
         hidden={hidden} inline={inline} body={body} selectBlock={pe.selectBlock} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && <SendFooter {...bar} />} />
       )}
 
       {/* the preview */}
-      {(!narrow || pane === 'preview') && (
+      {(!narrow || !contents) && (
       <PreviewPane env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={mainSketches} disclaimer={disclaimer}
         narrow={narrow} phone={phone} setPhone={setPhone} fmt={fmt} setFmt={setFmt} lines={lines} setLines={setLines} contents={contents} setContents={setContents} hidden={hidden} onBack={onBack} onlyOne={onlyOne} addNote={addNote} chooser={chooser}
         imagePlace={imagePlace} imageUp={imageUp} imageInput={imageInput} imageRect={imageRect} imageCell={imageCell} begin={begin} stored={stored} editable={editable} setTyped={setTypedNow} typedOnPage={typedOnPage}
         phoneSel={phoneSel} setPhoneSel={setPhoneSel} setSel={setSel} setArmClosed={setArmClosed} setArmSel={setArmSel} setAddNote={setAddNote} setChooser={setChooser}
-        onWordsInForm={(block) => { setWordsFor(block); setPane('form') }} publish={publish} />
+        publish={publish} />
       )}
 
-      {tapped && <BlockPanel key={tapped.id} block={tapped} busy={u.busy} inline={inline} body={body} onOwn={(on) => setBlock(tapped.id, {own: on || undefined})} onRemove={() => removeBlock(tapped)} onClose={() => setOpen(null)} />}
+      {tapped && <BlockPanel key={tapped.id} sheet={narrow} block={tapped} busy={u.busy} inline={inline} body={body} onOwn={(on) => setBlock(tapped.id, {own: on || undefined})} onRemove={() => removeBlock(tapped)} onClose={() => setOpen(null)} />}
 
-      {/* outside the panes: Send is pressed from either */}
+      {/* outside the panes: Send is pressed from the pages and from the list */}
       {who.whoFor && <WhoFor env={env} u={loadedUpdate} who={who} onChanged={onChanged} />}
 
-      {narrow && <PhoneSendBar {...bar} pane={pane} onPane={(k) => { setWordsFor(null); setPane(k) }} />}
+      {narrow && <PhoneSendBar {...bar} contents={contents} onContents={() => setContents(!contents)} onAdd={phone && !contents ? (at) => setChooser({at, bar: true}) : undefined} />}
     </Flex>
   )
 }

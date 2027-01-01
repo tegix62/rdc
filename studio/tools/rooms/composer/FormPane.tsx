@@ -12,11 +12,11 @@ import {Setups} from './Setups'
 import type {Env} from './types'
 import type {Update} from './useUpdate'
 
-export function FormPane({env, u, narrow, blocks, wordsFor, open, setOpen, info, addBlock, showBlock, removeBlock, hidden, inline, body, selectBlock, picks, setPicks, onBack, footer}: {
+export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock, showBlock, removeBlock, hidden, inline, body, selectBlock, picks, setPicks, onBack, footer}: {
   env: Env
   u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   narrow: boolean; blocks: BlockSpec[]
-  wordsFor: string | null; open: string | null; setOpen: (id: string | null) => void
+  open: string | null; setOpen: (id: string | null) => void
   info: ListProps['info']; addBlock: (t: BlockType) => string; showBlock: (id: string) => void; removeBlock: ListProps['onRemove']
   hidden: Set<string>; inline: (b: BlockSpec) => ReactNode; selectBlock: (id: string) => void
   body: (b: BlockSpec) => ReactNode
@@ -48,7 +48,7 @@ export function FormPane({env, u, narrow, blocks, wordsFor, open, setOpen, info,
         {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
         {(() => {
           const List = narrow ? PhoneBlockList : BlockList
-          return <List {...(narrow ? {startOpen: wordsFor} : {})} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
+          return <List blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
         })()}
 
         <Section title="More" fold>

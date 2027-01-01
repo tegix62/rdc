@@ -37,8 +37,8 @@ async function fresh(viewport, mobile) {
   page.on('pageerror', (e) => errors.push(e.message))
   await contentsOpen(page)
   // from a web address, as the Studio is: a file reloaded in Chromium now and then starts with its storage empty
-  await page.route('http://rooms.test/', (r) => r.fulfill({path: fileURLToPath(DEMO), contentType: 'text/html'}))
-  await page.goto('http://rooms.test/')
+  await page.route('http://localhost:4999/', (r) => r.fulfill({path: fileURLToPath(DEMO), contentType: 'text/html'}))
+  await page.goto('http://localhost:4999/')
   return page
 }
 const UP = {width: 390, height: 844}

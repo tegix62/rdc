@@ -71,7 +71,7 @@ export function AltText({id}: {id: string}) {
 const SQUARE = {display: 'block', width: '100%', aspectRatio: '1 / 1', padding: 0, border: 0, borderRadius: 0, background: '#f4f4f4', cursor: 'pointer', overflow: 'hidden'} as const
 
 /** A video file to the video store, saying how far it is; `then` gets its address. */
-function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
+export function sendVideo(file: File, token: string | undefined, then: (address: string) => void) {
   const far = (percent?: number) => say(percent === undefined ? 'Adding the video' : `Adding the video ${percent}%`)
   far()
   uploadVideo(file, token, far).then((url) => { say(''); then(url) }, (e: Error) => say(e.message))

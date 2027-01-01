@@ -147,7 +147,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | ~~E6~~ | **Done 1 Jan** (note below). **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
-| E9 | **Rooms on a phone and on a computer:** separate lists of blocks (`BlockList` and `PhoneBlockList`). Done 1 Jan: one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), `PhoneLooks` gone. | One of each that fits both. | Medium |
+| ~~E9~~ | **Done 1 Jan** (note below). **Rooms on a phone and on a computer:** separate lists of blocks and separate layout pickers. | One of each that fits both. | Medium |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
@@ -159,6 +159,8 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 - [x] E6 (1 Jan) One picker, `studio/tools/WorkPicker.tsx`: each project or piece by picture and name, with search; the
   chosen one bold with a navy line (no box). A picture's case study link, a piece's Project (case studies first, then
   other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
+- [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`; it draws a row its own way on a computer and on a
+  phone, as before. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
 - [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
   differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
   but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?

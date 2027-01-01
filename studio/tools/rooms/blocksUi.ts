@@ -26,6 +26,12 @@ export const BLOCK_NAME: Record<BlockType, string> = {
   newpage: 'Page',
 }
 
+/** A block's name where it must be told from its twins: "Media 2". */
+export function nameAmong(blocks: BlockSpec[], b: BlockSpec): string {
+  const twins = blocks.filter((x) => x.type === b.type)
+  return twins.length > 1 ? `${BLOCK_NAME[b.type]} ${twins.findIndex((x) => x.id === b.id) + 1}` : BLOCK_NAME[b.type]
+}
+
 /**
   What every plus offers, in Pages' words: the things any page is made of, then what only a project has. Not the cover,
   which every update has once; not the video or the mood board, which Media brings (blockEditor), as in Pages; not "shown large", which Shuffle does.

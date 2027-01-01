@@ -38,7 +38,7 @@ export const COPY = {
   looks: {
     dealt: 'Dealt',
     button: 'Looks',
-    words: 'Words',
+    words: 'Edit',
     cover: 'Cover',
     set: 'Sketches',
     board: 'Mood board',
@@ -121,6 +121,7 @@ export const COPY = {
     moveRight: 'Move right',
     lines: 'Lines',
     contents: 'Contents',
+    editBox: 'Edit',
     contentsTitle: 'Everything in this update, in order',
     sameLayoutHint: 'Same layout on taller rows. Edit boxes on 16:9.',
     dragNote: 'Drag a box to move it, an edge to resize. Click empty page, or drag across it, to add something there.',
@@ -130,8 +131,6 @@ export const COPY = {
   },
   bar: {
     backToRoom: 'Back to room',
-    edit: 'Content',
-    preview: 'Layout',
     send: 'Send to client',
     sendChanges: 'Send changes',
     sent: 'Sent',
@@ -233,6 +232,7 @@ export const COPY = {
     count: '{n} selected',
     toFront: 'Move to front',
     toEnd: 'Move to end',
+    toMedia: 'Move to {m}',
     toPosition: 'Move to place',
     move: 'Move',
     reverse: 'Reverse selected',

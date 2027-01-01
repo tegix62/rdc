@@ -58,9 +58,14 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - The browser's Escape closes one thing at a time: a picture shown large, then the presentation.
 - Present on a phone held upright turns the page sideways to fill the screen, as video players do.
 
+## Added after (Chris: "fix all the still rough stuff")
+
+- A phone edits on the page too: Contents, the plus (on the client's phone view) and Send are the bar; a picked piece's Edit
+  opens its settings in a sheet from the bottom. The Content and Layout tabs are gone.
+- Select sketches offers "Move to Media 2". Every Media can be arranged by hand.
+- Pictures added to a second Media of a sent update stand there for the client at once.
+
 ## Left
 
-- A phone keeps its two tabs (Content, Layout), and words on the plus open the list there, not a panel (E9 in `docs/refactoring.md`).
-- Moving a picture from one Media to another: today it is uploaded into the one it is for.
-- Only the first Media can be placed by hand on a page; the others are laid out by Shuffle, Try another and Keep.
+- The two lists (`BlockList`, `PhoneBlockList`) are still two (E9 in `docs/refactoring.md`).
 - The old ways of laying pictures out (`inside` other than `mix`) stay in the code to draw updates already sent.

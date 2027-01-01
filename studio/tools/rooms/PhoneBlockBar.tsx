@@ -38,7 +38,7 @@ export function PhoneBlockBar({foot, name, canMove, canUp, canDown, onUp, onDown
           </>
         )}
         {lookKind && <RButton aria-label={K.button} title={K.button} aria-expanded={looksOpen} aria-pressed={looksOpen} onClick={() => setLooksOpen(!looksOpen)} style={{width: 44, height: 44, padding: 0}}><Icon name="grid" /></RButton>}
-        <IconButton icon="text" label={K.words} onPress={onWords} />
+        <IconButton icon="options" label={K.words} onPress={onWords} data-edit-block="" />
       </div>
     </div>
   )

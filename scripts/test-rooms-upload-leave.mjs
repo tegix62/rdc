@@ -5,7 +5,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {openDemo} from './lib/rooms-demo.mjs'
+import {openDemo, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -69,7 +69,7 @@ const start = async (S, names) => {
 }
 const row = (page, type) => page.locator(`[data-phone-blocks] [data-type="${type}"] [data-row-head]`)
 const openRow = async (page, type) => { if ((await row(page, type).getAttribute('aria-expanded')) !== 'true') await row(page, type).click() }
-const tab = (page, i) => page.locator('[data-pane-tabs] button').nth(i).click()
+const tab = (page, i) => phoneView(page, i ? 'pages' : 'list')
 
 { // phone: the Preview tab
   const S = await boot({width: 390, height: 844}, true)

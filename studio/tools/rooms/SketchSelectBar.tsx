@@ -11,8 +11,10 @@ import {COLOR, FONT} from '../look'
 const T = COPY.sketchTools
 const fill = (s: string, n: number) => s.replace('{n}', String(n))
 
-export function SketchSelectBar({count, sent, onSelectText, onSelectAll, onClear, onMove, onReverse, onRemove, onJump}: {
+export function SketchSelectBar({count, sent, others, onSend, onSelectText, onSelectAll, onClear, onMove, onReverse, onRemove, onJump}: {
   count: number; sent: boolean
+  /** the update's other Media, and moving the selection into one */
+  others: {id: string; label: string}[]; onSend: (to: string) => void
   onSelectText: (text: string) => void; onSelectAll: () => void; onClear: () => void
   onMove: (to: 'front' | 'end' | number) => void; onReverse: () => void; onRemove: () => void; onJump: (n: number) => boolean
 }) {
@@ -56,6 +58,7 @@ export function SketchSelectBar({count, sent, onSelectText, onSelectAll, onClear
               <RButton disabled={!(Number.isInteger(posNum) && posNum >= 1)} onClick={() => onMove(posNum)} style={{minHeight: 44}}>{T.move}</RButton>
             </div>
           )}
+          {others.length > 0 && <div style={row}>{others.map((o) => <RButton key={o.id} data-to-media={o.id} onClick={() => onSend(o.id)} style={{minHeight: 44}}>{T.toMedia.replace('{m}', o.label)}</RButton>)}</div>}
           <div><RButton onClick={onRemove} style={{minHeight: 44}}>{T.removeSel}</RButton></div>
         </div>
       )}

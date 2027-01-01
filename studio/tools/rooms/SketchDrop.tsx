@@ -132,8 +132,9 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
 /** a tile is picked up anywhere but on its buttons */
 export const notAButton = (at: Element) => !at.closest('button, input, label, a')
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, into, disclaimer, onChanged, confirmLive}: {
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, into, others, onSend, disclaimer, onChanged, confirmLive}: {
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; /** every picture of the update, this Media's and the others' */ all: Item[]; into?: string; disclaimer: string
+  others: {id: string; label: string}[]; onSend: (numbers: number[], to: string) => unknown
   onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const narrow = useNarrow()
@@ -193,7 +194,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, in
       {list.length > 0 && (
         <>
           <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
-          {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
+          {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} others={others} onSend={(to) => { onSend(list.filter((i) => picked.has(i.id)).map((i) => i.number), to); setPicked(new Set()) }} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>
             {list.map((i) => (

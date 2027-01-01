@@ -36,6 +36,19 @@ const newRoom = async () => { if (!(await page.locator('[data-room-list]').count
 const manage = async () => { if (!(await page.locator('[data-drawer]').count())) await page.locator('[data-room-header]').getByRole('button', {name: 'Manage', exact: true}).click() }
 const dtab = async (name) => { await manage(); const b = page.locator('[data-drawer]').getByRole('button', {name}).first(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 
+// the Add a block menu closes on Escape and on a press elsewhere, and a press inside it does not close it
+{
+  const add = page.getByRole('button', {name: 'Add a block'}), menu = page.getByRole('menu')
+  await add.click(); await menu.waitFor()
+  await menu.click({position: {x: 2, y: 2}}); await settle(200)
+  check('a press inside the menu leaves it open', (await menu.count()) === 1)
+  await page.keyboard.press('Escape'); await settle(200)
+  check('Escape closes the menu', (await menu.count()) === 0)
+  await add.click(); await menu.waitFor()
+  await page.mouse.click(4, 4); await settle(200)
+  check('a press elsewhere closes the menu', (await menu.count()) === 0)
+}
+
 // Rearrange: closed, and when opened it lists only blocks with something to show
 const rearrange = page.locator('[data-setups]')
 check('a new update’s form lists its blocks: cover, words and sketches show, empty extras stay out', (await page.locator('[data-composer] [data-block][data-type="set"]').count()) === 1 && (await page.locator('[data-composer] [data-block][data-type="words"]').count()) === 1 && (await page.locator('[data-composer] [data-block][data-type="questions"]').count()) === 0)

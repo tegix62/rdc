@@ -3,7 +3,8 @@
   small one the composer needs: it closes when you choose, press Escape or
   click elsewhere, and its rows are real menu items for keyboards and readers.
 */
-import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
+import {side, useAway} from '../pop'
 import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 import {Icon} from '../icons'
@@ -25,19 +26,11 @@ export function PopMenu({text, items = [], icon, grid, onChoose}: {text: string;
     if (!open || !box.current || !list.current) return setUp(false)
     const at = box.current.getBoundingClientRect(), pane = box.current.closest('[data-form]')
     const foot = pane?.querySelector('[data-send]')?.getBoundingClientRect().top ?? pane?.getBoundingClientRect().bottom ?? innerHeight
-    const below = Math.min(foot, innerHeight) - at.bottom, above = at.top - Math.max(0, pane?.getBoundingClientRect().top ?? 0)
-    const upward = list.current.offsetHeight + 4 > below && above > below
-    setUp(upward)
-    setRoom(Math.max(180, Math.min(520, (upward ? above : below) - 12)))
+    const where = side(at, list.current.offsetHeight + 4, Math.max(0, pane?.getBoundingClientRect().top ?? 0), Math.min(foot, innerHeight))
+    setUp(where.up)
+    setRoom(Math.max(180, Math.min(520, where.room - 12)))
   }, [open])
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
-  }, [open])
+  useAway(open, () => setOpen(false), [box])
   return (
     <div ref={box} style={{position: 'relative', display: 'inline-block'}}>
       {icon

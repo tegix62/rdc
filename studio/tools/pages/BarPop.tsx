@@ -6,6 +6,7 @@ import {useEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {CSSProperties, ReactNode} from 'react'
 import {NAVY} from '../look'
+import {side, useAway} from '../pop'
 
 export function BarPop({button, width = 320, style, children, ...data}: {
   button: (press: () => void, open: boolean) => ReactNode
@@ -19,14 +20,7 @@ export function BarPop({button, width = 320, style, children, ...data}: {
   const box = useRef<HTMLSpanElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const held = open ? children(() => setOpen(false)) : null
-  useEffect(() => {
-    if (!open) return
-    const away = (e: Event) => { if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false) }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
-    document.addEventListener('pointerdown', away, true)
-    document.addEventListener('keydown', key, true)
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true) }
-  }, [open])
+  useAway(open, () => setOpen(false), [box, list])
   /* where the whole of it is on the screen; asked again as it grows, and as the bar moves with the row */
   useEffect(() => {
     const el = list.current, anchor = box.current?.firstElementChild
@@ -39,8 +33,8 @@ export function BarPop({button, width = 320, style, children, ...data}: {
       return
     }
     const bar = (anchor.closest<HTMLElement>('[data-bar]') ?? anchor).getBoundingClientRect()
-    const below = window.innerHeight - bar.bottom - 16, up = below < Math.min(el.scrollHeight, 240) && bar.top > below
-    place({width, left: Math.max(8, Math.min(bar.left, window.innerWidth - width - 8)), ...(up ? {bottom: window.innerHeight - bar.top + 6, maxHeight: bar.top - 16} : {top: bar.bottom + 6, maxHeight: below})})
+    const {up, room} = side(bar, Math.min(el.scrollHeight, 240) + 16)
+    place({width, left: Math.max(8, Math.min(bar.left, window.innerWidth - width - 8)), ...(up ? {bottom: window.innerHeight - bar.top + 6} : {top: bar.bottom + 6}), maxHeight: room - 16})
   })
   return (
     <span ref={box} style={{display: 'contents'}}>

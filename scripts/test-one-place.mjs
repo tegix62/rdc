@@ -18,7 +18,7 @@ const JOBS = [
   },
   {
     id: 'outside', what: 'closing on a press outside',
-    use: 'studio/tools/pages/BarPop.tsx', home: ['studio/tools/pages/BarPop.tsx'],
+    use: 'studio/tools/pop.ts', home: ['studio/tools/pop.ts'],
     find: /addEventListener\(\s*['"](?:pointerdown|mousedown)['"]/g,
   },
   {

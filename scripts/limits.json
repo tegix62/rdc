@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101952,
-    "why": "1 Jan 2027: E1 (one canvas, with test-pages-both) and E4 (one open-one script for Mosaic and Gather)."
+    "max": 101973,
+    "why": "1 Jan 2027: E1 (one canvas, with test-pages-both) and E4 (open-one) and E5 (pop.ts for four menus, with menu closing checks)."
   },
   "onePlace": {
     "field": {
@@ -29,10 +29,8 @@
     "outside": {
       "studio/tools/SiteTool.tsx": 1,
       "studio/tools/pages/CaseTop.tsx": 1,
-      "studio/tools/pages/Chooser.tsx": 2,
+      "studio/tools/pages/Chooser.tsx": 1,
       "studio/tools/pages/useOwnPress.ts": 1,
-      "studio/tools/rooms/ElementChooser.tsx": 1,
-      "studio/tools/rooms/PopMenu.tsx": 1,
       "studio/tools/rooms/Preview.tsx": 7
     },
     "button": {

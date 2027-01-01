@@ -12,8 +12,9 @@ import {UploadResume} from './UploadResume'
 import {startJob, useJobAt} from './uploadJob'
 import {COPY} from './ui/copy'
 import {SketchSelectBar} from './SketchSelectBar'
-import {moveTo, parseNumbers, reverseSelected} from './rangeOps'
+import {inSlots, moveTo, parseNumbers, reverseSelected} from './rangeOps'
 import {RButton} from '../button'
+import {COLOR} from '../look'
 import {useNarrow} from './narrow'
 import {useDrag} from '../useDrag'
 import {Icon} from '../icons'
@@ -44,8 +45,8 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed}: {
-  env: Env; roomId: number; phaseId: number; updateId?: number; kind: UploadKind | 'sketch'; /** sketches: the words watermarked on the client copy */ disclaimer?: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed, into}: {
+  env: Env; roomId: number; phaseId: number; updateId?: number; /** the Media block they are for, past the first */ into?: string; kind: UploadKind | 'sketch'; /** sketches: the words watermarked on the client copy */ disclaimer?: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
   /** pictures and files; sketches report to the update's screen (ownUploads), which is there when this zone is not */
   onDone?: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
 }) {
@@ -55,7 +56,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
   const [failed, setFailed] = useState<{name: string; error: string}[]>([])
   const [skipped, setSkipped] = useState<string[]>([])
   // sketches go through the two-phase panel (pre-flight, two bars, device queue); pictures and files keep the plain queue
-  const place = {roomId, updateId, slot: 'sketches'} as const
+  const place = {roomId, updateId, slot: 'sketches', into} as const
   const job = useJobAt(place) // still there after the panel has been off the screen
   const [busy, setBusy] = useState(false)
   const go = async (list: File[]) => {
@@ -95,12 +96,12 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
   }, [])
   return (
     <Stack gap={2}>
-      {narrow && button ? <div><RButton {...attr} disabled={!!progress} onClick={() => input.current?.click()} style={{minHeight: 44}}>{progress || button}</RButton></div> : <Card {...attr} as="button" type="button" border padding={3} onClick={() => input.current?.click()} style={{width: '100%', borderStyle: 'dashed'}}
+      {narrow && button ? <div><RButton {...attr} disabled={!!progress} onClick={() => input.current?.click()} style={{minHeight: 44}}>{progress || button}</RButton></div> : <Card {...attr} as="button" type="button" padding={3} onClick={() => input.current?.click()} style={{width: '100%', border: '1px dashed ' + COLOR.ink}}
         >
-        <Text size={1} muted align="center">{progress || idle}</Text>
+        <Text size={1} align="center">{progress || idle}</Text>
       </Card>}
       {busy && job && <div data-upload-problem style={{background: '#f4f4f4', color: '#1a1a1a', padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
-      {kind === 'sketch' && !job && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={(rec) => { setBusy(false); startJob({...place, env, phaseId, disclaimer, files: [], resume: rec}) }} />}
+      {kind === 'sketch' && !job && !into && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={(rec) => { setBusy(false); startJob({...place, env, phaseId, disclaimer, files: [], resume: rec}) }} />}
       {kind === 'sketch' && job && <UploadPanel key={job.id} job={job} disclaimer={disclaimer} removed={removed} onClose={() => setBusy(false)} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
@@ -131,8 +132,8 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
 /** a tile is picked up anywhere but on its buttons */
 export const notAButton = (at: Element) => !at.closest('button, input, label, a')
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclaimer, onChanged, confirmLive}: {
-  env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; disclaimer: string
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, into, disclaimer, onChanged, confirmLive}: {
+  env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; /** every picture of the update, this Media's and the others' */ all: Item[]; into?: string; disclaimer: string
   onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
 }) {
   const narrow = useNarrow()
@@ -146,7 +147,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   const pickedIds = () => order.filter((id) => picked.has(id))
   const reorderTo = async (next: number[]) => {
     try {
-      await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: next}})
+      await env.api(`/updates/${updateId}/items/order`, {method: 'POST', json: {itemIds: inSlots(all, next)}})
       env.forgetPictures?.()
       setFound(null)
       await onChanged()
@@ -185,9 +186,9 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, disclai
   }
   return (
     <Stack gap={2}>
-      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" into={into} removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
         button={list.length ? 'Add more sketches' : 'Add sketches'}
-        idle={list.length ? 'Drop more sketches, or click to choose' : 'Drop sketches here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
+        idle={list.length ? 'Drop more pictures, or click to choose' : 'Drop pictures here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
         before={sent ? confirmLive : undefined} />
       {list.length > 0 && (
         <>

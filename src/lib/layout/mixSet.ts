@@ -19,8 +19,8 @@ const DRAWS = 240
 /** The most pictures on a page: a few large ones in a small set, more where there are many to get through. */
 export const mixMax = (n: number): number => (n <= 24 ? 6 : n <= 60 ? 9 : n <= 120 ? 12 : 16)
 
-/** How many pictures go on each page, in order. */
-export function mixSplit(n: number, seed: number): number[] {
+/** How many pictures go on each page, in order. `alone` says which picture is wide enough to fill a page by itself. */
+export function mixSplit(n: number, seed: number, alone: (i: number) => boolean = () => true): number[] {
   const rng = mulberry32(seed)
   const max = mixMax(n)
   const out: number[] = []
@@ -30,12 +30,14 @@ export function mixSplit(n: number, seed: number): number[] {
     const least = max <= 6 ? 2 : Math.ceil(max * 0.7)
     let k = rng() < 0.15 ? 1 + Math.floor(rng() * 2) : least + Math.floor(rng() * (max - least + 1))
     if (k === out[out.length - 1]) k = k === max ? k - 1 : k + 1
+    if (k === 1 && !alone(n - left)) k = out[out.length - 1] === 2 ? 3 : 2
     out.push(Math.min(k, left))
     left -= out[out.length - 1]
   }
-  // what is left over is never one picture on a page of its own
+  // what is left over is never one picture on a page of its own, unless it fills it
   const last = out.length - 1
   if (last > 0 && out[last] === 1 && out[last - 1] > 2) { out[last - 1]--; out[last]++ }
+  else if (last > 0 && out[last] === 1 && !alone(n - 1)) { out[last - 1]++; out.pop() }
   return out
 }
 

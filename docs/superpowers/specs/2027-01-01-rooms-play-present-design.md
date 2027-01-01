@@ -1,6 +1,7 @@
 # Rooms: shuffle that plays, Present, and Pages' words (Chris, 1 Jan: "build")
 
-Status: approved in conversation. Built in the order below; the plan says what is done.
+Status: approved in conversation. All four parts BUILT on branch `claude/hopeful-pasteur-oiklie`, not merged or deployed until Chris
+says. Not tried on a real iPhone. What is left is at the end.
 
 ## Why
 
@@ -49,4 +50,17 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - A kept page holds its pictures: how many go on each page is decided once and stays while any page is kept.
 - Picture pages are named by their place in the set (`2:s0`, `2:b0`), not in the update, so words added before them do not move them.
 - Arranging a picture page by hand gives every picture its own box (up to 12).
+- Media: the first shows every picture no other one holds (so nothing sent changes); each of the others lists its own (`items` in the
+  update's order, `deck/blocks.ts`). Removing one puts its pictures back in the first. A new update starts with one.
+- A mood board comes from an empty Media ("Use a mood board from Are.na"). One to an update, as before.
+- A picture stands alone on a page only when it is wide enough to fill it.
+- Contents (the list, Stage, date, setups) opens beside the pages from its button and stays as Chris left it on that computer.
+- The browser's Escape closes one thing at a time: a picture shown large, then the presentation.
 - Present on a phone held upright turns the page sideways to fill the screen, as video players do.
+
+## Left
+
+- A phone keeps its two tabs (Content, Layout), and words on the plus open the list there, not a panel (E9 in `docs/refactoring.md`).
+- Moving a picture from one Media to another: today it is uploaded into the one it is for.
+- Only the first Media can be placed by hand on a page; the others are laid out by Shuffle, Try another and Keep.
+- The old ways of laying pictures out (`inside` other than `mix`) stay in the code to draw updates already sent.

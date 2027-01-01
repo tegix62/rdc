@@ -7,7 +7,7 @@
   It never reads picks or answers, so a page never moves under the client
   (anti-goal: "a layout that changes under the client").
 */
-import type {DeckSettings, HandPage, Layout} from '../deckData.ts';
+import type {HandBox, DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
 import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {fillSet} from '../../layout/sets.ts';
@@ -37,16 +37,23 @@ export function boardTiles(u: DeckUpdate): Tile[] {
 
 /**
  * The update's sketch set: its own sketches and images, or (older updates) the room's Are.na board, anchors first.
+ * With more than one Media the pictures the others hold come too, whatever the first one shows (tilesOf: one Media's alone).
  * which = 'board': the update's own mood board.
  */
 export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'board' = 'sketches'): Tile[] {
   if (which === 'board') return boardTiles(u);
-  if (u.setSource === 'board' && u.board?.length) return boardTiles(u);
+  const held = () => itemTiles(u).filter((t) => u.blocks?.some((b) => b.items?.includes(t.number)));
+  if (u.setSource === 'board' && u.board?.length) return [...boardTiles(u), ...held()];
   if (u.setSource === 'board') {
     const b = [...room.board.filter((x) => x.anchor), ...room.board.filter((x) => !x.anchor)];
-    return b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const}));
+    return [...b.map((x) => ({key: `${u.number}:M${x.number}`, label: `M${x.number}`, number: x.number, src: x.src, ratio: 1, source: 'board' as const})), ...held()];
   }
-  return u.items
+  return itemTiles(u);
+}
+
+/** The update's own pictures. */
+const itemTiles = (u: DeckUpdate): Tile[] =>
+  u.items
     .filter((i) => IMAGE_KINDS.has(i.kind))
     .map((i) => ({
       key: `${u.number}:${i.number}`,
@@ -57,11 +64,10 @@ export function tilesFor(u: DeckUpdate, room: DeckRoom, which: 'sketches' | 'boa
       source: 'item' as const,
       ...(setOf(u.blocks, i.number)?.pick === false ? {look: true as const} : {}),
     }));
-}
 
 /** The pictures one Media shows: its own, or for the first every one no other holds. */
 export const tilesOf = (u: DeckUpdate, room: DeckRoom, b: BlockSpec | undefined): Tile[] =>
-  tilesFor(u, room).filter((t) => t.source !== 'item' || !u.blocks || (b ? setOf(u.blocks, t.number)?.id === b.id : !u.blocks.some((x) => x.items?.includes(t.number))));
+  tilesFor(u, room).filter((t) => (t.source !== 'item' ? !b?.items : !u.blocks || (b ? setOf(u.blocks, t.number)?.id === b.id : !u.blocks.some((x) => x.items?.includes(t.number)))));
 
 /*
   Chris's paragraphs, with any paragraph too long for one full page cut at a
@@ -736,7 +742,7 @@ function mixPages(tiles: Tile[], taken: Set<number>, set: string, n: number, lay
   const out: [Page, number][] = [];
   const free = tiles.filter((_, i) => !taken.has(i));
   let at = 0, from = 0;
-  mixSplit(tiles.length, seedFor(layout, n, `${n}:mode`) + (set === 's' ? 0 : set === 'b' ? 1 : [...set].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7))).forEach((k, i) => {
+  mixSplit(tiles.length, seedFor(layout, n, `${n}:mode`) + (set === 's' ? 0 : set === 'b' ? 1 : [...set].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), (i) => (tiles[i].ratio || 1) / (full.w / full.h) >= 0.65).forEach((k, i) => {
     let take = 0;
     for (let t = at; t < at + k; t++) if (!taken.has(t)) take++;
     if (take) {

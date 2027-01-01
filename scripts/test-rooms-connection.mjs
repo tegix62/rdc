@@ -7,7 +7,7 @@
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A, DEMO} from './lib/rooms-demo.mjs'
+import {A, contentsOpen, DEMO} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -16,6 +16,7 @@ const errors = []
 async function open(viewport) {
   const page = await browser.newPage({viewport})
   page.on('pageerror', (e) => errors.push(e.message))
+  await contentsOpen(page)
   await page.goto(DEMO)
   const call = (p, method = 'GET', json) => page.evaluate(async ([u, m, j]) => (await (window.__real ?? window.fetch)(u, {method: m, ...(j ? {body: JSON.stringify(j), headers: {'Content-Type': 'application/json'}} : {})})).json(), [A + p, method, json])
   let room

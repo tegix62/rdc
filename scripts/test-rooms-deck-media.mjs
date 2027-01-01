@@ -4,7 +4,7 @@
 */
 import {checker} from './lib/check.mjs'
 import {DEFAULT_DECK, validateLayout} from '../src/lib/rooms/deckData.ts'
-import {compose, composeRoom, tilesFor} from '../src/lib/rooms/deck/compose.ts'
+import {compose, composeRoom, tilesFor, tilesOf} from '../src/lib/rooms/deck/compose.ts'
 import {mainSet, parseBlocks, stripCoverTitle, validateBlocks} from '../src/lib/rooms/deck/blocks.ts'
 import {deal, layoutOf, toggleLock} from '../src/lib/rooms/deck/steer.ts'
 import {afterFor, blockOf, takeOver} from '../src/lib/rooms/deck/hand.ts'
@@ -59,4 +59,10 @@ check('on the phone too, each where it stands', phone.indexOf('data-tile="2:12"'
 check('a picture since removed leaves no hole', composeRoom(room, [{...u(), items: sketches(12).filter((s) => s.number !== 6)}]).flatMap(held).length === 11)
 check('an empty one draws no page', !compose(u([...order, {id: 'b6', type: 'set', items: []}]), room, settings, l).some((p) => p.key.includes('b6')))
 for (const inside of ['dealt', 'large', 'browse']) check(`an update laid out the old way (${inside}) shows them all`, compose({...u(), settings: {...settings, inside}}, room, {...settings, inside, media: 0}, l).flatMap(held).sort((a, b) => a - b).join() === sketches(12).map((s) => s.number).join())
+// an older update whose first Media is the room's mood board
+{
+  const old = {...u(), setSource: 'board'}, r = {...room, board: [1, 2, 3].map((n) => ({number: n, src: null, caption: null}))}
+  check('the room\'s mood board stays in the first Media only', tilesOf(old, r, order[1]).map((t) => t.label).join() === 'M1,M2,M3' && tilesOf(old, r, {id: 'b6', type: 'set', items: []}).length === 0)
+  check('and another beside it shows its own pictures, which open large', tilesOf(old, r, order[3]).map((t) => t.number).join() === '5,6,9' && tilesFor(old, r).length === 6)
+}
 done()

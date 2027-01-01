@@ -147,7 +147,7 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
     if (present || !room) return;
     overlay = null;
     const keys = attachPresent(document, {move: movePresent, draw: () => render(), busy: () => !!viewer});
-    const screen = takeScreen(document, () => endPresent());
+    const screen = takeScreen(document, () => (viewer ? closeLayer() : endPresent())); // the browser's own Escape leaves full screen: same rule
     present = {at, end: () => { keys(); screen(); }};
     render();
   }
@@ -375,7 +375,8 @@ export function startRoom(root: HTMLElement, opts: {base?: string} = {}) {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (viewer || overlay)) closeLayer();
+    // the one Escape closes one thing: the picture, not the presentation under it
+    if (e.key === 'Escape' && (viewer || overlay)) { closeLayer(); return e.stopImmediatePropagation(); }
     /* Tab goes round inside the layer on top, never to the page behind it */
     const layer = e.key === 'Tab' && (viewer || overlay) ? root.querySelector('.room-viewer, .room-sheet, .room-menu') : null;
     if (layer) {

@@ -25,6 +25,7 @@ check('no pictures, no pages', mixSplit(0, 3).length === 0)
 check('a small set is at most 6 to a page', Array.from({length: 50}, (_, s) => mixSplit(20, s + 1)).every((sp) => Math.max(...sp) <= 6))
 check('200 pictures are at most 24 pages', Array.from({length: 50}, (_, s) => mixSplit(200, s + 1)).every((sp) => sp.length <= 24))
 check('a page of three or more never leaves one picture over', Array.from({length: 300}, (_, s) => mixSplit(5 + (s % 30), s + 1)).every((sp) => !(sp.at(-1) === 1 && sp.at(-2) > 2)))
+check('a picture too narrow to fill a page is never alone on one', Array.from({length: 400}, (_, s) => mixSplit(2 + (s % 30), s + 1, () => false)).every((sp, s) => !sp.includes(1) && sp.reduce((a, b) => a + b, 0) === 2 + (s % 30)))
 check('8 pictures are split in several ways', new Set(Array.from({length: 30}, (_, s) => mixSplit(8, s + 1).join())).size >= 6)
 
 let whole = true, inBox = true, order = true, apart = true, small = 1e9, thin = 1e9

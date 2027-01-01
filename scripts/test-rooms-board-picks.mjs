@@ -5,7 +5,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {openDemo} from './lib/rooms-demo.mjs'
+import {addMoodBoard, openDemo} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -18,8 +18,7 @@ await call(`/updates/${draft.id}`, 'PATCH', {blocks_json: JSON.stringify([{id: '
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
-await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'Mood board'}).or(page.getByRole('menuitem', {name: 'Mood board'})).first().click()
+await addMoodBoard(page)
 await page.waitForSelector('[data-piece-key]')
 await page.waitForTimeout(1500)
 

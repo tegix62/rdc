@@ -49,6 +49,7 @@ const pngB64 = await page.evaluate(() => { const c = document.createElement('can
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 const beforeIds = new Set((await get(`/rooms/${hm.id}`)).items.map((i) => i.id))
+if (!(await page.locator('[data-form]').count())) await page.click('[data-contents]')
 await page.waitForSelector('[data-sketch-drop]')
 await page.setInputFiles('input[type="file"][accept="image/*"]', {name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(pngB64, 'base64')})
 // the room opens on its latest update; a sent one asks before a change goes live

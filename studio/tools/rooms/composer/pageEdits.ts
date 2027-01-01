@@ -3,7 +3,7 @@
   another layout, and edit by hand. Worked out afresh on each drawing from the pages as they are.
 */
 import type {MutableRefObject} from 'react'
-import type {BlockSpec} from '../../../../src/lib/rooms/deck/blocks'
+import type {BlockSpec, BlockType} from '../../../../src/lib/rooms/deck/blocks'
 import {tryAnother as dealAnother} from '../../../../src/lib/layout/tryAnother'
 import {compose} from '../../../../src/lib/rooms/deck/compose'
 import type {previewCtx} from '../../../../src/lib/rooms/deck/fromView'
@@ -12,7 +12,7 @@ import {renderPages} from '../../../../src/lib/rooms/deck/render'
 import {isDealtKey, newHandKey, reshape, setHandPage, takeOverPage} from '../../../../src/lib/rooms/deck/steer'
 import {movePage, pageBlockIds} from '../../../../src/lib/rooms/deck/movePage'
 import type {Layout} from '../../../../src/lib/rooms/deckData'
-import {addElement, addPageAfter, type Added, type Rect} from '../../../../src/lib/rooms/deck/elements'
+import {addElement, addPageAfter, anchorOf, type Added, type Rect} from '../../../../src/lib/rooms/deck/elements'
 import {FORMATS} from '../../../../src/lib/rooms/deck/grid'
 import type {Page} from '../../../../src/lib/rooms/deck/types'
 import type {ElementKind} from '../ElementChooser'
@@ -26,7 +26,7 @@ export const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
 export type Chosen = {at: {left: number; top: number}; rect?: Rect; cell?: boolean}
 
-export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne}: {
+export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents}: {
   blocks: BlockSpec[]; layout: Layout; pages: Page[]
   ctx: NonNullable<ReturnType<typeof previewCtx> | null>; me: NonNullable<ReturnType<typeof previewCtx>>['updates'][number]
   d: Fields; fmt: 'wide' | 'standard'; sel: number
@@ -37,6 +37,10 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   imageRect: MutableRefObject<Rect | undefined>; imageCell: MutableRefObject<boolean>; imageInput: MutableRefObject<HTMLInputElement | null>
   setSel: (i: number) => void; setOpen: (id: string | null) => void; setAddNote: (note: string) => void; setArrange: (open: boolean) => void
   setArmSel: (i: number) => void; setChooser: (c: Chosen | null) => void; setOnlyOne: (key: string | null) => void
+  /** a new block after this one (null: at the end) */
+  addBlock: (type: BlockType, after: string | null) => string
+  /** the list of everything in the update is on the screen */
+  contents: boolean
 }) {
   const steer = (l: Layout) => commit({layout: l})
   const lattice = me.settings.lattice
@@ -62,6 +66,8 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   const onPiece = (kind: string, key: string, blockId?: string) => {
     if (blockId) return focusBlock(blockId)
     const pg = pages.find((p) => p.key === key)
+    const own = kind === 'set' && pg?.lay.find((l) => l.kind === 'set')?.block // a Media past the first
+    if (own) return focusBlock(own)
     const type = kind === 'cover-words' ? 'cover' : kind === 'decisions' ? 'questions' : kind
     const id = (kind === 'note' && pg?.lay.find((l) => l.kind === 'note')?.block) || (kind === 'set' && pg?.type === 'page' && /^\d+:b\d+$/.test(pg.key) ? blocks.find((b) => b.type === 'board')?.id : null) || blocks.find((b) => b.type === type)?.id
     if (id) focusBlock(id)
@@ -77,7 +83,9 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
     if (type) begin.current.at = `note:${r.noteId}:heading`
     commit({blocks: r.blocks, layout: r.layout})
     setArrange(false)
-    focusBlock(r.noteId)
+    // it is typed in, or seen, where it is: the panel is not needed for it
+    if (contents) focusBlock(r.noteId)
+    else setOpen(null)
   }
   const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
   const rowH = FORMATS[fmt].rh
@@ -88,10 +96,13 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
     if (r && kind === 'sketches' && d.setSource === 'board') commit({blocks: r.blocks, layout: r.layout, setSource: 'items'}).then(() => focusBlock(r.noteId))
     else applyAdded(r, kind === 'text')
   }
-  const choose = (c: ElementKind) => {
+  const choose = (c: ElementKind | BlockType) => {
     const rect = chooser?.rect
     setChooser(null)
-    if (c === 'page') return addPage()
+    // from the plus: words go in a box on this page (a new one after the cover and the like), a page after it, anything else after what is on it
+    if (c === 'newpage' || (c === 'note' && cur?.type !== 'page')) return addPage()
+    if (c === 'note') return put('text')
+    if (c !== 'text' && c !== 'image' && c !== 'sketches') return focusBlock(addBlock(c, cur ? anchorOf(cur, blocks, layout) ?? pageBlockIds(cur, blocks, layout).at(-1) ?? null : null))
     if (c === 'image') { imageRect.current = rect; imageCell.current = !!chooser?.cell; imageInput.current?.click(); return }
     put(c === 'text' ? 'text' : 'sketches', rect, undefined, chooser?.cell)
   }

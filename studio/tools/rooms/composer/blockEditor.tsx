@@ -1,35 +1,41 @@
 /* Each block's own editor, right under its row: what you drop or type here is what the page shows. */
 import type {ReactNode} from 'react'
 import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
-import type {BlockSpec} from '../../../../src/lib/rooms/deck/blocks'
+import {setOf, type BlockSpec} from '../../../../src/lib/rooms/deck/blocks'
 import {RButton} from '../../button'
 import {NoteFields, Typed} from '../BlockWording'
 import {LoomField} from '../UpdateForm'
 import {DropZone, SketchDrop} from '../SketchDrop'
 import {MoodBoardPicker, type Pick} from '../MoodBoardPicker'
+import {Tick} from '../Tick'
+import {COPY} from '../ui/copy'
+import {BLOCK_NAME} from '../blocksUi'
 import {ForYou} from '../ForYou'
 import type {WordsAt} from '../previewWords'
 import type {Env, Item, NoteRow} from './types'
 import type {Update} from './useUpdate'
 
-export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf}: {
+export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf, onMoodBoard}: {
   env: Env; roomId: number
   /** the update, loaded */
-  u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>}
+  u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   /** words as they stand, typing on the preview included */
   shown: (at: WordsAt) => string
   setBlock: (id: string, patch: Partial<BlockSpec>) => unknown
   disclaimer: string; loom: Item | null; sketches: Item[]; files: Item[]; questions: NoteRow[]; picksOf: Pick[]
+  /** an empty Media becomes the mood board; not there when the update shows one already */
+  onMoodBoard?: (b: BlockSpec) => unknown
 }) {
   const {api, sure, onFail} = env
   const {full, upd, roomUrl, commit, direct, patchRow, reload, remember, setBusy, changePicks, liveOk} = u
   const published = upd.status === 'published'
+  const mediaOf = (b: BlockSpec) => sketches.filter((i) => setOf(u.d.blocks, i.number)?.id === b.id)
   return (b: BlockSpec): ReactNode => {
     switch (b.type) {
       case 'words':
-        return <Typed label="Your words" hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+        return <Typed label={BLOCK_NAME.words} hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
       case 'next':
-        return <Typed label="What happens next" hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
+        return <Typed label={BLOCK_NAME.next} hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
       case 'video':
         return (
           <LoomField url={loom?.url ?? null} onFail={onFail}
@@ -47,8 +53,12 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
         )
       case 'set':
         return (
-          <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={sketches} disclaimer={disclaimer}
-            onChanged={reload} confirmLive={liveOk} />
+          <Stack gap={3}>
+            <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={mediaOf(b)} all={sketches} into={b.items ? b.id : undefined} disclaimer={disclaimer}
+              onChanged={reload} confirmLive={liveOk} />
+            {mediaOf(b).length > 0 && <Tick data-can-pick="" label={COPY.blocks.canPick} on={b.pick !== false} onChange={(on) => setBlock(b.id, {pick: on ? undefined : false})} />}
+            {!mediaOf(b).length && onMoodBoard && (b.items || u.d.setSource !== 'board') && <div><RButton data-mood-board onClick={() => onMoodBoard(b)}>{COPY.blocks.moodBoard}</RButton></div>}
+          </Stack>
         )
       case 'board':
         return (

@@ -32,7 +32,7 @@ export function HandEditor({hand, blocks, onChange, ask}: {hand: HandPage; block
   const byId = (id: string) => blocks.find((b) => b.id === id)
   const onPage = new Set(hand.boxes.map((b) => b.block))
   const items: PopItem[] = []
-  for (const b of blocks.filter((x) => HAND_TYPES.includes(x.type))) {
+  for (const b of blocks.filter((x) => HAND_TYPES.includes(x.type) && !x.items)) {
     if (!onPage.has(b.id)) items.push({text: blockLabel(b), onClick: () => onChange(pullBlock(hand, blocks, b.id))})
     if (PARTED.includes(b.type)) {
       items.push({text: `${blockLabel(b)}, a part`, onClick: async () => {

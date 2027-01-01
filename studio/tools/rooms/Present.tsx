@@ -70,7 +70,7 @@ export function Present({ctx: full, update, start, roomSlug, blob, onClose}: {
     doc.addEventListener('keydown', key)
     const keys = attachPresent(doc, {move, draw: () => draw(), busy: () => !!large})
     doc.addEventListener('click', click)
-    const screen = takeScreen(document, () => close.current(at))
+    const screen = takeScreen(document, () => { if (large) { large = null; draw() } else close.current(at) })
     draw()
     void (doc as any).fonts?.ready.then(() => fitRoomBaselines(root))
     return () => { keys(); screen(); doc.removeEventListener('keydown', key); doc.removeEventListener('click', click) }

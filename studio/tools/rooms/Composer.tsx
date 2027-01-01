@@ -1,8 +1,8 @@
 /*
-  THE COMPOSER (blocks spec §3, mockups A and B): one update, written on the
-  left, drawn on the right by the client's own code. The left is the update's
-  running order as a list of blocks, each opening to its content and its
-  wording; the right is the live preview with Deal / Reshape / Lock.
+  THE COMPOSER: one update, made on its own pages, drawn by the client's own
+  code. Tap a piece to change it in the panel beside it (BlockPanel); words are
+  typed where they are. Contents opens the whole running order on the left. A
+  phone has one pane at a time: Edit (the order) or Layout (the pages).
 
   A draft saves as Chris leaves each field (and at once for a click, a drag or
   a switch). A published update is already in the client's room, so changes to
@@ -17,7 +17,7 @@ import {createPortal} from 'react-dom'
 import {IconButton} from '../button'
 import {isNarrow, useNarrow} from './narrow'
 import {Box, Flex, Text} from '@sanity/ui'
-import {parseBlocks, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {mainSet, parseBlocks, setOf, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx} from '../../../src/lib/rooms/deck/fromView'
 import {layoutOf} from '../../../src/lib/rooms/deck/steer'
@@ -34,10 +34,14 @@ import {useUpdate} from './composer/useUpdate'
 import {blockEditor} from './composer/blockEditor'
 import {pageEdits, type Chosen} from './composer/pageEdits'
 import {sending, useWhoFor, PhoneSendBar, SendFooter, WhoFor} from './composer/send'
+import {BlockWording} from './BlockWording'
+import {BlockPanel} from './composer/BlockPanel'
 import {FormPane} from './composer/FormPane'
 import {PreviewPane} from './composer/PreviewPane'
 
 export type {Env} from './composer/types'
+
+const CONTENTS = 'rooms-contents'
 
 export function Composer({env, roomId, updateId, clientState, onBack, onChanged}: {env: Env; roomId: number; updateId: number; /** the contract and payment as they stand: a change in People redraws the preview */ clientState?: string; onBack?: () => void; onChanged?: () => void}) {
   const {api, onFail} = env
@@ -79,7 +83,10 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const [phoneSel, setPhoneSel] = useState<string | null>(null)
   // a wide window has no Arrange panel: close it, so rotating back does not bring it back by itself
   useEffect(() => { if (!narrow) setArmClosed(false) }, [narrow])
-  const [wide, setWide] = useState(false)
+  // the list of everything in the update, beside the pages: closed until asked for, then as Chris left it
+  const [contentsOpen, setContentsOpen] = useState(() => { try { return localStorage.getItem(CONTENTS) === '1' } catch { return false } })
+  const setContents = (on: boolean) => { setContentsOpen(on); setOpen(null); try { localStorage.setItem(CONTENTS, on ? '1' : '') } catch { /* not kept */ } }
+  const contents = narrow || contentsOpen
   const who = useWhoFor()
   const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER)
   useEffect(() => void api<{value: string | null}>('/settings/disclaimer').then((r) => r.value && setDisclaimer(r.value)).catch(() => {}), [api])
@@ -120,12 +127,15 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const published = upd.status === 'published'
   const info = (b: BlockSpec) => ({summary: summary(b, me, ctx.room), empty: isEmpty(b, me, ctx.room) && !(b.type === 'words' && typedNow?.at === 'words' && typedNow.value.trim())})
 
-  const addBlock = (type: BlockType): string => {
+  /** a new block, after another when it is added on a page */
+  const addBlock = (type: BlockType, after: string | null = null): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
-    const there = blocks.find((x) => x.type === type && !REPEATABLE.includes(type))
-    if (there) { setFresh((f) => [...f, there.id]); return there.id }
-    const b = newBlock(blocks, type)
-    setBlocks([...blocks, b])
+    const there = blocks.find((x) => x.type === type && (!REPEATABLE.includes(type) || (type === 'set' && isEmpty(x, me, ctx.room))))
+    const b = there ?? newBlock(blocks, type)
+    const rest = blocks.filter((x) => x !== there)
+    const at = after === null || after === b.id ? -1 : rest.findIndex((x) => x.id === after)
+    if (at >= 0) setBlocks([...rest.slice(0, at + 1), b, ...rest.slice(at + 1)])
+    else if (!there) setBlocks([...blocks, b])
     setFresh((f) => [...f, b.id])
     return b.id
   }
@@ -133,9 +143,16 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   // and turn off "the mood board is this update's set" (it hides the sketches)
   const sketchesOnPage = async () => {
     const patch: Partial<Fields> = {}
-    if (!blocks.some((b) => b.type === 'set')) patch.blocks = withSketchesBlock(blocks)
+    if (!mainSet(blocks)) patch.blocks = withSketchesBlock(blocks)
     if (d.setSource === 'board') patch.setSource = 'items'
     if (Object.keys(patch).length) await commit(patch)
+  }
+  /** An empty Media becomes the mood board, in its place. The order may hold one with nothing in it: that is the one */
+  const toMoodBoard = (b: BlockSpec) => {
+    const board: BlockSpec = blocks.find((x) => x.type === 'board') ?? {id: b.id, type: 'board'}
+    setBlocks(blocks.filter((x) => x !== board).map((x) => (x.id === b.id ? board : x)))
+    setFresh((f) => [...f, board.id])
+    if (!contents) setOpen(board.id) // in the list its picker is on show already
   }
   const removeBlock = (b: BlockSpec) => {
     // hand pages that followed it or held it are re-pointed, so none jumps to the front or lingers empty
@@ -191,6 +208,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
 
   const live = full.items.filter((i) => !i.deleted)
   const sketches = live.filter((i) => i.update_id === upd.id && i.kind === 'sketch')
+  /** the ones in the first Media: a part of it on a page is counted among these */
+  const mainSketches = sketches.filter((i) => !blocks.some((b) => b.items && setOf(blocks, i.number)?.id === b.id))
   const files = live.filter((i) => i.update_id === upd.id && i.kind === 'file')
   const loom = upd.loom_item_id == null ? null : live.find((i) => i.id === upd.loom_item_id) ?? null
   const questions = full.notes.filter((n) => n.update_id === upd.id && n.kind === 'decision' && !!n.is_question && !n.supersededBy)
@@ -201,14 +220,23 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   // an update made before running orders deals without a list: the client would not draw hand pages for it until it has one
   // (a sent update's unsent changes count: they are the list it will have once sent)
   const listSaved = !!parseBlocks(upd.blocks_json) || !!waiting.get(upd.id)?.blocks
-  const pe = pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount: sketches.length, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne})
+  const pe = pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount: mainSketches.length, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents})
   // what an upload brought: the image drawn on a page goes there; anything else must show among the sketches
   takeUpload.current = async (job, added) => {
     if (job.meta) return pe.imagesUp(job, added)
+    const into = job.into ? dRef.current!.blocks.find((b) => b.id === job.into) : undefined
+    if (into) {
+      // theirs before they are read back, so they never show in the first Media on the way
+      const items = [...new Set([...(into.items ?? []), ...added.map((a) => a.number)])]
+      if (added.length) await commit({blocks: dRef.current!.blocks.map((b) => (b.id === into.id ? {...b, items} : b))})
+      return reload()
+    }
     await reload()
     if (added.length) await sketchesOnPage()
   }
-  const inline = blockEditor({env, roomId, u: loadedUpdate, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf})
+  const inline = blockEditor({env, roomId, u: loadedUpdate, shown, setBlock, disclaimer, loom, sketches, files, questions, picksOf, onMoodBoard: blocks.some((b) => b.type === 'board' && !isEmpty(b, me, ctx.room)) ? undefined : toMoodBoard})
+  const body = (b: BlockSpec) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />
+  const tapped = !contents && open ? blocks.find((b) => b.id === open) : undefined
   const publish = sending({env, u: loadedUpdate, blocks, hidden, who, onChanged})
   const bar = {published, dirty: u.dirty, date: upd.date_label, publish}
 
@@ -222,19 +250,21 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {/* the form */}
       {/* the form scrolls on its own, so Send stays at its foot */}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
-      {(!narrow || pane === 'form') && (
-      <FormPane env={env} u={loadedUpdate} narrow={narrow} wide={wide} blocks={blocks} wordsFor={wordsFor} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
-        hidden={hidden} inline={inline} selectBlock={pe.selectBlock} saveSuggestion={saveSuggestion} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && <SendFooter {...bar} />} />
+      {(narrow ? pane === 'form' : contents) && (
+      <FormPane env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} wordsFor={wordsFor} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
+        hidden={hidden} inline={inline} body={body} selectBlock={pe.selectBlock} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && <SendFooter {...bar} />} />
       )}
 
       {/* the preview */}
       {(!narrow || pane === 'preview') && (
-      <PreviewPane env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={sketches} disclaimer={disclaimer}
-        narrow={narrow} phone={phone} setPhone={setPhone} fmt={fmt} setFmt={setFmt} lines={lines} setLines={setLines} wide={wide} setWide={setWide} onlyOne={onlyOne} addNote={addNote} chooser={chooser}
+      <PreviewPane env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={mainSketches} disclaimer={disclaimer}
+        narrow={narrow} phone={phone} setPhone={setPhone} fmt={fmt} setFmt={setFmt} lines={lines} setLines={setLines} contents={contents} setContents={setContents} hidden={hidden} onBack={onBack} onlyOne={onlyOne} addNote={addNote} chooser={chooser}
         imagePlace={imagePlace} imageUp={imageUp} imageInput={imageInput} imageRect={imageRect} imageCell={imageCell} begin={begin} stored={stored} editable={editable} setTyped={setTypedNow} typedOnPage={typedOnPage}
         phoneSel={phoneSel} setPhoneSel={setPhoneSel} setSel={setSel} setArmClosed={setArmClosed} setArmSel={setArmSel} setAddNote={setAddNote} setChooser={setChooser}
         onWordsInForm={(block) => { setWordsFor(block); setPane('form') }} publish={publish} />
       )}
+
+      {tapped && <BlockPanel key={tapped.id} block={tapped} busy={u.busy} inline={inline} body={body} onOwn={(on) => setBlock(tapped.id, {own: on || undefined})} onRemove={() => removeBlock(tapped)} onClose={() => setOpen(null)} />}
 
       {/* outside the panes: Send is pressed from either */}
       {who.whoFor && <WhoFor env={env} u={loadedUpdate} who={who} onChanged={onChanged} />}

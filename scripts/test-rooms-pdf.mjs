@@ -71,7 +71,9 @@ const phone = async () => {
   const n = Number((await stage.locator('.pbtns span').innerText()).split('/')[1])
   const [tab] = await Promise.all([page.waitForEvent('popup'), stage.locator('[data-present-pdf]').click()])
   await tab.locator('.room-print').waitFor({state: 'attached'})
-  await tab.waitForFunction(() => [...document.images].every((i) => i.naturalWidth) && document.title)
+  const state = () => tab.evaluate(() => ({printed: !!document.documentElement.dataset.printed, title: document.title, missing: [...document.images].filter((i) => !i.naturalWidth).length, fonts: document.fonts.status}))
+  for (let i = 0; i < 100 && !(await state()).printed; i++) await new Promise((r) => setTimeout(r, 200))
+  eq('a phone: the tab asks to be printed, its pictures in it', await state(), {printed: true, title: 'Halfmoon Coffee, Update 2', missing: 0, fonts: 'loaded'})
   await tab.addStyleTag({content: '@page{margin:2cm 1.8cm}'}) // the site's own, which a client's page has too
   eq('a phone: the PDF has a sheet for every page, 16:9', sheets(await tab.pdf({preferCSSPageSize: true})), {count: n, sizes: ['893x504']})
   await page.close()

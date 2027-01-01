@@ -9,6 +9,14 @@ import {fitRoomBaselines} from './baseline.ts';
 import {renderPages, type Ctx} from './render.ts';
 import type {Page} from './types.ts';
 
+/** Not decode(): in a tab that is not being drawn that may never come. */
+const loaded = (img: HTMLImageElement) => new Promise<void>((yes, no) => {
+  const say = () => (img.naturalWidth ? yes() : no(new Error('no picture')));
+  if (img.complete) return say();
+  img.onload = say;
+  img.onerror = say;
+});
+
 export async function printPages(doc: Document, pages: Page[], ctx: Ctx, title: string, pictures: (root: HTMLElement) => Promise<unknown>[]): Promise<boolean> {
   const win = doc.defaultView!;
   doc.querySelector('.room-print')?.remove();
@@ -22,13 +30,13 @@ export async function printPages(doc: Document, pages: Page[], ctx: Ctx, title: 
   doc.body.append(root);
   try {
     await Promise.all(got);
-    await Promise.all([...root.querySelectorAll('img')].map((img) => img.decode()));
+    await Promise.all([...root.querySelectorAll('img')].map(loaded));
   } catch {
     root.remove();
     return false;
   }
-  // the type's own files are asked for when words in it are first drawn
-  await doc.fonts.ready;
+  // the type's own files are asked for when words in it are first drawn. Never waited on for good: a tab that is not being drawn may not say
+  await Promise.race([doc.fonts.ready, new Promise((go) => setTimeout(go, 5000))]);
   fitRoomBaselines(root);
   // the file is named after the window's title
   const top = win.parent.document, was = top.title;

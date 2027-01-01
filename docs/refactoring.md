@@ -152,17 +152,29 @@ wide: about 230 pictures, about 30 on screen). The cause is not found yet. One 3
 
 ### Keeping it from coming back
 
-Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it, and a failed check on GitHub does not stop a merge
-today (`main` is not protected). To build, as quick tests so they run on every push:
+Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it. These are quick tests, so they run with
+`npm test` and on every push (the GitHub job `checks`, in `build-check.yml`). What each allows today is written in
+`scripts/limits.json`.
 
-- [ ] G1 **One place only.** A list of jobs and the one file allowed to do each (a typing box, closing on a press outside, a
-  drawn button, a color, sending a file). A new file doing it fails, naming the shared part. Today's extras are listed by
-  name, and the list can only get shorter.
-- [ ] G2 **Nothing left behind.** Fails on code that nothing uses, and on new copy-paste.
-- [ ] G3 **Size.** The line count is written down; going over it fails until the commit says why and raises the number.
-- [ ] G4 **Twins.** Until E1 to E3 are done, a change to one of a pair fails unless the other changes too or the commit says why not.
-- [ ] G5 **Red means no merge.** Chris switches on protection for `main` in GitHub, so a failed check blocks the merge. The
-  checks must then also run on changes that only touch docs, or those could never merge.
+- [x] G1 **One place only** (`test-one-place.mjs`, done 1 Jan). For a browser field, closing on a press outside, a drawn
+  button, a color and sending a file, each Studio file that does it is listed with a count. A new one fails, naming the
+  shared part. A count that drops must be written down, so the list only gets shorter.
+- [x] G2 **Nothing left behind** (`test-nothing-left.mjs`, done 1 Jan). Fails on a file or export nothing uses (knip) and
+  on new copy-paste (jscpd). Nine exports are listed that only tests use; 16 copied passages are listed.
+- [x] G3 **Size** (`test-size.mjs`, done 1 Jan). Over the written number fails until the number is raised with a reason;
+  more than 300 under asks for it to be lowered.
+- [x] G4 **Twins** (`test-twins.mjs`, done 1 Jan). The pairs are listed in `limits.json`. A branch that changes one side
+  only needs a commit line `Twin <name>: why`. Take a pair out when it becomes one piece of code (E1, E2, E3).
+- [ ] G5 **Red means no merge. Needs Chris**, on github.com, in `tegix62/rdc`:
+  1. Settings, then Rules, then Rulesets, then "New ruleset", then "New branch ruleset".
+  2. Name: `main needs checks`. Enforcement status: Active.
+  3. Target branches: Add target, "Include default branch".
+  4. Tick "Require status checks to pass". Press "Add checks", type `checks`, pick it. Leave "Require a pull request"
+     unticked. Leave "Restrict deletions" and "Block force pushes" ticked.
+  5. Create.
+  One thing stops working after this: the "freeze layouts" button (`freeze-layouts.yml`) pushes straight to `main` and
+  would be refused. Until it is changed to use a branch, switch the ruleset to Disabled before pressing it, then back.
+- [ ] G6 (found doing G5) `freeze-layouts.yml` should put its result on a branch and merge it once the checks pass.
 
 ## Pages
 

@@ -1,0 +1,13 @@
+{
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs", "functions/**/*.ts", "src/scripts/**/*.ts", "demo/*/main.tsx", "demo/*/*Stub.ts", "demo/*/*-stub.ts"],
+      "project": ["src/**/*.{ts,tsx,astro,mjs}", "scripts/**/*.mjs", "functions/**/*.ts", "demo/**/*.{ts,tsx}"]
+    },
+    "studio": {
+      "entry": ["sanity.config.ts", "sanity.cli.ts", "migration/*.mjs", "standalone/*.{ts,tsx}"],
+      "project": ["**/*.{ts,tsx}"]
+    }
+  }
+}

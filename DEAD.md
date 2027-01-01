@@ -270,3 +270,8 @@ needs it.
 
 Reachability is the easy half. Whether a thing is *finished with* is the
 half a script can't answer.
+
+## 1 Jan 2027: the Layout view's remove and type helpers
+
+`removeContent`, `keysOf` and `textPatch` (`src/lib/layout/pageBody.ts`), left from the removed Layouts tool and used only
+by their own checks in `scripts/test-page-body.mjs`. Found by the G2 check.

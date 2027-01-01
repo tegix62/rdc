@@ -147,8 +147,10 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
-**Also found:** /portfolio downloads 30 to 34 MB of pictures before anyone scrolls (measured on the live site, 1440 and 390
-wide: about 230 pictures, about 30 on screen). The cause is not found yet. One 300px picture is 1.3 MB.
+- [x] **/portfolio downloaded 35 MB before anyone scrolled** (1440 wide; 20 MB at 390). Cause: `imagesLoaded`, which
+  waited for every picture in the grid and so asked for all of them. Removed; now 13 MB and 16 MB, the rest as you
+  reach them (`test-portfolio-loads.mjs`). What is left is big files, not code: some small animated pictures are
+  0.6 to 1.4 MB each (the worst: a 300px moving WebP at 1.4 MB). Chris: smaller copies of those would halve it again.
 
 ### Keeping it from coming back
 

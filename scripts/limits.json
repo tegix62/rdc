@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101570,
-    "why": "1 Jan 2027: first written down, with the four checks themselves."
+    "max": 101646,
+    "why": "1 Jan 2027: the test that holds /portfolio to fetching pictures as they are reached."
   },
   "onePlace": {
     "field": {

@@ -467,6 +467,9 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   fixed test passes with that delay (Chromium, also 6 copies at once). Open: in `test-rooms-deck-browser.mjs` WebKit
   sometimes times out while the demo starts (the 120s wait for its `fetch`, or the wait for a room button, 28 and 29 Dec);
   cause not looked into.
+- [ ] T13 (1 Jan) Against a fresh build, old and new alike: `test-gather` (2 checks, "the dealt order") and
+  `test-gather-reopen` (4, hug-a-mug reopens differently) fail. In a cloud session the build also takes drafts, so
+  `test-redirects` fails there on a draft post; on GitHub it passes.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

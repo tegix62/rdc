@@ -20,9 +20,8 @@ import {tappedAt} from './caret'
 import {Clip} from './Clip'
 import {KeyboardDown, OnPiece, RemoveButton} from './PhoneChrome'
 import {slugify} from './PageSettings'
-import {Pictures} from './Pictures'
+import {Pictures, sendFile} from './Pictures'
 import {newPicture} from '../../../src/lib/builder/edit'
-import {say} from './saving'
 import {refShape} from '../../../src/lib/assetSize'
 import {TypeWords, WordTools} from './TypeWords'
 import {DrawnWords, wordsCss} from './DrawnWords'
@@ -119,7 +118,7 @@ export function CaseTop({doc, write, src, width, scale, phoneView, onPhone, besi
     onDrop: (e: React.DragEvent) => {
       e.preventDefault()
       const f = e.dataTransfer.files?.[0]
-      if (f?.type.startsWith('image/')) Promise.resolve((client as any).assets.upload('image', f, {filename: f.name})).then((a: any) => setPicture(field, a._id)).catch(() => say('The picture was not added. Try it again'))
+      if (f?.type.startsWith('image/')) sendFile(client, f, {picture: (id) => setPicture(field, id)})
     },
   })
   const setFilm = (next: any) => { if (next.url !== doc.heroVideo || next.videoSrc !== doc.heroVideoSrc) write({heroVideo: next.url, heroVideoSrc: next.videoSrc}) }

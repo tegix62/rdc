@@ -190,8 +190,8 @@ Not in that run:
 - [x] P10 Not reproduced (29 Dec): the post grid's rows grow with their content; long captions added to the built
   test post stayed in their boxes at 1440, 1100, 900 and 390.
 - [x] P11 Captions stay gray, as the site draws them (Chris, 28 Dec); noted in `docs/ui-rules.md`.
-- [ ] A picture or video file dropped on a post does not work, as it does on pages (read: `PostCanvas.tsx` takes no
-  drop; a missing feature).
+- [x] A picture or video file dropped on a post works as it does on pages (31 Dec; `sendFile` in `Pictures.tsx` is the
+  one way in for both; `test-pages-media.mjs`).
 - [x] `rows.ts`, `words.ts`, `TypeWords.tsx`, `DrawnWords.tsx` reviewed (29 Dec); see below (S4, S6).
 - Missing features before the old form can go: adding Stat callout, Achievements, Icon tray and Video hero; the
   case study closing image.
@@ -394,7 +394,7 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   Checked on the published content, 28 Dec, read only: no retired block types, no plain-string captions, no HTML
   entities or em dashes in the fields the text fix covered. Drafts cannot be seen that way; the site still draws old
   captions and old credits.
-- [ ] T10 Three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
+- [x] T10 Done 31 Dec with D7. Was: three case studies (`dumpstat`, `adelante-barbell-club`, `hug-a-mug`) have the new Credits filled and still
   hold the old `credits` / `principalType` fields (checked). The site shows only the new one. Once no document holds
   the old fields, the old-credits drawing in `credits.ts` and `work/[slug].astro` can go.
   Chris, 29 Dec: leave for now.

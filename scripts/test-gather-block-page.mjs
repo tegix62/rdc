@@ -105,6 +105,14 @@ async function open(w, h) {
   const a4 = r4.tiles.find((t) => t.open)
   check('Escape: on the side it opens on', a4 && a4.x < 1)
 
+  /* Escape is the block's own: with the cursor outside it, the opened piece stays */
+  await page.locator(`[data-gather] .gather-block__tile[data-piece="${target.id}"]`).click()
+  await page.waitForTimeout(700)
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(700)
+  check('Escape: outside the block it does nothing', (await read(page)).tiles.find((t) => t.open)?.id === target.id)
+
   const other = r.tiles[2].id
   await page.locator(`[data-gather] .gather-block__tile[data-piece="${other}"]`).focus()
   await page.keyboard.press('Enter')

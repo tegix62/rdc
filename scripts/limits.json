@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101940,
-    "why": "1 Jan 2027: E1, one canvas for pages and posts; most of the growth is test-pages-both."
+    "max": 101952,
+    "why": "1 Jan 2027: E1 (one canvas, with test-pages-both) and E4 (one open-one script for Mosaic and Gather)."
   },
   "onePlace": {
     "field": {
@@ -151,7 +151,6 @@
     "src/lib/rooms/deck/blocks.ts + src/lib/rooms/deckData.ts": 1,
     "src/lib/rooms/deck/compose.ts + src/lib/rooms/deck/compose.ts": 1,
     "src/lib/world.ts + src/lib/world.ts": 1,
-    "src/scripts/gather-block.ts + src/scripts/mosaic.ts": 1,
     "src/scripts/portfolio/rows.ts + src/scripts/portfolio/rows.ts": 1,
     "src/styles/parts/04-about.css + src/styles/parts/15-homepage.css": 1,
     "src/styles/parts/05-portfolio-grid.css + src/styles/parts/13-portfolio-all-view.css": 1,

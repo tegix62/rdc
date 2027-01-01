@@ -11,6 +11,7 @@ import type {RowShapeProps} from './RowShape'
 import type {CaseLinkProps} from './CaseLink'
 import {KeyboardDown, RemoveButton} from './PhoneChrome'
 import {WordTools} from './TypeWords'
+import {captionWords} from '../../../src/lib/builder/rows'
 import {VideoSettings} from './VideoSettings'
 
 export function PickButtons({video, onPicture, onEdit, settings, onWords, words, keyboard, onCaption, onHeading, link, rowShape, onRemove}: {
@@ -50,6 +51,35 @@ export function PickButtons({video, onPicture, onEdit, settings, onWords, words,
       {onRemove && <RemoveButton onPress={onRemove} />}
     </>
   )
+}
+
+/**
+ * What a picture row gives its picked piece, on a page and on a post: Caption and Heading where there is none, a video's
+ * settings, a picture's case study link and the row's shape. `row`: the row itself. `caption`, `link` and `video`: which
+ * of its pictures each is for (a page: the picked one; a post picks the whole row, so the one pressed).
+ */
+export function rowButtons({row, caption, link, video, phone, self, type, set, shape, ask}: {
+  row: any
+  caption?: any
+  link?: any
+  video?: any
+  phone: boolean
+  self?: string
+  /** The cursor into the heading (`item` null) or a picture's caption. */
+  type: (item: string | null) => void
+  set: (item: string, field: string, value: unknown) => void
+  shape: (field: 'rowLayout' | 'cellShape', value: string) => void
+  /** The picture chooser, for a video's poster or another video. */
+  ask: (item: string, what: 'poster' | 'video') => void
+}): Pick<ComponentProps<typeof PickButtons>, 'onCaption' | 'onHeading' | 'video' | 'link' | 'rowShape'> {
+  if (!row) return {}
+  return {
+    onCaption: caption && (caption.image?.asset || caption._type === 'mediaVideo') && !captionWords(caption.caption) ? () => type(caption._key) : undefined,
+    onHeading: !row.heading ? () => type(null) : undefined,
+    video: video ? {phone, item: video, onSet: (f: string, v: unknown) => set(video._key, f, v), onPoster: () => ask(video._key, 'poster'), onChange: () => ask(video._key, 'video')} : undefined,
+    link: link?._type === 'mediaImage' && link.image?.asset ? {of: link._key, value: link.linkTo?._ref, self, onSet: (v) => set(link._key, 'linkTo', v)} : undefined,
+    rowShape: {of: row._key, layout: row.rowLayout, shape: row.cellShape, onSet: shape},
+  }
 }
 
 /** Where the fields go: under the piece (`left`, `bottom`, on a page `pageW` wide), and under its buttons when they are there too. */

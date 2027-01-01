@@ -135,7 +135,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 
 | # | What exists more than once | One way | Size |
 |---|---|---|---|
-| E1 | **Editing a page and editing a blog post:** `PageCanvas.tsx` and `PostCanvas.tsx`, each about 700 dense lines in one function. They share the parts (typing, dragging, plus, pictures) but each wires them up itself. | One editor; what a post has of its own (title, layout in boxes) plugs into it. How saved content looks does not change. | Large |
+| ~~E1~~ | **Done 1 Jan** (note below). ~~**Editing a page and editing a blog post:** `PageCanvas.tsx` and `PostCanvas.tsx`, each about 700 dense lines in one function. They share the parts (typing, dragging, plus, pictures) but each wires them up itself. | One editor; what a post has of its own (title, layout in boxes) plugs into it. How saved content looks does not change.~~ | |
 | E2 | **The portfolio's two grids:** the All view (`LandsView.astro`) and the other views (`portfolio.astro`, `portfolio/rows.ts`) each have their own opening, closing, Shuffle, tile size and address. Arrow keys work only on the second. | Keep the two layouts, they are meant to differ. Share what a press does. | Large |
 | E3 | **Pages redraws the site by hand:** `HomeFace`, `WorkFace`, `PostsFace`, `FormFace`, `StillTop`, `CaseTop`, `BlockFace` copy what the site's own files draw. Change the site and the editor is out of date. Rooms does not have this: its preview uses the client's own drawing code. | First a test that compares each piece in Pages with the site. Then share the drawing where a piece keeps drifting. | Medium for the test, Large to share |
 | E4 | **Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout. | Small |
@@ -147,6 +147,11 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
+- [x] E1 (1 Jan) Pages and posts are edited in one frame (`pages/canvas.tsx`) and a picked picture row has one set of
+  buttons (`rowButtons`). On a post, a picture pressed in a row of several now has Change image, as on a page.
+  `test-pages-both.mjs` says what both do. Still two, on purpose: how each draws, moves, resizes and saves, because the
+  site draws pages in rows and posts in boxes. The `pages-posts` twin stays listed for that. Still different on a post:
+  Remove takes the whole row, since a post picks the row and not one picture.
 - [x] **/portfolio downloaded 35 MB before anyone scrolled** (1440 wide; 20 MB at 390). Cause: `imagesLoaded`, which
   waited for every picture in the grid and so asked for all of them. Removed; now 13 MB and 16 MB, the rest as you
   reach them (`test-portfolio-loads.mjs`). What is left is big files, not code: some small animated pictures are

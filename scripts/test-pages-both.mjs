@@ -70,7 +70,8 @@ const VIDEO = 'Click to play, Poster with play button, Autoplay, Mute audio, Cha
 const PANELS = 'Panel None, Panel Light, Panel Dark, Remove'
 /* a picture on a page has its row's width and panel too; a post's boxes have places of their own */
 const page = (first, width = 'Normal width, Edge to edge') => `Change image, ${first}, Row shape, ${width}, ${PANELS}`
-const post = (first) => `${first}, Row shape, Remove`
+/* Change image: the picture pressed in a post's row, as on a page */
+const post = (first) => `Change image, ${first}, Row shape, Remove`
 const WANT = {}
 for (const view of ['computer', 'phone']) {
   const wide = view === 'computer' ? 'Normal width, Full width, Edge to edge' : undefined // a phone's one column has no Full width
@@ -83,7 +84,7 @@ for (const view of ['computer', 'phone']) {
     [`page, ${view}, words`]: `${WORDS}, ${view === 'phone' ? 'Close the keyboard, ' : ''}Remove`,
     [`post, ${view}, picture`]: post('Caption, Heading, Opens a case study'),
     [`post, ${view}, said`]: post('Heading, Opens a case study'),
-    [`post, ${view}, headed`]: post('Change image, Caption, Opens a case study'),
+    [`post, ${view}, headed`]: post('Caption, Opens a case study'),
     [`post, ${view}, video`]: VIDEO,
     [`post, ${view}, button`]: 'Remove | fields',
     [`post, ${view}, words`]: `${WORDS}, Add here, ${view === 'phone' ? 'Close the keyboard, ' : ''}Remove`,

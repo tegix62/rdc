@@ -147,8 +147,10 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
-**Also found:** /portfolio downloads 30 to 34 MB of pictures before anyone scrolls (measured on the live site, 1440 and 390
-wide: about 230 pictures, about 30 on screen). The cause is not found yet. One 300px picture is 1.3 MB.
+- [x] **/portfolio downloaded 35 MB before anyone scrolled** (1440 wide; 20 MB at 390). Cause: `imagesLoaded`, which
+  waited for every picture in the grid and so asked for all of them. Removed; now 13 MB and 16 MB, the rest as you
+  reach them (`test-portfolio-loads.mjs`). What is left is big files, not code: some small animated pictures are
+  0.6 to 1.4 MB each (the worst: a 300px moving WebP at 1.4 MB). Chris: smaller copies of those would halve it again.
 
 ### Keeping it from coming back
 
@@ -175,6 +177,15 @@ Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it. These
   One thing stops working after this: the "freeze layouts" button (`freeze-layouts.yml`) pushes straight to `main` and
   would be refused. Until it is changed to use a branch, switch the ruleset to Disabled before pressing it, then back.
 - [ ] G6 (found doing G5) `freeze-layouts.yml` should put its result on a branch and merge it once the checks pass.
+
+## Backups (1 Jan, Chris asked)
+
+- [x] What lives in Rooms was backed up nowhere. Now `Back up Rooms`, weekly, locked with a password
+  (`docs/rooms-backup.md`, `test-backup-rooms.mjs`). **Needs Chris** before it works: the password secret and two
+  permissions on the Cloudflare token (steps in that file). Not yet run against the real Cloudflare.
+- [ ] **Needs Chris.** The weekly content backup (`backup-sanity.yml`) uploads its file unlocked, and in a public
+  repository anyone signed into GitHub can download it, drafts included. Locking it with the same password is small
+  (its check, `check-backup.yml`, would unlock it first).
 
 ## Pages
 
@@ -456,6 +467,9 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   fixed test passes with that delay (Chromium, also 6 copies at once). Open: in `test-rooms-deck-browser.mjs` WebKit
   sometimes times out while the demo starts (the 120s wait for its `fetch`, or the wait for a room button, 28 and 29 Dec);
   cause not looked into.
+- [ ] T13 (1 Jan) Against a fresh build, old and new alike: `test-gather` (2 checks, "the dealt order") and
+  `test-gather-reopen` (4, hug-a-mug reopens differently) fail. In a cloud session the build also takes drafts, so
+  `test-redirects` fails there on a draft post; on GitHub it passes.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

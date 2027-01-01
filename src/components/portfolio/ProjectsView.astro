@@ -49,7 +49,7 @@ const projects = ((await getAllGridItems()) as any[])
             alt={clean(it.title)}
             width={2000}
             sizes={i === projects.length - 1 && projects.length % 2 === 1 ? '100vw' : '(min-width: 48rem) 50vw, 100vw'}
-            loading={i < 2 ? 'eager' : 'lazy'}
+            loading="lazy"
             field="mainImage (Main Project Image)"
           />
           <span class="pj-name">{clean(it.title)}</span>

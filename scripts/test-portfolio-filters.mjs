@@ -47,10 +47,8 @@ console.log(`\n${URL}\n`)
 console.log('dependencies')
 const deps = await page.evaluate(() => ({
   isotope: typeof window.Isotope,
-  imagesLoaded: typeof window.imagesLoaded,
 }))
 check('Isotope loaded', deps.isotope, 'function')
-check('imagesLoaded loaded', deps.imagesLoaded, 'function')
 
 console.log('\nmarkup')
 const markup = await page.evaluate(() => {

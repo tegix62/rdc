@@ -36,7 +36,7 @@ const {check, done} = checker()
   which in @sanity/export skips the asset download entirely (export.js:
   assets are fetched only when !options.raw), so it moves documents only.
 */
-const SCHEDULED = new Set(['audit.yml', 'warm-loupe.yml', 'backup-sanity.yml'])
+const SCHEDULED = new Set(['audit.yml', 'warm-loupe.yml', 'backup-sanity.yml', 'backup-rooms.yml'])
 const REAL_ALLOWED = new Set(['screenshot-pages.yml'])
 
 const dir = '.github/workflows'

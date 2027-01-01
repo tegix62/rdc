@@ -6,7 +6,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A, openDemo} from './lib/rooms-demo.mjs'
+import {A, openDemo, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -27,7 +27,7 @@ async function boot(viewport, mobile) {
   await page.getByRole('button', {name: `Open update ${draft.number}`}).click()
   await page.waitForSelector('[data-composer]')
   await page.waitForTimeout(1500)
-  if (mobile) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await page.waitForTimeout(1500) }
+  if (mobile) { await phoneView(page, 'pages'); await page.waitForTimeout(1500) }
   else { await page.locator('[data-layout-bar]').getByRole('button', {name: 'Phone'}).click(); await page.waitForTimeout(1500) }
   return {page, call, hm, draft}
 }
@@ -105,14 +105,14 @@ for (const [name, viewport, mobile] of [['phone', {width: 390, height: 844}, tru
   await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Looks'}).click()
   check(`${name}: the cover offers its looks but no Move buttons`, (await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Move up'}).count()) === 0 && (await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Ink'}).count()) >= 1)
   if (mobile) {
-    await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Words'}).click()
+    await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Edit'}).click()
     await page.waitForTimeout(800)
-    check('phone: Words on the tray opens the Content tab with that block open', (await page.locator('[data-phone-blocks] [data-row-open][data-type="cover"]').count()) === 1)
+    check('phone: Edit on the tray opens that block in a sheet over the page', (await page.locator('[data-block-panel][data-block-id="b1"]').count()) === 1 && (await page.locator('[data-composer] iframe[data-preview]').count()) === 1)
   }
   if (!mobile) {
-    await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Words'}).click()
+    await page.locator('[data-phone-blockbar]').getByRole('button', {name: 'Edit'}).click()
     await page.waitForTimeout(800)
-    check('desktop: Words on the tray opens that block in the form beside the preview', (await page.locator('[data-composer] [data-block-id]').count()) > 0 && await page.evaluate(() => !!document.querySelector('[data-block-id="b1"]')))
+    check('desktop: Edit on the tray opens that block beside the preview', (await page.locator('[data-composer] [data-block-id]').count()) > 0 && await page.evaluate(() => !!document.querySelector('[data-block-id="b1"]')))
   }
   if (mobile) check('phone: no sideways scroll', (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
   await page.close()

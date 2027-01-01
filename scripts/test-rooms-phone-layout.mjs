@@ -8,7 +8,7 @@
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {defaultOrder} from '../src/lib/rooms/deck/blocks.ts'
-import {openDemo, openDraft} from './lib/rooms-demo.mjs'
+import {openDemo, openDraft, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -27,7 +27,7 @@ const {hm, draft} = await openDraft(S)
 const row = async () => (await call(`/rooms/${hm.id}/updates`)).find((u) => u.id === draft.id)
 const layoutOf = async () => { const r = await row(); try { return JSON.parse(r.layout_json || '{}') } catch { return {} } }
 const settingsOf = async () => { const r = await row(); try { return JSON.parse(r.settings_json || '{}') } catch { return {} } }
-await page.locator('[data-pane-tabs] button:has-text("Layout")').click()
+await phoneView(page, 'pages')
 await page.waitForTimeout(1800)
 
 // ---- Phone format: only what reaches the client's phone
@@ -89,7 +89,7 @@ await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await page.getByRole('button', {name: `Open update ${d2.number}`}).click()
 await page.waitForSelector('[data-composer]')
 await page.waitForTimeout(1500)
-await page.locator('[data-pane-tabs] button:has-text("Layout")').click()
+await phoneView(page, 'pages')
 await page.waitForTimeout(1500)
 await page.locator('button:has-text("16:9")').first().click()
 await page.waitForTimeout(1800)
@@ -174,7 +174,7 @@ await page.getByRole('button', {name: /Halfmoon Coffee/}).first().click()
 await page.getByRole('button', {name: `Open update ${d3.number}`}).click()
 await page.waitForSelector('[data-composer]')
 await page.waitForTimeout(1500)
-await page.locator('[data-pane-tabs] button:has-text("Layout")').click()
+await phoneView(page, 'pages')
 await page.waitForTimeout(1500)
 await page.locator('button:has-text("16:9")').first().click()
 await page.waitForTimeout(1800)

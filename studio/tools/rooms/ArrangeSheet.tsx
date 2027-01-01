@@ -26,13 +26,15 @@ type Props = {
   canEarlier: boolean
   canLater: boolean
   onClose: () => void
+  /** opens the selected box's settings */
+  onEdit: (block: string) => void
 }
 
 const L = COPY.layout
 const MOVES: [Dir, string][] = [['left', L.moveLeft], ['up', COPY.blocks.moveUp], ['down', COPY.blocks.moveDown], ['right', L.moveRight]]
 const ROW = {display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, padding: '4px 8px', boxSizing: 'border-box'} as const
 
-export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, onChange, onMovePage, canEarlier, canLater, onClose}: Props) {
+export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, onEdit, onChange, onMovePage, canEarlier, canLater, onClose}: Props) {
   const i = Math.min(selected, Math.max(0, hand.boxes.length - 1))
   const has = hand.boxes.length > 0
   const others = hand.boxes.map((b, k) => ({b, k})).filter(({b, k}) => k !== i && swapBoxes(hand, blocks, i, k) !== hand)
@@ -55,6 +57,7 @@ export function ArrangeSheet({hand, blocks, lattice, name, selected, onSelect, o
               {(close) => <div data-swap style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>{others.map(({b, k}) => <RButton key={k} data-swap-with onClick={() => { close(); onChange(swapBoxes(hand, blocks, i, k)) }} style={{height: 44}}>{[name(b.block), (!name(b.block) || hand.boxes.some((x, j) => j !== k && x.block === b.block)) && k + 1].filter(Boolean).join(' ')}</RButton>)}</div>}
             </BarPop>
           )}
+          <IconButton icon="options" label={L.editBox} off={!has} onPress={() => onEdit(hand.boxes[i].block)} />
           <span style={{flex: 1}} />
           <IconButton icon="page-earlier" label={L.earlier} off={!canEarlier} onPress={() => onMovePage(-1)} />
           <IconButton icon="page-later" label={L.later} off={!canLater} onPress={() => onMovePage(1)} />

@@ -16,16 +16,11 @@ import {Icon} from '../icons'
 import {RButton} from '../button'
 import {COLOR, FONT} from '../look'
 
-export function PhoneBlockList({startOpen = null, blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props & {startOpen?: string | null}) {
-  const [row, setRow] = useState<string | null>(startOpen)
+export function PhoneBlockList({blocks, open: wordingOpen, onOpen: setWordingOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
+  const [row, setRow] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
 
   // coming from Words on the Layout tray: bring that row into view
-  useEffect(() => {
-    if (!startOpen) return
-    const t = setTimeout(() => document.querySelector<HTMLElement>(`[data-block-id="${startOpen}"]`)?.scrollIntoView({block: 'start'}), 50)
-    return () => clearTimeout(t)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the list opens at the foot of the page, where the bar with Send stands over it: bring all of it into view
   const list = useRef<HTMLDivElement>(null)

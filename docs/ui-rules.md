@@ -89,7 +89,7 @@ Improve the part; never make a second version beside it. If a place cannot use i
 |---|---|---|
 | Choosing a grid on a computer (name beside the picture) | `pages/Bar.tsx` | `rooms/LayoutBar` (name under it, the shared button) |
 | A picked piece's buttons on a phone | `pages/PhoneChrome.tsx` (`PhoneTools`) | `rooms/PhoneBlockBar`, `ArrangeSheet` (same buttons and look, their own holder); `PhonePageBar` |
-| The panel of settings | `pages/PageSettings.tsx` (one long form) | `rooms/Drawer`, `SettingsRows` (the same right-hand panel, in rows); `rooms/composer/BlockPanel` for what was tapped on the page |
+| The panel of settings | `pages/PageSettings.tsx` (one long form) | `rooms/Drawer`, `SettingsRows` (the same right-hand panel, in rows); `rooms/composer/BlockPanel` for what was tapped on the page (a sheet from the bottom on a phone) |
 | Carrying a piece | `pages/carry.ts`, `pages/feel.ts` | `rooms/Preview.tsx` `carry` in the Phone preview (same hold); thumbnails on `useDrag` |
 
 Not on the shared parts at all (Sanity's own look): the plain form. The four tabs plan

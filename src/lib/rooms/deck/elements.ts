@@ -119,7 +119,7 @@ export function addElement(o: Put): Added | null {
   let base = layout;
   if (!h) {
     if (Object.keys(layout.hand ?? {}).length >= MAX_HAND_PAGES) return null;
-    h = takeOver(page, o.blocks, afterFor(pages, page, o.blocks), o.lattice, pages[0]?.tiles, o.rowH ?? 8);
+    h = takeOver(page, o.blocks, afterFor(pages, page, o.blocks), o.lattice, pages[0]?.tiles, o.rowH ?? 8, pages[0]?.sets);
     if (!h) return null;
     key = newHandKey(layout, o.rand);
     base = takeOverPage(layout, key, h);

@@ -111,6 +111,8 @@ export type Page = {
   seed: number;
   lay: Placed[];
   tiles: Tile[];
+  /** on the cover: the pictures of each Media past the first, by block id */
+  sets?: Record<string, Tile[]>;
   cover?: Cover;
   media?: {n: number; bleed: boolean};
   /** the page's color when it is not white */

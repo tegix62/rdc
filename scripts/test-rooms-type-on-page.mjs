@@ -9,7 +9,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {A as ADMIN, contentsOpen, DEMO, roomsCall, seededRooms} from './lib/rooms-demo.mjs'
+import {A as ADMIN, contentsOpen, DEMO, roomsCall, seededRooms, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -215,7 +215,7 @@ async function start(phone) {
 // ---- a phone -------------------------------------------------------------------------
 {
   const {page, ctx, prev, stored, note, wait} = await start(true)
-  await page.locator('[data-pane-tabs] button').nth(1).click(); await wait(1200)
+  await phoneView(page, 'pages'); await wait(1200)
   const typing = prev.locator('[data-typing]')
   const words = prev.locator('[data-bid="b2"] .c6')
   const tap = async (loc) => {
@@ -260,7 +260,7 @@ for (const phone of [false, true]) {
   await page.locator('[data-back]').first().click(); await wait()
   await page.locator('[data-list-away], [data-rooms-root]').getByRole('button', {name: /Gristmill/}).first().click(); await wait(1200); await page.locator('[data-back]').first().click(); await wait()
   await page.locator('[data-list-away], [data-rooms-root]').getByRole('button', {name: /Halfmoon Coffee/}).first().click(); await wait(800); await page.getByRole('button', {name: `Open update ${draft.number}`}).click(); await wait(1500)
-  if (phone) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await wait(1500) }
+  if (phone) { await phoneView(page, 'pages'); await wait(1500) }
   const at = prev.locator('[data-words-at="words"]').first()
   check(`${how}: the room's note on the cover can be typed over`, !!intro && (await at.innerText()).includes(intro))
   const press = async () => { const b = await at.boundingBox(); if (phone) await page.touchscreen.tap(b.x + 20, b.y + 6); else await page.mouse.click(b.x + 20, b.y + 6); await wait(500) }
@@ -286,7 +286,7 @@ for (const phone of [false, true]) {
   check(`${on}: a final file is in`, sent.startsWith('20'), sent)
   await call(`/updates/${draft.id}`, 'PATCH', {blocks_json: JSON.stringify(blocks)})
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await wait(1500)
-  if (phone) { await page.locator('[data-pane-tabs] button:has-text("Layout")').click(); await wait(1500) }
+  if (phone) { await phoneView(page, 'pages'); await wait(1500) }
   const typing = prev.locator('[data-typing]')
   const block = async (id) => JSON.parse((await stored()).blocks_json).find((b) => b.id === id)
   const questions = async () => (await call(`/rooms/${hm.id}`)).notes.filter((n) => n.update_id === draft.id && n.is_question)

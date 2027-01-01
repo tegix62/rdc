@@ -7,7 +7,7 @@
 */
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
-import {openDemo, openDraft} from './lib/rooms-demo.mjs'
+import {openDemo, openDraft, phoneView} from './lib/rooms-demo.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -102,25 +102,54 @@ const bad = await page.evaluate(() => {
 })
 check('the rows use no ellipsis truncation, no transparency, no rounded corners', bad.length === 0, bad.join(', '))
 
-// the bottom bar: Edit | Preview and Send, in both panes, pinned to the bottom of the screen
+// the bottom bar: Contents and Send, over the list and over the pages, pinned to the bottom of the screen
 const barBottom = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? Math.round(b.getBoundingClientRect().bottom) - innerHeight : null })
-const barInfo = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? {tabs: !!b.querySelector('[data-pane-tabs]'), edit: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Content'), preview: [...b.querySelectorAll('button')].some((x) => x.textContent === 'Layout'), send: [...b.querySelectorAll('button')].some((x) => /^Send/.test(x.textContent || ''))} : null })
+const barInfo = () => page.evaluate(() => { const b = document.querySelector('[data-phone-bar]'); return b ? {contents: b.querySelector('[data-contents]')?.getAttribute('aria-pressed'), plus: !!b.querySelector('[data-add]'), send: [...b.querySelectorAll('button')].some((x) => /^Send/.test(x.textContent || ''))} : null })
 await page.evaluate(() => scrollTo(0, 0))
 const info1 = await barInfo()
-check('a bottom bar holds Edit, Preview and Send in the Edit pane', !!info1 && info1.tabs && info1.edit && info1.preview && info1.send, JSON.stringify(info1))
+check('a bottom bar holds Contents and Send over the list', !!info1 && info1.contents === 'true' && info1.send, JSON.stringify(info1))
 check('the bar sits on the bottom edge of the screen at the top of the page', (await barBottom()) === 0, String(await barBottom()))
 await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
 check('and at the bottom of the page', (await barBottom()) === 0, String(await barBottom()))
-check('the tabs are no longer a strip at the top (they are in the bar)', await page.evaluate(() => { const t = document.querySelector('[data-pane-tabs]'); return !!t && !!t.closest('[data-phone-bar]') }))
+check('there are no Content and Layout tabs', (await page.locator('[data-pane-tabs]').count()) === 0)
 await page.evaluate(() => scrollTo(0, 0))
-await page.locator('[data-pane-tabs] button:has-text("Layout")').click()
+await phoneView(page, 'pages')
 await page.waitForTimeout(1500)
 const info2 = await barInfo()
-check('Preview shows the same bar, Send included', !!info2 && info2.tabs && info2.send && (await barBottom()) === 0, JSON.stringify(info2) + ' ' + (await barBottom()))
+check('the pages show the same bar, with the plus', !!info2 && info2.contents === 'false' && info2.plus && info2.send && (await barBottom()) === 0, JSON.stringify(info2) + ' ' + (await barBottom()))
 check('no sideways scroll in Preview', (await overflow(page)) <= 0, `${await overflow(page)}px`)
-await page.locator('[data-pane-tabs] button:has-text("Content")').click()
+await phoneView(page, 'list')
 await page.waitForTimeout(800)
 check('back in Edit the rows are there again', (await page.locator('[data-phone-blocks] [data-block]').count()) >= 3)
+
+// editing on the page: the plus adds, and what is added opens in a sheet from the bottom
+await phoneView(page, 'pages')
+await page.waitForTimeout(800)
+await page.locator('[data-phone-bar] [data-add]').click()
+await page.locator('[data-element-chooser] [data-choose="note"]').click()
+await page.waitForTimeout(800)
+const sheet = await page.locator('[data-block-panel]').boundingBox()
+check('the plus on the pages adds Text and opens it in a sheet at the bottom, full width', !!sheet && sheet.width === 390 && Math.round(sheet.y + sheet.height) === 844, JSON.stringify(sheet))
+await page.locator('[data-block-panel] textarea').first().fill('Typed on the page')
+await page.locator('[data-block-panel] textarea').first().blur()
+await page.waitForTimeout(900)
+check('its words show on the page', await page.frameLocator('iframe[data-preview]').getByText('Typed on the page').first().isVisible())
+check('no sideways scroll with the sheet open', (await overflow(page)) <= 0, `${await overflow(page)}px`)
+await page.locator('[data-panel-close]').click()
+// a finger on the block (its edge, not the words, which are typed in)
+await page.frameLocator('iframe[data-preview]').locator('[data-bid]', {hasText: 'Typed on the page'}).first().evaluate((e) => { const r = e.getBoundingClientRect(); for (const type of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(type, {pointerId: 5, pointerType: 'touch', bubbles: true, clientX: r.left + 2, clientY: r.top + 2})) })
+await page.waitForTimeout(500)
+await page.locator('[data-edit-block]').click()
+check('a piece tapped on the page has Edit, which opens its settings', (await page.locator('[data-block-panel][data-type="note"]').count()) === 1)
+await page.locator('[data-block-panel] [data-remove-block]').click()
+await page.getByRole('button', {name: 'Remove', exact: true}).last().click({timeout: 2000}).catch(() => {})
+await page.waitForTimeout(600)
+check('and Remove takes it away', (await page.locator('[data-block-panel]').count()) === 0)
+await page.waitForTimeout(400)
+const put = page.locator('[data-phone-blockbar]')
+if (await put.count()) { await page.mouse.click(5, 300); await page.waitForTimeout(300) }
+await phoneView(page, 'list')
+await page.waitForTimeout(800)
 
 // Add brings in a block that is in the order but hidden (empty) and opens it, as it does for a brand new one
 await page.getByRole('button', {name: 'Add a block'}).click()

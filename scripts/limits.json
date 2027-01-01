@@ -1,6 +1,6 @@
 {
   "size": {
-    "max": 102835,
+    "max": 102969,
     "why": "1 Jan 2027: the Rooms rebuild and its tests, plus E6 (one picker, WorkPicker, with search; three replaced)."
   },
   "onePlace": {

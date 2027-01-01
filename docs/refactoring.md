@@ -178,6 +178,15 @@ Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it. These
   would be refused. Until it is changed to use a branch, switch the ruleset to Disabled before pressing it, then back.
 - [ ] G6 (found doing G5) `freeze-layouts.yml` should put its result on a branch and merge it once the checks pass.
 
+## Backups (1 Jan, Chris asked)
+
+- [x] What lives in Rooms was backed up nowhere. Now `Back up Rooms`, weekly, locked with a password
+  (`docs/rooms-backup.md`, `test-backup-rooms.mjs`). **Needs Chris** before it works: the password secret and two
+  permissions on the Cloudflare token (steps in that file). Not yet run against the real Cloudflare.
+- [ ] **Needs Chris.** The weekly content backup (`backup-sanity.yml`) uploads its file unlocked, and in a public
+  repository anyone signed into GitHub can download it, drafts included. Locking it with the same password is small
+  (its check, `check-backup.yml`, would unlock it first).
+
 ## Pages
 
 Reviewed 2026-12-28, not every file. All seven were handed to a fix run the same day and are done.

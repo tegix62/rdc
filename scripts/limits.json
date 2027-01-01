@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 101646,
-    "why": "1 Jan 2027: the test that holds /portfolio to fetching pictures as they are reached."
+    "max": 101757,
+    "why": "1 Jan 2027: the weekly Rooms backup and its test."
   },
   "onePlace": {
     "field": {

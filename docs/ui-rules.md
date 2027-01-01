@@ -57,6 +57,8 @@ site gets a better version of a thing while the others keep the old one.
 | Undo and Redo; a list's own steps | `studio/tools/undo.ts` |
 | Title and the address that follows it | `useTitleAddress` in `studio/tools/pages/PageSettings.tsx` |
 | Things put in order by dragging: down, side by side, or tiles (also inside a frame) | `studio/tools/useDrag.ts` |
+| What a page and a post are both edited in: the scrolling page, the phone's bar, what is being typed or asked for | `useCanvas`, `CanvasFrame` in `studio/tools/pages/canvas.tsx` |
+| A picked picture row's buttons | `rowButtons` in `studio/tools/pages/PickedPiece.tsx` |
 | A piece of a page or post carried by mouse or finger | `studio/tools/pages/carry.ts` (held finger: `pages/hold.ts`) |
 | Words of the site typed where they stand, outside a page (the Site tab) | `studio/tools/site/Words.tsx` (over `pages/TypeWords.tsx`) |
 | Words drawn on the page when not typed in (headings, lists, quotes, links) | `DrawnWords`, `wordsCss` in `studio/tools/pages/DrawnWords.tsx` |
@@ -64,6 +66,7 @@ site gets a better version of a thing while the others keep the old one.
 | A picture row's heading and a picture's caption, typed where they stand | `RowWordsTyping` in `studio/tools/pages/RowWords.tsx` |
 | A picture's link to a case study, chosen by picture and name | `CaseLink` in `studio/tools/pages/CaseLink.tsx` |
 | What a picked piece's button opens, over its bar | `BarPop` in `studio/tools/pages/BarPop.tsx` |
+| Closing on Escape or a press outside, and which side of the button has room | `useAway`, `side` in `studio/tools/pop.ts` |
 | A picture row's way of sharing its width, and its slot shape | `RowShape` in `studio/tools/pages/RowShape.tsx` |
 | A picked piece's buttons: on it, or at the bottom of a phone | `OnPiece`, `PhoneTools` in `studio/tools/pages/PhoneChrome.tsx` |
 | Text boxes | `FIELD` in `studio/tools/look.ts` (Rooms: `RoomsTextInput`, `RoomsTextArea`) |

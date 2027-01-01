@@ -17,6 +17,7 @@
   that has loaded (hovering starts the load a moment early).
 */
 import {gatherLayout, type GatherPiece} from '../lib/gather';
+import {eachBlock, openOne, place, type Side} from './open-one';
 
 const PHONE_MAX = 768;
 
@@ -42,8 +43,6 @@ function sharpen(tile: HTMLElement | undefined) {
 }
 
 function setUp(block: HTMLElement) {
-  if (block.dataset.gatherReady) return;
-  block.dataset.gatherReady = '';
   const stage = block.querySelector<HTMLElement>('.gather-block__stage');
   if (!stage) return;
   const tiles = [...stage.querySelectorAll<HTMLButtonElement>('.gather-block__tile')];
@@ -58,13 +57,11 @@ function setUp(block: HTMLElement) {
     parent: t.dataset.parent,
   }));
   const home = block.dataset.anchor || null;
-  const homeSide: 'left' | 'right' = block.dataset.side === 'right' ? 'right' : 'left';
-  let side = homeSide;
-  let open: string | null = home;
+  const homeSide: Side = block.dataset.side === 'right' ? 'right' : 'left';
   const title = block.querySelector<HTMLElement>('.gather-block__title');
   const go = block.querySelector<HTMLAnchorElement>('.gather-block__go');
 
-  const lay = () => {
+  const lay = (open: string | null, side: Side) => {
     const width = stage.clientWidth;
     if (!width) return;
     const pad = parseFloat(getComputedStyle(tiles[0]).paddingLeft) || 0;
@@ -73,13 +70,8 @@ function setUp(block: HTMLElement) {
     for (const box of layout.boxes) {
       const t = byId.get(box.id);
       if (!t) continue;
-      t.style.left = `${box.x}px`;
-      t.style.top = `${box.y}px`;
-      t.style.width = `${box.w}px`;
-      t.style.height = `${box.h}px`;
+      place(t, box, box.anchor);
       t.dataset.fit = box.fit;
-      t.classList.toggle('is-open', box.anchor);
-      t.setAttribute('aria-pressed', box.anchor ? 'true' : 'false');
     }
     stage.classList.add('is-laid');
     // The caption names the opened piece and links to its project, if it has one.
@@ -92,45 +84,23 @@ function setUp(block: HTMLElement) {
     }
   };
 
-  const openPiece = (id: string | null, nextSide: 'left' | 'right' = homeSide) => {
-    open = id;
-    side = nextSide;
-    if (id) sharpen(byId.get(id));
-    lay();
+  const inView = (id: string | null) => {
     const t = id ? byId.get(id) : null;
-    if (t) {
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // After the tiles have moved, so the scroll aims at where the piece ends up.
-      window.setTimeout(() => t.scrollIntoView({block: 'nearest', behavior: reduce ? 'auto' : 'smooth'}), reduce ? 0 : 360);
-    }
+    if (!t) return;
+    sharpen(t);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // After the tiles have moved, so the scroll aims at where the piece ends up.
+    window.setTimeout(() => t.scrollIntoView({block: 'nearest', behavior: reduce ? 'auto' : 'smooth'}), reduce ? 0 : 360);
   };
 
-  for (const t of tiles) {
-    t.addEventListener('click', () => {
-      const id = t.dataset.piece ?? '';
-      // The open piece closes again: back to the opening piece, or to the grid when that was it.
-      if (id === open) openPiece(home && home !== id ? home : null);
-      else {
-        const s = stage.getBoundingClientRect();
-        const r = t.getBoundingClientRect();
-        openPiece(id, r.left + r.width / 2 > s.left + s.width / 2 ? 'right' : 'left');
-      }
-    });
-    t.addEventListener('pointerenter', () => sharpen(t), {passive: true});
-  }
-  block.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && open !== home) openPiece(home);
-  });
+  for (const t of tiles) t.addEventListener('pointerenter', () => sharpen(t), {passive: true});
+  const again = openOne({stage, tiles, lay, keys: block, home, homeSide, opened: inView});
 
   let frame = 0;
   new ResizeObserver(() => {
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(lay);
+    frame = requestAnimationFrame(again);
   }).observe(stage);
-  lay();
 }
 
-const start = () => document.querySelectorAll<HTMLElement>('[data-gather]').forEach(setUp);
-start();
-// Page transitions (astro:page-load) bring new blocks without a full load.
-document.addEventListener('astro:page-load', start);
+eachBlock('[data-gather]', setUp);

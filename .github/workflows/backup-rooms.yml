@@ -1,0 +1,64 @@
+name: Back up Rooms
+# A weekly copy of what lives only on Cloudflare: the database (client rooms,
+# their notes, approvals and paid marks, and also enquiries and subscribers)
+# and the rooms' files (sketches, finals, mood board copies).
+#
+# THIS REPOSITORY IS PUBLIC, so anyone signed into GitHub can download a run's
+# files. The copy is therefore locked with the BACKUP_PASSPHRASE secret before
+# it is uploaded, and nothing unlocked is ever uploaded or printed. Without the
+# secret the run fails. Restoring: docs/rooms-backup.md.
+#
+# Kept 90 days. Runs Sundays, or by hand from the Actions tab. If it fails, the
+# Deploy alarm opens an issue.
+on:
+  schedule:
+    - cron: '43 5 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The password is set
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ "${#BACKUP_PASSPHRASE}" -ge 20 ] || { echo "::error::Set the secret BACKUP_PASSPHRASE (20 characters or more). See docs/rooms-backup.md."; exit 1; }
+      - name: Copy the database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rooms"
+          npx --yes wrangler@3 d1 export rdc-enquiries --remote --output="$RUNNER_TEMP/rooms/database.sql" > "$RUNNER_TEMP/export.log" 2>&1 \
+            || { echo "::error::The database would not export. Does the Cloudflare token have 'D1: Edit'?"; exit 1; }
+          grep -qi 'CREATE TABLE.*rooms' "$RUNNER_TEMP/rooms/database.sql"
+          echo "database: $(wc -c < "$RUNNER_TEMP/rooms/database.sql") bytes"
+      - name: Copy the files
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/backup-rooms.mjs save "$RUNNER_TEMP/rooms"
+      - name: Lock it
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          tar -czf "$RUNNER_TEMP/rooms.tar.gz" -C "$RUNNER_TEMP" rooms
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            -o "$RUNNER_TEMP/rooms-backup.tar.gz.gpg" "$RUNNER_TEMP/rooms.tar.gz" <<< "$BACKUP_PASSPHRASE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rooms-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/rooms-backup.tar.gz.gpg
+          retention-days: 90
+          if-no-files-found: error

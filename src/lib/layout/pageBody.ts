@@ -36,9 +36,7 @@ export function sectionsToBody(sections: unknown): any[] {
 }
 
 /*
-  Editing the page from its Layout view: a box is a block of the page, so adding a box adds a block, removing a box
-  removes it, and typing in a box changes its words. These work on the list the view shows (a page's sections, a
-  post's body) and return the new list or the one patch to send; they never change what they are given.
+  Adding to a page: the list (a page's sections, a post's body) with one more block. It never changes what it is given.
 */
 export type NewKind = AddId
 export const newItem = newBlock
@@ -47,52 +45,6 @@ export const newItem = newBlock
 export function addContent(list: unknown, kind: NewKind, isPost: boolean): {list: any[]; key: string} {
   const {item, key} = newItem(kind, isPost)
   return {list: [...(Array.isArray(list) ? list : []), item], key}
-}
-
-/** The list without these keys. A key may be a block of the page, a paragraph inside a text section, or a text section's heading. */
-export function removeContent(list: unknown, keys: string[]): any[] {
-  const gone = new Set(keys)
-  const out: any[] = []
-  for (const item of Array.isArray(list) ? list : []) {
-    if (!item || typeof item !== 'object') { out.push(item); continue }
-    if (gone.has(item._key)) continue
-    if (item._type === 'textSection' && Array.isArray(item.body)) {
-      const body = item.body.filter((b: any) => !gone.has(b?._key))
-      const heading = gone.has(`${item._key}-h`) ? undefined : item.heading
-      if (!body.length && !(typeof heading === 'string' && heading.trim())) continue
-      out.push(body.length === item.body.length && heading === item.heading ? item : {...item, body, ...(heading === undefined ? {heading: undefined} : {})})
-      continue
-    }
-    out.push(item)
-  }
-  return out
-}
-
-/** Every key a body list's box would hold for this item key: a text section's paragraphs go with the section. */
-export function keysOf(list: unknown, key: string): string[] {
-  const hit = (Array.isArray(list) ? list : []).find((i: any) => i?._key === key)
-  if (hit?._type === 'textSection' && Array.isArray(hit.body)) return [key, `${key}-h`, ...hit.body.map((b: any) => b._key)]
-  return [key]
-}
-
-const plainBlock = (b: any): boolean => !!b && b._type === 'block' && Array.isArray(b.children) && b.children.length > 0 && b.children.every((c: any) => c?._type === 'span' && (!c.marks || c.marks.length === 0))
-
-/**
- * Typing in a box: the one patch that gives a paragraph (or a text section's heading) these words, or null when the
- * paragraph carries bold, italic or a link (the editor in the Page tab keeps those; here they are never flattened).
- * `field` is where the list lives on the document: 'sections' for a page, 'body' for a post.
- */
-export function textPatch(list: unknown, field: 'sections' | 'body', key: string, text: string): {path: string; value: unknown} | null {
-  for (const item of Array.isArray(list) ? list : []) {
-    if (!item || typeof item !== 'object') continue
-    if (item._key === key && plainBlock(item)) return {path: `${field}[_key=="${key}"].children`, value: [{...item.children[0], text}]}
-    if (item._type === 'textSection') {
-      if (key === `${item._key}-h` && typeof item.heading === 'string') return {path: `${field}[_key=="${item._key}"].heading`, value: text}
-      const b = (item.body ?? []).find((x: any) => x?._key === key)
-      if (b && plainBlock(b)) return {path: `${field}[_key=="${item._key}"].body[_key=="${key}"].children`, value: [{...b.children[0], text}]}
-    }
-  }
-  return null
 }
 
 /** An empty page on a grid: no boxes yet, the place a page with nothing on it starts from. */

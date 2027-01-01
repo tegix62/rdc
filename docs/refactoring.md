@@ -53,6 +53,10 @@ After the 29 Dec session with Chris (C7 to C9, F2 to F12, R7 to R10, P8, P9, S3)
 After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out even).
 After M7 (30 Dec): **101,068**. Up by its new test (about 270); the studio code is about even (+17).
 
+After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: about 170 is new tests; the app code is
+about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E9, E11, E3,
+E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)
@@ -135,34 +139,65 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 
 | # | What exists more than once | One way | Size |
 |---|---|---|---|
-| E1 | **Editing a page and editing a blog post:** `PageCanvas.tsx` and `PostCanvas.tsx`, each about 700 dense lines in one function. They share the parts (typing, dragging, plus, pictures) but each wires them up itself. | One editor; what a post has of its own (title, layout in boxes) plugs into it. How saved content looks does not change. | Large |
+| ~~E1~~ | **Done 1 Jan** (note below). ~~**Editing a page and editing a blog post:** `PageCanvas.tsx` and `PostCanvas.tsx`, each about 700 dense lines in one function. They share the parts (typing, dragging, plus, pictures) but each wires them up itself. | One editor; what a post has of its own (title, layout in boxes) plugs into it. How saved content looks does not change.~~ | |
 | E2 | **The portfolio's two grids:** the All view (`LandsView.astro`) and the other views (`portfolio.astro`, `portfolio/rows.ts`) each have their own opening, closing, Shuffle, tile size and address. Arrow keys work only on the second. | Keep the two layouts, they are meant to differ. Share what a press does. | Large |
 | E3 | **Pages redraws the site by hand:** `HomeFace`, `WorkFace`, `PostsFace`, `FormFace`, `StillTop`, `CaseTop`, `BlockFace` copy what the site's own files draw. Change the site and the editor is out of date. Rooms does not have this: its preview uses the client's own drawing code. | First a test that compares each piece in Pages with the site. Then share the drawing where a piece keeps drifting. | Medium for the test, Large to share |
-| E4 | **Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout. | Small |
-| E5 | **Small pop-up menus:** four of them (`BarPop`, `Chooser`, `ElementChooser`, `PopMenu`), each with its own way to close and to find room on the screen. | `BarPop`'s, the most complete. | Medium |
+| ~~E4~~ | **Done 1 Jan** (`src/scripts/open-one.ts`; note below). ~~**Mosaic and Gather on the site:** both open a picture among others, in two scripts. Escape works from anywhere for one and only from inside the block for the other; only Gather brings the opened picture into view. | One script for pressing, closing and Escape; each keeps its layout.~~ | | |
+| ~~E5~~ | **Done 1 Jan** (`studio/tools/pop.ts`: all four close and find room one way; each keeps its shape). ~~**Small pop-up menus:** four of them (`BarPop`, `Chooser`, `ElementChooser`, `PopMenu`), each with its own way to close and to find room on the screen. | `BarPop`'s, the most complete.~~ | | |
 | E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
-| E7 | **Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords` | Small |
+| ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
 | E9 | **Rooms on a phone and on a computer:** separate lists of blocks (`BlockList` and `PhoneBlockList`), and a phone edits in a Content tab where a computer edits in a panel on the page (`composer/BlockPanel`). Done 1 Jan: one layout bar, one list behind every plus, one Media for pictures, video and mood board, one tick (`Tick`), `PhoneLooks` gone. | One of each that fits both. | Medium |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
-**Also found:** /portfolio downloads 30 to 34 MB of pictures before anyone scrolls (measured on the live site, 1440 and 390
-wide: about 230 pictures, about 30 on screen). The cause is not found yet. One 300px picture is 1.3 MB.
+- [x] E1 (1 Jan) Pages and posts are edited in one frame (`pages/canvas.tsx`) and a picked picture row has one set of
+  buttons (`rowButtons`). On a post, a picture pressed in a row of several now has Change image, as on a page.
+  `test-pages-both.mjs` says what both do. Still two, on purpose: how each draws, moves, resizes and saves, because the
+  site draws pages in rows and posts in boxes. The `pages-posts` twin stays listed for that. Still different on a post:
+  Remove takes the whole row, since a post picks the row and not one picture.
+- [x] E4 (1 Jan) Mosaic and Gather press, close and Escape through one script. **Needs Chris**, if wanted: they still
+  differ in two small ways visitors could notice, kept as they were: Escape closes a Mosaic from anywhere on the page
+  but a Gather only with the cursor in it, and only a Gather scrolls the opened piece into view. Should both do both?
+- [x] **/portfolio downloaded 35 MB before anyone scrolled** (1440 wide; 20 MB at 390). Cause: `imagesLoaded`, which
+  waited for every picture in the grid and so asked for all of them. Removed; now 13 MB and 16 MB, the rest as you
+  reach them (`test-portfolio-loads.mjs`). What is left is big files, not code: some small animated pictures are
+  0.6 to 1.4 MB each (the worst: a 300px moving WebP at 1.4 MB). Chris: smaller copies of those would halve it again.
 
 ### Keeping it from coming back
 
-Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it, and a failed check on GitHub does not stop a merge
-today (`main` is not protected). To build, as quick tests so they run on every push:
+Advice in `CLAUDE.md` is not enough: nothing fails when a chat ignores it. These are quick tests, so they run with
+`npm test` and on every push (the GitHub job `checks`, in `build-check.yml`). What each allows today is written in
+`scripts/limits.json`.
 
-- [ ] G1 **One place only.** A list of jobs and the one file allowed to do each (a typing box, closing on a press outside, a
-  drawn button, a color, sending a file). A new file doing it fails, naming the shared part. Today's extras are listed by
-  name, and the list can only get shorter.
-- [ ] G2 **Nothing left behind.** Fails on code that nothing uses, and on new copy-paste.
-- [ ] G3 **Size.** The line count is written down; going over it fails until the commit says why and raises the number.
-- [ ] G4 **Twins.** Until E1 to E3 are done, a change to one of a pair fails unless the other changes too or the commit says why not.
-- [ ] G5 **Red means no merge.** Chris switches on protection for `main` in GitHub, so a failed check blocks the merge. The
-  checks must then also run on changes that only touch docs, or those could never merge.
+- [x] G1 **One place only** (`test-one-place.mjs`, done 1 Jan). For a browser field, closing on a press outside, a drawn
+  button, a color and sending a file, each Studio file that does it is listed with a count. A new one fails, naming the
+  shared part. A count that drops must be written down, so the list only gets shorter.
+- [x] G2 **Nothing left behind** (`test-nothing-left.mjs`, done 1 Jan). Fails on a file or export nothing uses (knip) and
+  on new copy-paste (jscpd). Nine exports are listed that only tests use; 16 copied passages are listed.
+- [x] G3 **Size** (`test-size.mjs`, done 1 Jan). Over the written number fails until the number is raised with a reason;
+  more than 300 under asks for it to be lowered.
+- [x] G4 **Twins** (`test-twins.mjs`, done 1 Jan). The pairs are listed in `limits.json`. A branch that changes one side
+  only needs a commit line `Twin <name>: why`. Take a pair out when it becomes one piece of code (E1, E2, E3).
+- [ ] G5 **Red means no merge. Needs Chris**, on github.com, in `tegix62/rdc`:
+  1. Settings, then Rules, then Rulesets, then "New ruleset", then "New branch ruleset".
+  2. Name: `main needs checks`. Enforcement status: Active.
+  3. Target branches: Add target, "Include default branch".
+  4. Tick "Require status checks to pass". Press "Add checks", type `checks`, pick it. Leave "Require a pull request"
+     unticked. Leave "Restrict deletions" and "Block force pushes" ticked.
+  5. Create.
+  One thing stops working after this: the "freeze layouts" button (`freeze-layouts.yml`) pushes straight to `main` and
+  would be refused. Until it is changed to use a branch, switch the ruleset to Disabled before pressing it, then back.
+- [ ] G6 (found doing G5) `freeze-layouts.yml` should put its result on a branch and merge it once the checks pass.
+
+## Backups (1 Jan, Chris asked)
+
+- [x] What lives in Rooms was backed up nowhere. Now `Back up Rooms`, weekly, locked with a password
+  (`docs/rooms-backup.md`, `test-backup-rooms.mjs`). **Needs Chris** before it works: the password secret and two
+  permissions on the Cloudflare token (steps in that file). Not yet run against the real Cloudflare.
+- [ ] **Needs Chris.** The weekly content backup (`backup-sanity.yml`) uploads its file unlocked, and in a public
+  repository anyone signed into GitHub can download it, drafts included. Locking it with the same password is small
+  (its check, `check-backup.yml`, would unlock it first).
 
 ## Pages
 
@@ -449,6 +484,11 @@ Reviewed 2026-12-28 by reading only; nothing was run, so no times are measured a
   fixed test passes with that delay (Chromium, also 6 copies at once). Open: in `test-rooms-deck-browser.mjs` WebKit
   sometimes times out while the demo starts (the 120s wait for its `fetch`, or the wait for a room button, 28 and 29 Dec);
   cause not looked into.
+- [ ] T13 (1 Jan) Against a fresh build, old and new alike: `test-gather` (2 checks, "the dealt order") and
+  `test-gather-reopen` (4, hug-a-mug reopens differently) fail. In a cloud session the build also takes drafts, so
+  `test-redirects` fails there on a draft post; on GitHub it passes.
+  1 Jan: `test-portfolio-loads` also fails in a cloud session (1 picture at 1440 and a few at 390 fetched early) with
+  `src` and `public` the same as `main`. It passes or fails with what the build holds; cause not looked into.
 - [ ] T7 `audit.yml` stays switched off (28 Dec: Chris unsure, so nothing changes; it costs nothing while off). It
   would run every six hours and on every code push; its picture weights would be wrong with blank pictures. If an audit
   is wanted, make it run only on request first. It names a script that is gone.

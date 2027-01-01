@@ -38,6 +38,7 @@ on:
       - Deploy Sanity Studio
       - Build check
       - Back up Sanity content
+      - Back up Rooms
     types: [completed]
 
 # Only what filing and closing an issue needs.

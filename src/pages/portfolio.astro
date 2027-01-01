@@ -330,29 +330,26 @@ if (emptyFilters.length > 0) {
 
   These were the only two avoidable third parties on the site - every visitor
   to this page had their IP seen by two more companies just to load a layout
-  library. The files are the exact same builds (isotope-layout 3.0.6,
-  imagesloaded 5.0.0, both pulled from npm and diffed against the CDN's own
-  version string), copied into public/vendor rather than imported, because
-  they set globals (`Isotope`, `imagesLoaded`) that the script below already
-  expects - bundling them through Vite would mean rewriting that contract for
+  library. The file is the exact same build (isotope-layout 3.0.6, pulled
+  from npm and diffed against the CDN's own version string), copied into
+  public/vendor rather than imported, because it sets a global (`Isotope`)
+  that the script below already expects - bundling them through Vite would mean rewriting that contract for
   no behavioural gain.
 
-  is:inline on both: without it Astro tries to process the src as a module to
+  is:inline: without it Astro tries to process the src as a module to
   bundle, which fails outright for a plain public/ path - "references an
   asset in the public/ directory... add is:inline". A CDN URL never hit this
   path because it's not a local file for Astro to try to load. Missed it
-  testing the two files in a plain HTML harness instead of through the real
+  testing the file in a plain HTML harness instead of through the real
   Astro build, which is exactly the gap a local build check exists to close.
 */}
 <script src="/vendor/isotope-3.0.6.min.js" is:inline></script>
-<script src="/vendor/imagesloaded-5.0.0.min.js" is:inline></script>
 <script>
   import {MERCH_FILTER, tileKind} from '../scripts/portfolio/constants';
   import {createRows} from '../scripts/portfolio/rows';
   import {startLinks} from '../scripts/portfolio/links';
   import {startKeys} from '../scripts/portfolio/keys';
   declare const Isotope: any;
-  declare const imagesLoaded: any;
 
   document.addEventListener('DOMContentLoaded', () => {
     const grid = document.querySelector<HTMLElement>('#pf-grid');
@@ -589,19 +586,19 @@ if (emptyFilters.length > 0) {
     grid.classList.remove('is-laying-out');
 
     /*
-      One relayout when every image has finished, not one per image.
+      Every picture carries its width and height, so each tile's box is there from the start and pictures can be left
+      to load as they are reached. Never wait on all of them: imagesLoaded did, and in asking it fetched all 250 before
+      anyone scrolled, about 30 MB.
 
-      This used to be `.on('progress', ...)`, which relaid the whole grid 68
-      times on a cold load - each one moving every tile. It was there to cope
-      with images whose height was unknown until they arrived, and that stopped
-      being true when Img started emitting width and height on every image: the
-      browser now reserves each tile's box from the markup, so Isotope's first
-      layout is already measuring the final heights.
-
-      The `always` pass stays as a safety net for anything whose intrinsic size
-      the CDN did not report.
+      A few things can still change a tile's height later, and each lays the grid out again: the fonts under the labels;
+      a picture with no srcset (a video's still from YouTube is not the shape it is written as); one that fails, and
+      shows its words instead.
     */
-    imagesLoaded(grid).on('always', () => iso.layout());
+    let due = 0;
+    const relay = () => { due ||= requestAnimationFrame(() => { due = 0; iso.layout(); }); };
+    document.fonts.ready.then(relay);
+    for (const img of grid.querySelectorAll<HTMLImageElement>('img:not([srcset])')) img.addEventListener('load', relay, {once: true});
+    grid.addEventListener('error', relay, true);
 
     /*
       EVERY PICTURE'S SHAPE, AVAILABLE TO CSS. The width and height attributes

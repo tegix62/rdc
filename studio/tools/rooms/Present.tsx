@@ -3,6 +3,7 @@
   swipes are the client's own (src/lib/rooms/deck/present.ts, renderPresent); a sketch opens large as it does for them.
   Nothing is picked or answered from here: that is the client's.
 */
+import {COLOR} from '../look'
 import {useEffect, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {fitRoomBaselines} from '../../../src/lib/rooms/deck/baseline'
@@ -77,7 +78,7 @@ export function Present({ctx: full, update, start, roomSlug, blob, onClose}: {
   }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return createPortal(
-    <div data-present role="dialog" aria-label={COPY.layout.present} style={{position: 'fixed', inset: 0, zIndex: 2000, background: '#fff'}}>
+    <div data-present role="dialog" aria-label={COPY.layout.present} style={{position: 'fixed', inset: 0, zIndex: 2000, background: COLOR.white}}>
       <iframe ref={frame} title={COPY.layout.present} srcDoc={DOC} onLoad={() => setReady(true)} style={{display: 'block', width: '100%', height: '100%', border: 0}} />
     </div>,
     document.body,

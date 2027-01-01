@@ -10,7 +10,8 @@ import {useEffect, useRef, useState} from 'react'
 import type {CSSProperties, ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {HOME_HEADLINE, HOME_ROW_MAX} from '../../../src/lib/homeBlocks'
-import {caretToTap} from './caret'
+import {TypeWords} from './TypeWords'
+import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {composeParagraph} from '../../../src/lib/compose/paragraph'
 import {hyphenateSync} from 'hyphen/en-us'
 import {INK, NAVY} from '../look'
@@ -41,28 +42,10 @@ function useWork(): Piece[] {
 const idsOf = (item: any): string[] => (Array.isArray(item?.projects) ? item.projects : []).map((p: any) => p?._ref).filter(Boolean)
 
 /** One line of words, typed where it stands. Enter or a click elsewhere ends it; Escape puts it back. */
+/** One line of words, typed where it stands (TypeWords). Enter or a click elsewhere ends it; Escape puts it back. */
 function Line({name, value, say, on, style, onDone, compose}: {/** set as the site sets it on a phone */ compose?: boolean; name: string; value: string; say: string; on: boolean; style: CSSProperties; onDone: (text: string | null) => void}) {
-  const el = useRef<HTMLDivElement>(null)
   /* an empty line keeps the height of what it says until something is typed: shrunk under the finger, the end of the same tap fell on the page and ended the typing */
   const tall = useRef(0)
-  const done = useRef(onDone)
-  done.current = onDone
-  useEffect(() => {
-    const e = el.current
-    if (!on || !e) return
-    e.textContent = value
-    e.focus()
-    caretToTap(e)
-    const text = () => (e.textContent ?? '').replace(/\s+/g, ' ').trim()
-    let over = false
-    const end = (keep: boolean) => { if (over) return; over = true; done.current(keep && text() !== value ? text() : null) }
-    const blur = () => end(true)
-    const key = (k: KeyboardEvent) => { if (k.key === 'Enter') { k.preventDefault(); end(true) } if (k.key === 'Escape') end(false) }
-    const paste = (p: ClipboardEvent) => { p.preventDefault(); document.execCommand('insertText', false, (p.clipboardData?.getData('text/plain') ?? '').replace(/\s+/g, ' ')) }
-    e.addEventListener('blur', blur); e.addEventListener('keydown', key); e.addEventListener('paste', paste)
-    return () => { e.removeEventListener('blur', blur); e.removeEventListener('keydown', key); e.removeEventListener('paste', paste); end(true) } // the page left while typing keeps the words
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on])
   const off = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const e = off.current
@@ -73,7 +56,9 @@ function Line({name, value, say, on, style, onDone, compose}: {/** set as the si
     void document.fonts?.ready.then(set)
     return () => { live = false }
   })
-  if (on) return <div key="on" ref={el} data-line={name} data-line-on="" contentEditable suppressContentEditableWarning aria-label={say} onPointerDown={(e) => e.stopPropagation()} style={{...style, minHeight: value ? '1em' : tall.current || '1em', outline: 'none', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}} />
+  if (on) return <TypeWords key="on" body={plainBody(value)} at="p0" plain line escapeDrops attrs={{'data-line': name, 'data-line-on': '', 'aria-label': say}}
+    look={{...style, minHeight: value ? '1em' : tall.current || '1em', userSelect: 'text', WebkitUserSelect: 'text', background: '#dfe7fa'}}
+    onStop={() => onDone(null)} onDone={(body) => onDone(plainText(body).replace(/\s+/g, ' ').trim())} />
   /* its own element for each text and width: the composer changes what is in it, which React must not then reuse */
   return <div key={compose ? `off ${value} ${style.maxWidth}` : 'off'} ref={(e) => { off.current = e; if (e) tall.current = e.offsetHeight }} data-line={name} style={{...style, cursor: 'text', ...(value ? {} : {color: '#8fa5e6'})}}>{value || say}</div>
 }
@@ -139,7 +124,7 @@ export function HomeFace({item, phone, width, src, typing, onWords, onTall}: {
     const card = <div style={{position: 'relative', boxSizing: 'border-box', maxWidth: 480, padding: 24, background: '#fff', border: `2px solid ${NAVY}`, borderBottomWidth: 8, ...(phone ? {margin: '-72px 0 0 32px'} : {marginLeft: face ? -80 : 0})}}>{line('heading', 'Closing words', {maxWidth: '24ch', ...(phone ? {padding: '12px 0', margin: '-12px 0 12px'} : {marginBottom: 24}), font: `700 16px/19px ${HEAD}`, color: NAVY})}{button("Let's Work")}</div>
     body = <div style={{padding: phone ? '48px 0 64px' : '64px 0 72px', ...(phone ? {} : {display: 'flex', alignItems: 'flex-end'})}}>{img(face, {width: phone ? 272 : 340, maxWidth: '100%', height: 'auto'})}{card}</div>
   }
-  return <div ref={box} data-home-face={item._type} style={{display: 'flow-root', background: '#fff'}}>{body}</div>
+  return <div ref={box} data-home-face={item._type} style={{display: 'flow-root', background: '#fff'}}><style>{'[data-line-on] p{margin:0}'}</style>{body}</div>
 }
 
 /** The projects as pictures: a press puts one on the end, a second press takes it off. The number is its place. */

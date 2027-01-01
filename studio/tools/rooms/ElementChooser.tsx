@@ -4,6 +4,7 @@
   Closes on Escape or a tap outside.
 */
 import {useEffect, useRef} from 'react'
+import {useAway} from '../pop'
 import {COPY} from './ui/copy'
 import type {BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {AddGrid, type AddItem} from '../AddGrid'
@@ -17,14 +18,8 @@ const AREA: {id: ElementKind; label: string}[] = [{id: 'text', label: E.text}, {
 
 export function ElementChooser({at, all, onChoose, onClose}: {at: {left: number; top: number}; /** the plus, not a drawn area: what it offers */ all?: AddItem[]; onChoose: (c: ElementKind | BlockType) => void; onClose: () => void}) {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) onClose() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('pointerdown', away)
-    window.addEventListener('keydown', key)
-    box.current?.querySelector('button')?.focus()
-    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key) }
-  }, [onClose])
+  useAway(true, onClose, [box])
+  useEffect(() => { box.current?.querySelector('button')?.focus() }, [])
   const items: AddItem[] = all ?? AREA.map((i) => ({...i, art: elementArt[i.id]}))
   const cols = all ? Math.min(4, Math.floor((window.innerWidth - 28) / 96)) : items.length
   const w = cols * 96 + 20

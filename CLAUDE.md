@@ -14,6 +14,8 @@ The code was unified in December 2026 (`docs/refactoring.md`). Keep it that way:
   place gets it.
 - Remove what you replace, in the same piece of work.
 - Run `npm test` before merging, and add a test for any bug you fix (`npm test -- quick` while working).
+- Four checks hold this (`test-one-place`, `test-nothing-left`, `test-size`, `test-twins`). When one fails, use the shared
+  part or remove something; do not just raise a number in `scripts/limits.json`.
 - If something cannot be shared yet, tell Chris and add it to `docs/refactoring.md`.
 
 `docs/refactoring.md` also holds what is still open. Read it before refactoring or fixing anything a review found, and

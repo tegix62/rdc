@@ -61,6 +61,4 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 ## Left
 
 - A phone keeps its two tabs (Content, Layout), and words on the plus open the list there, not a panel (E9 in `docs/refactoring.md`).
-- Moving a picture from one Media to another: today it is uploaded into the one it is for.
-- Only the first Media can be placed by hand on a page; the others are laid out by Shuffle, Try another and Keep.
 - The old ways of laying pictures out (`inside` other than `mix`) stay in the code to draw updates already sent.

@@ -233,6 +233,7 @@ export const COPY = {
     count: '{n} selected',
     toFront: 'Move to front',
     toEnd: 'Move to end',
+    toMedia: 'Move to {m}',
     toPosition: 'Move to place',
     move: 'Move',
     reverse: 'Reverse selected',

@@ -17,13 +17,14 @@ import {createPortal} from 'react-dom'
 import {IconButton} from '../button'
 import {isNarrow, useNarrow} from './narrow'
 import {Box, Flex, Text} from '@sanity/ui'
-import {mainSet, parseBlocks, setOf, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
+import {defaultOrder, mainSet, parseBlocks, setOf, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx} from '../../../src/lib/rooms/deck/fromView'
 import {layoutOf} from '../../../src/lib/rooms/deck/steer'
 import {withoutBlock, type Rect} from '../../../src/lib/rooms/deck/elements'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import {waiting, type Fields} from './keptChanges'
+import {holdIn} from './mediaOps'
 import {ownUploads, useJobAt, type Added as Uploaded, type Job} from './uploadJob'
 import {LABEL_MAX, type LabelKey} from '../../../src/lib/rooms/deckData'
 import type {WordsAt} from './previewWords'
@@ -222,13 +223,22 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const listSaved = !!parseBlocks(upd.blocks_json) || !!waiting.get(upd.id)?.blocks
   const pe = pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSaved, sketchCount: mainSketches.length, narrow, phone, armClosed, armSel, chooser, commit, reload, begin, imageRect, imageCell, imageInput, setSel, setOpen, setAddNote, setArrange, setArmSel, setChooser, setOnlyOne, addBlock, contents})
   // what an upload brought: the image drawn on a page goes there; anything else must show among the sketches
+  const sendWhere = async (id: string, numbers: number[]) => {
+    const sent = parseBlocks(upd.blocks_json) ?? parseBlocks(full.room.order_json) ?? defaultOrder(full.room.status === 'closed' ? 'closed' : 'active')
+    const next = holdIn(sent, dRef.current!.blocks, id, numbers)
+    waiting.sending(upd.id, {blocks: next}) // so what waits is not taken for older than this
+    await api(`/updates/${upd.id}`, {method: 'PATCH', json: {blocks_json: JSON.stringify(next)}})
+  }
   takeUpload.current = async (job, added) => {
     if (job.meta) return pe.imagesUp(job, added)
     const into = job.into ? dRef.current!.blocks.find((b) => b.id === job.into) : undefined
     if (into) {
       // theirs before they are read back, so they never show in the first Media on the way
       const items = [...new Set([...(into.items ?? []), ...added.map((a) => a.number)])]
-      if (added.length) await commit({blocks: dRef.current!.blocks.map((b) => (b.id === into.id ? {...b, items} : b))})
+      if (!added.length) return reload()
+      await commit({blocks: dRef.current!.blocks.map((b) => (b.id === into.id ? {...b, items} : b))})
+      // the pictures of a sent update show to the client at once, so where they stand must too; the rest still waits
+      if (upd.status === 'published') await sendWhere(into.id, added.map((a) => a.number)).catch(onFail)
       return reload()
     }
     await reload()

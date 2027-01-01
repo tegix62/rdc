@@ -110,6 +110,27 @@ async function desktop() {
   await page.locator('[data-contents]').click()
   check('Contents opens everything in order', await page.locator('[data-form] [data-block]').count() >= 3)
   check('with the names Pages uses', (await page.locator('[data-form] [data-block][data-type="set"]').count()) === 2 && /^Media/.test(await page.locator('[data-form] [data-block][data-type="set"]').first().innerText()))
+
+  // from one Media to another, and into a sent update
+  const setRow = (id) => page.locator(`[data-form] [data-block-id="${id}"]`)
+  const held = async (id) => (await blocks()).find((b) => b.id === id)?.items ?? []
+  const second = sets[1].id
+  await setRow(sets[0].id).locator('[data-open]').click()
+  await setRow(sets[0].id).locator('[data-select-toggle]').click()
+  const pickedOne = setRow(sets[0].id).locator('[data-sketch]').nth(1)
+  const no = Number(await pickedOne.getAttribute('data-number'))
+  await pickedOne.click()
+  await setRow(sets[0].id).locator(`[data-to-media="${second}"]`).click()
+  check('a picture picked in one Media moves to another', await until(async () => (await held(second)).includes(no)), JSON.stringify(await blocks()))
+  await call(`/updates/${draft.id}/publish`, 'POST', {})
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.getByRole('button', {name: 'Send changes'}).or(page.getByText(/^Sent /)).first().waitFor()
+  await setRow(second).locator('[data-open]').click()
+  await setRow(second).locator('input[type=file]').setInputFiles(await pictures(page, 9, 1))
+  await page.getByRole('button', {name: /Change it now/}).click({timeout: 3000}).catch(() => {})
+  await setRow(second).locator('[data-upload-go]').click()
+  await page.getByRole('button', {name: /Change it now/}).click({timeout: 3000}).catch(() => {})
+  check('a picture added to a second Media of a sent update is there for the client at once', await until(async () => (await held(second)).length === 4), JSON.stringify(await blocks()))
   await page.close()
 }
 

@@ -92,7 +92,7 @@ export function blockOf(l: Placed, blocks: BlockSpec[]): {block: string; part?: 
   const ofType = (t: string) => blocks.find((b) => b.type === t)?.id;
   if (l.kind === 'note') return l.block ? {block: l.block, ...(l.para ? {part: l.para} : {})} : null;
   if (l.kind === 'set') {
-    if (l.block) return {block: l.block};
+    if (l.block) return {block: l.block, part: [l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)]};
     const id = mainSet(blocks)?.id;
     return id ? {block: id, part: [l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)]} : null;
   }
@@ -119,7 +119,7 @@ const MIN_RUN_H = 3; // the least a box may be tall (the Layouts tool's rule)
   A piece of several decisions groups becomes one box a group, stacked in its place. `all` is the update's every sketch: the
   sketches on the page are found in it (a hand page may already hold some). Null when the page's sketches are not one run of the set.
 */
-export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[], rowH = 8): HandPage | null {
+export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, _lattice: LatticeName, all?: {key: string}[], rowH = 8, /** the pictures of each Media past the first */ sets?: Record<string, {key: string}[]>): HandPage | null {
   const boxes: HandBox[] = [];
   // a page dealt in a frame with taller rows is read back into Wide's units, the ones hand boxes are kept in
   const half = (v: number) => Math.round(v * 2) / 2;
@@ -137,10 +137,11 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
     const o = blockOf(l, blocks);
     if (!o) continue;
     let part = o.part;
+    const among = sets?.[o.block] ?? all; // a box counts among its own Media's pictures
     // the mix, by hand: every picture is a box of its own, where it sits
-    if (l.fit.mix && all && l.fit.spots!.length <= HAND_BOXES) {
+    if (l.fit.mix && among && l.fit.spots!.length <= HAND_BOXES) {
       const own = l.fit.spots!.map((q) => {
-        const i = all.findIndex((a) => a.key === page.tiles[(l.from ?? 0) + q.i].key);
+        const i = among.findIndex((a) => a.key === page.tiles[(l.from ?? 0) + q.i].key);
         const r2 = (v: number) => Math.round(v * 2) / 2;
         const top = y + r2(unstretchWith(rowH, q.y)), bx = r2(bodyX(l.R) - FIELD.x + q.x);
         return {i, x: bx, y: top, w: Math.max(1, Math.min(r2(q.w), FIELD.w - bx)), h: Math.max(1, Math.min(r2(unstretchWith(rowH, q.y + q.h)) - r2(unstretchWith(rowH, q.y)), WIDE_H - top))};
@@ -149,8 +150,8 @@ export function takeOver(page: Page, blocks: BlockSpec[], after: string | null, 
       for (const {i, ...b} of own) boxes.push({block: o.block, part: [i, i + 1], ...b});
       continue;
     }
-    if (l.kind === 'set' && all) {
-      const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => all.findIndex((a) => a.key === t.key));
+    if (l.kind === 'set' && among) {
+      const idx = page.tiles.slice(l.from ?? 0, (l.from ?? 0) + (l.fit.take ?? 0)).map((t) => among.findIndex((a) => a.key === t.key));
       if (idx.some((v) => v < 0)) return null;
       /* a hand page may have taken a slice from the middle of the set, so what is left is not one run: one box a run, stacked in the piece's place */
       const runs: [number, number][] = [];

@@ -432,8 +432,10 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   const notes = new Map<string, string[]>();
   for (const b of blocks ?? []) if (b.type === 'note' && b.text?.trim()) notes.set(b.id, noteParts(b));
   const c: Ctx = {u, room, parts, settings, last, notes};
+  /** what each Media past the first shows */
+  const own = new Map((blocks ?? []).filter((b) => b.items).map((b) => [b.id, tilesOf(u, room, b)]));
   const counts = (b: BlockSpec): number =>
-    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? (b.items ? 0 : tiles.length)
+    b.type === 'words' ? parts.length : b.type === 'note' ? notes.get(b.id)?.length ?? 0 : b.type === 'set' ? (b.items ? own.get(b.id)!.length : tiles.length)
     : b.type === 'video' ? (u.loom ? 1 : 0) : b.type === 'quote' ? (u.quote ? 1 : 0) : b.type === 'next' ? (u.next ? 1 : 0)
     : b.type === 'questions' ? (u.questions.length ? 1 : 0) : b.type === 'asked' ? (u.asked.length ? 1 : 0) : b.type === 'agreed' ? (u.agreed.length ? 1 : 0)
     : b.type === 'files' ? (last && room.files.length ? 1 : 0) : b.type === 'ask' ? (last && room.ask ? 1 : 0) : b.type === 'progress' ? (room.phases.length ? 1 : 0) : 0;
@@ -444,7 +446,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   // with a block list, the words ride the cover only when the list puts them first (wordsOnCover)
   const ownWords = blocks && (!wordsOnCover(blocks) || wordsTaken) && u.words.length;
   const cover = coverOf({...u, words: ownWords ? [] : coverWords(u, room)}, room, settings, coverSeed);
-  const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, cover}];
+  const out: Page[] = [{type: 'cover', update: n, key: coverKey, seed: coverSeed, lay: [], tiles, ...(own.size ? {sets: Object.fromEntries(own)} : {}), cover}];
   // a top note too long for the cover follows it, as an update's own words do
   const notedOnly = !u.words.length && !cover.words;
   if (notedOnly) parts.push(...wordParts(u, room));
@@ -484,7 +486,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
   let setOrd = 0;
   let setGrp = 0;
   // sketches a hand page took are not dealt twice
-  const takenTiles = blocks ? blocks.filter((b) => b.type === 'set').flatMap((b) => [...(hand?.taken.get(b.id) ?? [])]) : [];
+  const takenTiles = blocks ? blocks.filter((b) => b.type === 'set' && !b.items).flatMap((b) => [...(hand?.taken.get(b.id) ?? [])]) : [];
   const dealtTiles = takenTiles.length ? tiles.filter((_, i) => !takenTiles.includes(i)) : tiles;
   const addFiles = () => {
     for (const run of fileRuns(room, bodyW(full), full.h)) add('files', run);
@@ -705,7 +707,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
     putAt(bb, made);
   }
   // every other Media: pages of its own too, always by the mix
-  blocks?.forEach((b, bi) => { if (b.items) putAt(bi, mixPages(tilesOf(u, room, b), new Set(), `m-${b.id.replace(/\W/g, '_')}-`, n, layout, full, b.id).map(([pg]) => pg)); });
+  blocks?.forEach((b, bi) => { if (b.items) putAt(bi, mixPages(own.get(b.id)!, hand?.taken.get(b.id) ?? new Set(), `m-${b.id.replace(/\W/g, '_')}-`, n, layout, full, b.id).map(([pg]) => pg)); });
   if (hand) {
     for (const use of hand.uses) {
       const A = use.page.after == null ? -1 : (blocks ?? []).findIndex((b) => b.id === use.page.after);
@@ -715,7 +717,7 @@ function composeIn(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout
       const first = mix && blocks?.[A]?.type === 'set' ? Math.min(...use.boxes.filter((x) => x.b.type === 'set').map((x) => x.from)) : Infinity;
       const next = first < Infinity ? out.findIndex((p) => (mixAt.get(p) ?? -1) > first) : -1;
       if (next > 0) at = next;
-      const made = handPages(use, c, settings, lat, ng, tiles, n, mode);
+      const made = handPages(use, c, settings, lat, ng, tiles, own, n, mode);
       if (first < Infinity) for (const pg of made) mixAt.set(pg, first);
       for (const pg of made) biOf.set(pg, A);
       out.splice(at, 0, ...made);
@@ -758,8 +760,12 @@ function mixPages(tiles: Tile[], taken: Set<number>, set: string, n: number, lay
 }
 
 /** A hand page, and the pages its boxes continue onto (text and sketches that did not fit). */
-function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, tiles: Tile[], n: number, mode: SetMode): Page[] {
+function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeName, ng: number, main: Tile[], own: Map<string, Tile[]>, n: number, mode: SetMode): Page[] {
   const {u} = c;
+  // one list for the page: the first Media's pictures, then those of each other Media placed on it
+  const tiles = [...main];
+  const startOf = new Map<string, number>();
+  for (const {b} of use.boxes) if (b.items && !startOf.has(b.id)) { startOf.set(b.id, tiles.length); tiles.push(...own.get(b.id)!); }
   const full = rect(lat, 0, ng - 1, 0, 2);
   const lay: Placed[] = [];
   const spill: Placed[][] = [];
@@ -796,15 +802,16 @@ function handPages(use: HandUse, c: Ctx, settings: DeckSettings, lat: LatticeNam
         at = z;
       }
     } else if (b.type === 'set') {
-      const f = handSetFit(R, tiles.slice(from, to), mode, lat);
+      const o = startOf.get(b.id) ?? 0, mark = b.items ? {block: b.id} : {};
+      const f = handSetFit(R, tiles.slice(o + from, o + to), mode, lat);
       const take = Math.min(f.take ?? 0, to - from);
-      lay.push({kind: 'set', R, fit: {...f, take}, from, ...(from + take < to ? {continues: true} : {})});
+      lay.push({kind: 'set', R, fit: {...f, take}, from: o + from, ...mark, ...(from + take < to ? {continues: true} : {})});
       let at = from + take;
       while (at < to) {
-        const rest = tiles.slice(at, to);
+        const rest = tiles.slice(o + at, o + to);
         const g = setFit(full, rest.length, mode, lat, rest, false, to - from) || setFit(full, rest.length, 'cluster', lat) || {cap: rest.length, take: rest.length, mode: 'cluster' as const};
         const t = Math.max(1, Math.min(g.take ?? rest.length, rest.length));
-        spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: at}]);
+        spill.push([{kind: 'set', R: full, fit: {...g, take: t}, from: o + at, ...mark}]);
         at += t;
       }
     } else if (b.type === 'questions' || b.type === 'asked' || b.type === 'agreed') {

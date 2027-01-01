@@ -46,7 +46,7 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   const lattice = me.settings.lattice
   const at = Math.max(0, Math.min(sel, pages.length - 1))
   const cur = pages[at]
-  const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : '' }
+  const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b, blocks) : '' }
   const curHand = cur?.hand ? layout.hand?.[cur.hand] : undefined
   const locked = !!cur && layout.locks.includes(cur.key)
   /** open a block's editor in the form, scroll to it and flash it */
@@ -133,7 +133,7 @@ export function pageEdits({blocks, layout, pages, ctx, me, d, fmt, sel, listSave
   }
   // a dealt page is edited by hand the moment a box is dragged: it is taken over and moved in one change
   const dealtHand = cur && !curHand && isDealtKey(cur.key) && cur.type === 'page'
-    ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles, rowH) : null
+    ? takeOver(cur, blocks, afterFor(pages, cur, blocks), lattice, pages[0]?.tiles, rowH, pages[0]?.sets) : null
   const arrangeOn = !armClosed && narrow && !phone && !!(curHand ?? dealtHand)
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))

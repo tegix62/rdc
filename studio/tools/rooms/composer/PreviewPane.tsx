@@ -33,6 +33,7 @@ import type {Env} from './types'
 import type {Update} from './useUpdate'
 import {rand, type Chosen, type pageEdits} from './pageEdits'
 import {useSpaceKey} from '../spaceKey'
+import {COLOR} from '../../look'
 
 export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, contents, setContents, hidden, onBack, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, publish}: {
   env: Env
@@ -79,7 +80,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           send={!narrow && !contents && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
       </div>
       {!phone && cur && (
-        <Box padding={2} style={{background: '#fff', borderBottom: narrow ? undefined : '1px solid #1a1a1a'}}>
+        <Box padding={2} style={{background: COLOR.white, borderBottom: narrow ? undefined : `1px solid ${COLOR.ink}`}}>
           <PhonePageBar at={at} count={pages.length} kept={locked} hand={!!curHand} onlyOne={onlyOne === cur.key} canTry={isDealtKey(cur.key) && !curHand && (me.settings.inside === 'mix' || !/:b/.test(cur.key))}
             onPrev={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.max(0, at - 1)) }} onNext={() => { setArmClosed(false); setArmSel(0); setAddNote(''); setSel(Math.min(pages.length - 1, at + 1)) }}
             onTry={tryAnother} onKeep={() => steer(toggleLock(layout, cur.key, cur.seed))} onBack={() => curHand && cur.hand && steer(giveBackPage(layout, cur.hand))}
@@ -92,7 +93,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           {imageUp && <UploadPanel key={imageUp.id} job={imageUp} disclaimer={disclaimer} />}
         </Box>
       )}
-      {presenting && <Present ctx={ctx} update={me.number} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
+      {presenting && <Present ctx={ctx} update={me.number} format={phone ? 'wide' : fmt} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
       {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden))} onChoose={choose} onClose={() => setChooser(null)} />}
       <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
         onChange={async (e) => {

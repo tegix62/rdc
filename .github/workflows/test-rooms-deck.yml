@@ -20,6 +20,7 @@ on:
       - 'scripts/test-rooms-deck-browser.mjs'
       - 'scripts/test-rooms-baseline.mjs'
       - 'scripts/test-rooms-demo.mjs'
+      - 'scripts/test-rooms-pdf.mjs'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-screen.mjs'
       - 'scripts/test-rooms-connection.mjs'
@@ -49,6 +50,10 @@ jobs:
       - run: npm install --no-save playwright@1.56.0
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/test-rooms-demo.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-pdf.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}

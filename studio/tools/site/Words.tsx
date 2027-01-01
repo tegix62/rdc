@@ -8,7 +8,7 @@ import type {CSSProperties} from 'react'
 import {plainBody, plainText} from '../../../src/lib/builder/words'
 import {Icon} from '../icons'
 import {TypeWords} from '../pages/TypeWords'
-import {NAVY} from '../look'
+import {NAVY, FAINT} from '../look'
 
 /* 44px for a finger, taking no more room than the words do */
 export const WORDS_CSS = `[data-words]{cursor:text;display:inline-block;min-width:1em}
@@ -45,7 +45,7 @@ export function Words({value, fallback = '', label, shown, typing, onTyping, onS
   return (
     <span data-words={label} role="button" tabIndex={0} aria-label={`${label}: ${drawn}`} title={label} onClick={open} style={style}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
-      {drawn || <span data-empty-words style={{display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 64, minHeight: 28, border: `2px dashed #8fa5e6`, color: NAVY}}><Icon name="text" size={20} /></span>}
+      {drawn || <span data-empty-words style={{display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 64, minHeight: 28, border: `2px dashed ${FAINT}`, color: NAVY}}><Icon name="text" size={20} /></span>}
     </span>
   )
 }

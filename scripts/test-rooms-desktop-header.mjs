@@ -133,9 +133,9 @@ check('on a phone the phone header shows and the desktop one does not', (await p
 /* an iPad, with a finger's buttons, and a small laptop */
 for (const [name, width, touch] of [['iPad', 1024, true], ['small laptop', 1024, false], ['laptop', 1280, false]]) {
   const pad = await open({width, height: 1000}, touch, 'Halfmoon Coffee')
-  const over = await pad.locator('[data-composer] [data-block]').evaluateAll((els) => els.filter((e) => { const words = document.createRange(); words.selectNodeContents(e.querySelector('[data-bar] [data-ui="Text"]')); const r = words.getBoundingClientRect(); return [...e.querySelectorAll('[data-bar] [data-row-controls]')].some((c) => c.getBoundingClientRect().left < r.right - 1) }).map((e) => e.dataset.type))
+  const over = await pad.locator('[data-composer] [data-block]').evaluateAll((els) => els.filter((e) => { const name = e.querySelector('[data-row-head] span'), next = name.nextElementSibling; return next.textContent !== '' && name.getBoundingClientRect().right > next.getBoundingClientRect().left + 1 }).map((e) => e.getAttribute('data-type')))
   check(`${name}: nothing in a row lies over the name of its block`, over.length === 0, over.join())
-  if (width < 1280) { await pad.locator('[data-block][data-type="words"]').hover(); await pad.locator('[data-block][data-type="words"] [data-open]').click() }
+  await pad.locator('[data-block][data-type="words"] [data-open]').click()
   check(`${name}: Starts a new page can be reached`, await pad.locator('[data-block][data-type="words"]').getByRole('checkbox', {name: 'Starts a new page'}).isVisible())
   await pad.close()
 }

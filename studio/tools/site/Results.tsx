@@ -4,7 +4,7 @@
 */
 import {useState} from 'react'
 import {IconButton} from '../button'
-import {INK, LABEL} from '../look'
+import {COLOR, INK, LABEL, FAINT} from '../look'
 import {useDrag} from '../useDrag'
 import {Words} from './Words'
 import {Item} from './Item'
@@ -52,7 +52,7 @@ export function Results({ctl}: {ctl: Ctl}) {
               </SiteDraw>
               <select data-study aria-label="Case study" value={href} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
                 onChange={(e) => setItem(ctl, 'proofStats', [], r._key, {href: e.target.value})}
-                style={{display: 'block', width: '100%', height: 44, marginTop: 8, padding: '0 10px', boxSizing: 'border-box', background: '#fff', color: INK, border: href ? `1px solid ${INK}` : '2px dashed #8fa5e6', borderRadius: 0, font: '400 16px "Gothic A1", sans-serif'}}>
+                style={{display: 'block', width: '100%', height: 44, marginTop: 8, padding: '0 10px', boxSizing: 'border-box', background: COLOR.white, color: INK, border: href ? `1px solid ${INK}` : `2px dashed ${FAINT}`, borderRadius: 0, font: '400 16px "Gothic A1", sans-serif'}}>
                 <option value="">Case study</option>
                 {studies.map((s) => <option key={s.slug} value={`/work/${s.slug}`}>{s.title}</option>)}
                 {href && !studies.some((s) => `/work/${s.slug}` === href) && <option value={href}>{href}</option>}

@@ -43,13 +43,13 @@ async function fresh(viewport, mobile) {
 }
 const UP = {width: 390, height: 844}
 const SIDE = {width: 844, height: 390}
-const openRow = async (page, type) => { const h = page.locator(`[data-phone-blocks] [data-type="${type}"] [data-row-head]`); if ((await h.getAttribute('aria-expanded')) !== 'true') await h.click() }
+const openRow = async (page, type) => { const h = page.locator(`[data-block-list] [data-type="${type}"] [data-row-head]`); if ((await h.getAttribute('aria-expanded')) !== 'true') await h.click() }
 
 { // turning the phone while typing
   const S = await boot(await fresh(UP, true))
   const {page} = S
   await openRow(page, 'words')
-  await page.locator('[data-phone-blocks] [data-type="words"] textarea').fill('Typed while the phone is upright')
+  await page.locator('[data-block-list] [data-type="words"] textarea').fill('Typed while the phone is upright')
   await page.setViewportSize(SIDE)
   await page.waitForTimeout(1500)
   check('turning the phone while typing keeps the words, and saves them', (await S.saved()).words === 'Typed while the phone is upright', String((await S.saved()).words))
@@ -58,7 +58,7 @@ const openRow = async (page, type) => { const h = page.locator(`[data-phone-bloc
 
   // wording, the same way
   await openRow(page, 'cover')
-  await page.locator('[data-phone-blocks] [data-type="cover"] [data-row-head]').scrollIntoViewIfNeeded()
+  await page.locator('[data-block-list] [data-type="cover"] [data-row-head]').scrollIntoViewIfNeeded()
 
   // What they said
   const said = page.locator('textarea[aria-label="What they said"]')

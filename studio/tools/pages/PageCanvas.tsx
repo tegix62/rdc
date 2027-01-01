@@ -62,11 +62,11 @@ import {baselinePhase, BASELINE_STEP, columnLines, squaresPath} from './gridLine
 export type {GridId} from './gridLines'
 
 import type {GridId} from './gridLines'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY, GUIDE} from '../look'
 import {readableOn} from '../../../src/lib/color'
 export type Pick = {rowKey: string; itemKey: string}
-const GRID_BLUE = '#8fa5e6'
-const BASE_BLUE = '#c3cde8'
+const GRID_BLUE = FAINT
+const BASE_BLUE = GUIDE
 const PAD = 12 // round words being typed in: where they are taken hold of to move, nothing drawn
 const SIDE = 48 // never wider than the area less 48px each side
 const MAX_PAGE = 1512
@@ -237,7 +237,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
   /* words take the colour the site gives them; lines, plus signs and outlines white or navy, whichever shows. The site
      draws no colour it cannot read as one (the value goes into its styles as typed, so only with its #) */
   const shade = color?.startsWith('#') ? readableOn(color) : null
-  const tint = shade ? {page: color!, words: shade, mark: shade === '#ffffff' ? '#ffffff' : NAVY} : null
+  const tint = shade ? {page: color!, words: shade, mark: shade === COLOR.white ? COLOR.white : NAVY} : null
   /* what stands in a panel keeps the panel's colours */
   const onTint = (r: {panel: string}) => (r.panel === 'none' ? tint : null)
   const markOf = (r: {panel: string}) => onTint(r)?.mark ?? NAVY
@@ -635,8 +635,8 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
       /* white on white: an empty text shows where it is while it is not being typed */
       const noWords = live && !typingIn(r, it) && !(r.kind === 'text' && sec.heading) && !plainText(words).trim()
       return (
-        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', color: drawn(r.key)?.ink ?? (r.panel === 'dark' ? '#fff' : onTint(r)?.words ?? INK), font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined, ...inset}}>
-          <div data-words-lines style={{['--head' as any]: drawn(r.key)?.headInk ?? (r.panel === 'dark' ? '#fff' : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY), ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
+        <div data-no-words={noWords || undefined} style={{width: '100%', ...(noWords ? {outline: `2px dashed ${onTint(r)?.mark ?? FAINT}`, outlineOffset: -2} : {}), ...(typingIn(r, it) ? {minHeight: '100%'} : {height: '100%', overflow: 'hidden'}), background: r.panel === 'dark' ? INK : r.panel === 'light' ? COLOR.gray : tint?.page ?? COLOR.white, color: drawn(r.key)?.ink ?? (r.panel === 'dark' ? COLOR.white : onTint(r)?.words ?? INK), font: '400 16px/24px "Gothic A1", sans-serif', boxSizing: 'border-box', paddingTop: inRow && !phoneView ? ROW_TEXT_TOP : undefined, paddingRight: inRow && !phoneView ? Math.max(0, it.w - TEXT_MAX) : undefined, ...inset}}>
+          <div data-words-lines style={{['--head' as any]: drawn(r.key)?.headInk ?? (r.panel === 'dark' ? COLOR.white : r.panel === 'light' ? NAVY : onTint(r)?.words ?? NAVY), ['--head-line' as any]: phoneView ? '19.2px' : undefined}}>
           {r.kind === 'text' && sec.heading && (() => {
             const on = typingIn(r, it) && editing!.para === HEADING, text = String(sec.heading)
             return (
@@ -674,13 +674,13 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     const slot = r.kind === 'pictures' && it.kind === 'image'
     const blank = (
       <div data-empty-slot={slot || undefined} style={{width: '100%', height: '100%', background: BASE_BLUE, color: NAVY, font: '700 14px "Inter Tight", sans-serif', padding: '10px 12px', boxSizing: 'border-box'}}>
-        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPicked({rowKey: r.key, itemKey: it.key}); askPicture(r.key, it.key) }} style={{height: 40, padding: '0 14px', background: NAVY, color: '#fff', border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
+        {slot && api ? <button type="button" data-slot-image onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPicked({rowKey: r.key, itemKey: it.key}); askPicture(r.key, it.key) }} style={{height: 40, padding: '0 14px', background: NAVY, color: COLOR.white, border: 0, borderRadius: 0, font: '700 14px "Inter Tight", sans-serif', cursor: 'pointer'}}>Image</button> : label}
       </div>
     )
     return it.kind === 'video' ? <Clip src={item?.videoSrc}>{blank}</Clip> : blank
   }
 
-  const pageStyle: CSSProperties = {overflowWrap: 'break-word', position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: tint?.page ?? '#fff', transform: `scale(${scale})`, transformOrigin: '0 0', ['--px' as any]: `${1 / scale}px`}
+  const pageStyle: CSSProperties = {overflowWrap: 'break-word', position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', background: tint?.page ?? COLOR.white, transform: `scale(${scale})`, transformOrigin: '0 0', ['--px' as any]: `${1 / scale}px`}
   const moving = !!drag?.moved
   const steady = (r: RowBox, by: {x: number; y: number}) => (r.items[0] && onLines(r, r.items[0]) ? {x: by.x, y: onLine(by.y)} : by)
   /* a loose piece leans off its spot toward the hand; over a row it can join it goes with the hand; what holds it back gives a little */
@@ -826,7 +826,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
           {/* the text lines are there only while a piece moves */}
           {gridOn && (
             <div data-lines>
-              <div data-baseline data-step={BASELINE_STEP} data-first={Math.round(firstBase)} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, visibility: moving ? 'visible' : 'hidden', backgroundImage: `linear-gradient(to bottom, ${tint?.page ?? '#ffffff'} 0px, ${tint?.page ?? '#ffffff'} ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP}px)`, backgroundSize: `100% ${BASELINE_STEP}px`, backgroundPosition: `0 ${phase}px`, pointerEvents: 'none'}} />
+              <div data-baseline data-step={BASELINE_STEP} data-first={Math.round(firstBase)} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, zIndex: 0, visibility: moving ? 'visible' : 'hidden', backgroundImage: `linear-gradient(to bottom, ${tint?.page ?? COLOR.white} 0px, ${tint?.page ?? COLOR.white} ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP - 1}px, ${baseBlue} ${BASELINE_STEP}px)`, backgroundSize: `100% ${BASELINE_STEP}px`, backgroundPosition: `0 ${phase}px`, pointerEvents: 'none'}} />
               {squares && (
                 <svg data-squares={squaresTop} aria-hidden="true" width={room} height={Math.max(0, pageH - squaresTop)} style={{position: 'absolute', left, top: squaresTop, zIndex: 0, display: 'block', pointerEvents: 'none'}}>
                   <defs><pattern id={squaresId} width={room + 1} height={SQUARE * BASELINE_STEP} patternUnits="userSpaceOnUse"><path d={squaresPath(room)} fill="none" stroke={gridBlue} shapeRendering="crispEdges" /></pattern></defs>
@@ -845,7 +845,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
             const off = offOf(r)
             return (
               <div key={r.key} data-row={r.key} data-kind={r.kind} data-edge={r.edge || undefined} data-panel={r.panel} style={{position: 'absolute', left: 0, top: r.y, width, height: r.h, zIndex: moving && drag!.rowKey === r.key ? 60 : 1, transform: off && r.key !== drag!.rowKey ? `translate(${off.x}px, ${off.y}px)` : undefined, pointerEvents: 'none'}}>
-                {!site && r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: r.head ?? 0, width: r.edge ? width : room, height: r.h - (r.head ?? 0), background: r.panel === 'dark' ? INK : '#f4f4f4'}} />}
+                {!site && r.panel !== 'none' && <div data-panel-band style={{position: 'absolute', left: r.edge ? 0 : left, top: r.head ?? 0, width: r.edge ? width : room, height: r.h - (r.head ?? 0), background: r.panel === 'dark' ? INK : COLOR.gray}} />}
                 {r.head && <h2 data-row-heading {...(rowTyping?.row !== r.key && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, null)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{pointerEvents: live ? 'auto' : undefined, cursor: live && !quiet ? 'text' : undefined, position: 'absolute', left: drawn(r.key)?.head?.x ?? (!r.edge && layout && (r as any).box ? (r as any).box.x : left), top: 0, width: drawn(r.key)?.head?.w ?? room, margin: 0, font: '700 16px/19.2px "Inter Tight Variable", "Inter Tight", sans-serif', letterSpacing: band ? '-0.02em' : undefined, color: drawn(r.key) && !(rowTyping?.row === r.key && rowTyping.item === null) ? 'transparent' : tint?.words ?? NAVY, textWrap: 'balance', overflowWrap: 'break-word'}}>{rowTyping?.row === r.key && rowTyping.item === null
                   ? <RowWordsTyping value={sec.heading} onStop={() => setRowTyping(null)} onDone={(next) => api!.onHeading(r.key, next ?? '')} />
                   : sec.heading}</h2>}
@@ -884,10 +884,10 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       {/* while its words are typed in, a text moves by the edge of its box */}
                       {typingIn(r, it) && !onPhone && onLines(r, it) && <div data-pad style={{position: 'absolute', left: -PAD, right: -PAD, top: boxOfWords(r, it).top - PAD, height: boxOfWords(r, it).height + 2 * PAD, zIndex: -1, cursor: 'grab'}} />}
                       {face(r, it, sec)}
-                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? '#c3cde8' : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
+                      {onPhone && isPicked && !editing && !(drag?.moved && !dragging && !rowDrag) && <span data-pick={onLines(r, it) ? 'words' : ''} style={{position: 'absolute', ...(onLines(r, it) ? {left: 0, right: 0, ...boxOfWords(r, it)} : {left: 0, right: 0, top: 0, bottom: 0}), boxSizing: 'border-box', border: `1.5px solid ${r.panel === 'dark' ? GUIDE : markOf(r)}`, pointerEvents: 'none', zIndex: 3}} />}
                     </div>
                     {/* under its picture, as the site draws it, and goes with it while it is dragged */}
-                    {(caption || typingCaption) && <div data-caption={it.key} {...(!typingCaption && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, it.key)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: live && !drag?.moved ? 'auto' : 'none', cursor: live && !quiet ? 'text' : undefined, font: '400 16px/24px "Gothic A1", sans-serif', color: drawn(r.key) && !typingCaption ? 'transparent' : r.panel === 'dark' ? `color-mix(in srgb, #fff 70%, ${INK})` : '#666666', background: drawn(r.key) && !typingCaption ? 'none' : r.panel === 'dark' ? INK : r.panel === 'light' ? '#f4f4f4' : tint?.page ?? '#fff', overflowWrap: 'break-word'}}>
+                    {(caption || typingCaption) && <div data-caption={it.key} {...(!typingCaption && live && !quiet && {onClick: (e: ReactMouseEvent) => typeRow(e, r, it.key)})} onInput={(e) => { const now = e.currentTarget.textContent ?? ''; setRowTyping((t) => t && {...t, now}) }} style={{position: 'absolute', left: it.x, top: pad + (it.y ?? 0) + it.h + CAPTION_GAP, width: it.w, zIndex: dragging || rowDrag ? 60 : 2, transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, pointerEvents: live && !drag?.moved ? 'auto' : 'none', cursor: live && !quiet ? 'text' : undefined, font: '400 16px/24px "Gothic A1", sans-serif', color: drawn(r.key) && !typingCaption ? 'transparent' : r.panel === 'dark' ? `color-mix(in srgb, ${COLOR.white} 70%, ${INK})` : '#666666', background: drawn(r.key) && !typingCaption ? 'none' : r.panel === 'dark' ? INK : r.panel === 'light' ? COLOR.gray : tint?.page ?? COLOR.white, overflowWrap: 'break-word'}}>
                       {typingCaption ? <RowWordsTyping caption value={caption && itemOf(sec, it.key)?.caption} onStop={() => setRowTyping(null)} onDone={(next) => api!.onSetItem?.(r.key, it.key, 'caption', next)} />
                         : Array.isArray(caption) ? <DrawnWords body={caption.filter((b: any) => captionWords([b]))} /> : <p style={{margin: 0}}>{captionWords(caption)}</p>}
                     </div>}

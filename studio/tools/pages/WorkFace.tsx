@@ -6,7 +6,7 @@ import {useEffect, useState} from 'react'
 import {useClient} from 'sanity'
 import {treatmentOf} from '../../../src/lib/tiles'
 import {WORK_GAP, WORK_HEADING, workRow} from '../../../src/lib/workRow'
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 import {refSize} from '../../../src/lib/assetSize'
 
 
@@ -21,7 +21,7 @@ export function WorkFace({item, columns, src}: {item: any; columns: number; src:
   }, [client])
   const head = {font: '700 16px/22px "Inter Tight Variable", "Inter Tight", sans-serif', color: NAVY} as const
   return (
-    <div data-work-face style={{background: '#fff', height: '100%', overflow: 'hidden'}}>
+    <div data-work-face style={{background: COLOR.white, height: '100%', overflow: 'hidden'}}>
       <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: 16}}><span style={head}>{item.heading || WORK_HEADING}</span><span style={{...head, letterSpacing: '0.08em'}}>All work →</span></div>
       <div style={{display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: WORK_GAP}}>
         {workRow(picks).map((p) => {

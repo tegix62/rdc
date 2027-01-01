@@ -14,7 +14,7 @@ import {fromPasted, fromTyped, runsHtml, toHtml} from '../../../src/lib/builder/
 import type {Pasted, Run, Typed} from '../../../src/lib/builder/words'
 import {buttonLink} from '../../../src/lib/button'
 import {FINGER} from '../buttonStyle'
-import {ALERT, INK, NAVY} from '../look'
+import {COLOR, ALERT, INK, NAVY} from '../look'
 import {caretToTap} from './caret'
 
 const MARK: Record<string, string> = {B: 'strong', STRONG: 'strong', I: 'em', EM: 'em', U: 'underline', S: 'strike-through', STRIKE: 'strike-through', CODE: 'code'}
@@ -168,8 +168,8 @@ export function WordTools({onAdd, linkOnly}: {/** a plus: something between thes
         onInput={() => setBad(false)}
         onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter' ? e.currentTarget.value : null, true) }}
         onBlur={(e) => { if (!(e.relatedTarget as HTMLElement | null)?.closest?.('[data-typing], [data-link-box]')) close(e.currentTarget.value, false) }}
-        style={{flex: '1 1 260px', minWidth: 0, width: 260, height: FINGER, boxSizing: 'border-box', padding: '0 12px', border: 0, borderRadius: 0, outline: 'none', background: '#fff', color: bad ? ALERT : INK, font: '400 16px/20px "Gothic A1", sans-serif'}} />
-      {bad && <span role="alert" style={{position: 'absolute', left: 0, bottom: '100%', marginBottom: 4, padding: '4px 12px', background: '#fff', boxShadow: `0 0 0 1px ${NAVY}`, color: ALERT, font: '700 13px/18px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Paste a full address, or start with /</span>}
+        style={{flex: '1 1 260px', minWidth: 0, width: 260, height: FINGER, boxSizing: 'border-box', padding: '0 12px', border: 0, borderRadius: 0, outline: 'none', background: COLOR.white, color: bad ? ALERT : INK, font: '400 16px/20px "Gothic A1", sans-serif'}} />
+      {bad && <span role="alert" style={{position: 'absolute', left: 0, bottom: '100%', marginBottom: 4, padding: '4px 12px', background: COLOR.white, boxShadow: `0 0 0 1px ${NAVY}`, color: ALERT, font: '700 13px/18px "Inter Tight", sans-serif', whiteSpace: 'nowrap'}}>Paste a full address, or start with /</span>}
       {!link.fresh && <span onMouseDown={(e) => e.preventDefault()}><IconButton icon="remove" label="Remove the link" onPress={() => close('', true)} data-link-remove="" /></span>}
       {/* what else the piece's buttons do waits: its bin beside this field took the words, not the link */}
       <style>{'[data-link-box] ~ *{display:none!important}'}</style>

@@ -48,7 +48,7 @@ export async function openDemo(browser, errors, {mobile, timeout, settle = 1500,
 export async function addMoodBoard(page) {
   if (!(await page.locator('[data-mood-board]').count())) {
     await page.getByRole('button', {name: 'Add a block'}).click()
-    await page.getByRole('button', {name: 'Media', exact: true}).or(page.getByRole('menuitem', {name: 'Media', exact: true})).first().click()
+    await page.getByRole('menuitem', {name: 'Media', exact: true}).click()
   }
   await page.locator('[data-mood-board]').first().click()
   await page.waitForTimeout(500)

@@ -17,10 +17,11 @@ import {useDrag} from '../useDrag'
 import {freeSpace} from './spaceKey'
 import {HOLD_MS, TAP_PX} from '../pages/hold'
 import {markPageWords, markPhoneWords, useTypeOnPreview, wordsAt, WORDS_CSS, type Aim, type PreviewWords} from './previewWords'
+import {COLOR, FAINT} from '../look'
 
-const TOKENS = `:root{--color-navy:#002885;--color-navy-dark:#001c5e;--color-white:#fff;--color-gray-light:#f4f4f4;--color-gray:#666;--color-border:#e5e5e5;--color-ink:#1a1a1a;
+const TOKENS = `:root{--color-navy:${COLOR.navy};--color-navy-dark:${COLOR.navyDark};--color-white:${COLOR.white};--color-gray-light:${COLOR.gray};--color-gray:#666;--color-border:#e5e5e5;--color-ink:${COLOR.ink};
 --font-heading:'Inter Tight','Helvetica Neue',Arial,sans-serif;--font-body:'Gothic A1','Helvetica Neue',Arial,sans-serif;color-scheme:light}
-html,body{margin:0;background:#fff}
+html,body{margin:0;background:${COLOR.white}}
 .room-deck{padding-top:8px!important}
 /* the preview frame is as tall as its pages, so a page fills the column's width */
 .room-deck .fr{width:100%!important}
@@ -34,9 +35,9 @@ const OVERLAY = `.hand-ov{position:absolute;z-index:5}
 /* names and grips show on the box under the pointer, so the page itself stays readable */
 .hand-ov .hb .nm,.hand-ov .hb .hd{opacity:0}.hand-ov .hb:hover .nm,.hand-ov .hb:hover .hd,.hand-ov .hb.ov .nm{opacity:1}
 .hand-ov .hb.ov{outline:2px solid #e0457b}
-.hand-ov .hb .nm{position:absolute;left:0;top:0;font:600 11px system-ui,sans-serif;background:#0066ff;color:#fff;padding:1px 4px;pointer-events:none}
+.hand-ov .hb .nm{position:absolute;left:0;top:0;font:600 11px system-ui,sans-serif;background:#0066ff;color:${COLOR.white};padding:1px 4px;pointer-events:none}
 .hand-ov .hb.ov .nm{background:#e0457b}
-.hand-ov .hb.sel{outline:3px solid #002885}.hand-ov .hb.sel .nm{opacity:1;background:#002885}
+.hand-ov .hb.sel{outline:3px solid ${COLOR.navy}}.hand-ov .hb.sel .nm{opacity:1;background:${COLOR.navy}}
 .hand-ov .hb .hd{position:absolute;background:#0066ff;touch-action:none}
 .hand-ov .hd[data-h=left],.hand-ov .hd[data-h=right]{top:8px;bottom:8px;width:6px;cursor:ew-resize}
 .hand-ov .hd[data-h=top],.hand-ov .hd[data-h=bottom]{left:8px;right:8px;height:6px;cursor:ns-resize}
@@ -95,7 +96,7 @@ type Props = {
 const RAIL = `.room-deck{padding-top:0!important}.room-deck .fr{cursor:pointer;margin-bottom:10px!important}.room-deck .fr *{pointer-events:none}
 .room-deck .fr.sel{outline:3px solid #0066ff;outline-offset:-3px}
 .room-deck .fr[data-order-row]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:#fff;border:2px solid #002885;color:#002885;cursor:pointer}.room-deck .add-after:hover{background:#002885;color:#fff}.room-deck .add-after:focus-visible{outline:2px solid #002885;outline-offset:2px}`
+.room-deck .add-after{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:28px;margin:-2px 0 8px;background:${COLOR.white};border:2px solid ${COLOR.navy};color:${COLOR.navy};cursor:pointer}.room-deck .add-after:hover{background:${COLOR.navy};color:${COLOR.white}}.room-deck .add-after:focus-visible{outline:2px solid ${COLOR.navy};outline-offset:2px}`
 
 /* not instanceof: an element of a frame is not this window's Element */
 const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('input,textarea,select,[contenteditable]')
@@ -104,7 +105,7 @@ const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('in
 function columnsCss(name: LatticeName | undefined): string {
   const cols = LATTICES[name ?? 'six'].cols
   const edges = [...new Set(cols.flatMap((c) => [M + c.s, M + c.s + c.w]))].sort((a, b) => a - b)
-  const line = (e: number) => `linear-gradient(to right,transparent calc(${e}*100%/62),#8fa5e6 calc(${e}*100%/62),#8fa5e6 calc(${e}*100%/62 + 1px),transparent calc(${e}*100%/62 + 1px))`
+  const line = (e: number) => `linear-gradient(to right,transparent calc(${e}*100%/62),${FAINT} calc(${e}*100%/62),${FAINT} calc(${e}*100%/62 + 1px),transparent calc(${e}*100%/62 + 1px))`
   return `.lines .fr{background-image:${edges.map(line).join(',')},repeating-linear-gradient(to bottom,rgba(0,102,255,.28) 0 1px,transparent 1px calc(100cqw / 62 / 2))}`
 }
 
@@ -155,7 +156,7 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
   const deckHtml = phone ? null : renderPages(pages, ctx, {inert: true})
   if (phone) {
     return <DeckFrame key="phone" data="preview" words={words} mark={mark} hold={hold} html={`<div class="room-phone">${renderPhone(shownCtx)}</div>`} lines={lines} blob={blob} roomSlug={roomSlug} width={390}
-      css={`[data-bid]>.c6:not(.pcover){outline-offset:0!important}[data-bid]>:has([data-typing]){outline:0!important}[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid #002885;outline-offset:-3px}` : ''}`}
+      css={`[data-bid]>.c6:not(.pcover){outline-offset:0!important}[data-bid]>:has([data-typing]){outline:0!important}[data-bid]{-webkit-touch-callout:none}[data-bid] *{-webkit-user-select:none;user-select:none}[data-bid] img{-webkit-user-drag:none;user-drag:none}[data-bid]>*{cursor:pointer}${phoneEdit?.selected ? `[data-bid="${CSS.escape(phoneEdit.selected)}"]>*{outline:3px solid ${COLOR.navy};outline-offset:-3px}` : ''}`}
       draw={drawPhone} />
   }
   return (
@@ -218,14 +219,18 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
 }
 
 /** The pictures of a room are behind the admin login: read as the Studio, not by the frame. */
-export function roomPictures(root: HTMLElement, roomSlug: string, blob: Props['blob']) {
+export function roomPictures(root: HTMLElement, roomSlug: string, blob: Props['blob']): Promise<unknown>[] {
   const prefix = `/for/${roomSlug}/`
+  const got: Promise<unknown>[] = []
   for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
     const src = img.getAttribute('src') || ''
     if (!src.startsWith(prefix)) continue
     img.removeAttribute('src')
-    blob(src.slice(prefix.length - 1)).then((u) => (img.src = u), () => {})
+    const one = blob(src.slice(prefix.length - 1)).then((u) => { img.src = u })
+    one.catch(() => {}) // who draws a page to look at leaves the space empty; a PDF asks (deck/pdf.ts)
+    got.push(one)
   }
+  return got
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */
@@ -361,7 +366,7 @@ function DeckFrame({words, mark, hold, data, title, html, lines, blob, roomSlug,
       title={title ?? 'Preview'}
       srcDoc={DOC}
       onLoad={() => setReady(true)}
-      style={{border: data === 'rail' ? 0 : '1px solid #1a1a1a', width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: '#fff', boxSizing: 'border-box', minHeight: data === 'rail' ? 'calc(100vh - 160px)' : undefined, marginBottom: kbPad || undefined}}
+      style={{border: data === 'rail' ? 0 : `1px solid ${COLOR.ink}`, width, maxWidth: '100%', height: 300, display: 'block', margin: '0 auto', background: COLOR.white, boxSizing: 'border-box', minHeight: data === 'rail' ? 'calc(100vh - 160px)' : undefined, marginBottom: kbPad || undefined}}
     />
     </>
   )
@@ -464,7 +469,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
     const x0 = ev.clientX - r.left, y0 = ev.clientY - r.top
     const band = doc.createElement('div')
     band.className = 'band'
-    band.style.cssText = `position:absolute;left:${x0}px;top:${y0}px;width:0;height:0;border:2px solid #002885;background:#fff;box-sizing:border-box;pointer-events:none;z-index:6`
+    band.style.cssText = `position:absolute;left:${x0}px;top:${y0}px;width:0;height:0;border:2px solid ${COLOR.navy};background:${COLOR.white};box-sizing:border-box;pointer-events:none;z-index:6`
     ov.appendChild(band)
     try { ov.setPointerCapture(ev.pointerId) } catch { /* the events still arrive */ }
     const rect = (m: PointerEvent) => { const x = Math.min(x0, m.clientX - r.left), y = Math.min(y0, m.clientY - r.top); return {x, y, w: Math.abs(m.clientX - r.left - x0), h: Math.abs(m.clientY - r.top - y0)} }

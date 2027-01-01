@@ -97,7 +97,7 @@ await page.locator('[data-room-header]').click({position: {x: 5, y: 5}})
 await page.keyboard.press('Control+z'); await page.waitForTimeout(500)
 check('Ctrl+Z is Undo too', (await orderNow()).includes('words') && (await savedOrder()).includes('words'))
 { // the keys work wherever the last press was: on the pages, on a tick, in a box nothing was typed in
-  const start = await orderNow(), move = async () => { await page.locator('[data-composer] [data-block][data-type="words"]').getByRole('button', {name: 'Move down'}).click(); await page.waitForTimeout(350) }
+  const start = await orderNow(), move = async () => { const head = page.locator('[data-composer] [data-block][data-type="words"] [data-row-head]'); if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click(); await page.locator('[data-composer] [data-block][data-type="words"]').getByRole('button', {name: 'Move down'}).click(); await page.waitForTimeout(350) }
   const back = async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(400); return (await orderNow()) === start }
   for (const [name, frame] of [['the list of pages', rail], ['the page', prev]]) {
     await move()
@@ -225,10 +225,11 @@ check('Use this layout for future updates saves the room’s order', JSON.parse(
   await add('Files'); await add('Review')
   check('two empty blocks added one after the other both stay', (await has('files')) === 1 && (await has('ask')) === 1)
   const n = await page.locator('[data-composer] [data-block]').count(), row = page.locator('[data-composer] [data-block][data-type="words"]')
-  await row.hover(); await row.locator('[data-remove-block]').click(); await page.waitForTimeout(400)
+  await row.locator('[data-row-head]').click(); await row.locator('[data-remove-block]').click(); await page.waitForTimeout(400)
   check('Remove on the row takes just that block', (await has('words')) === 0 && (await page.locator('[data-composer] [data-block]').count()) === n - 1)
   await page.locator('[data-undo]').click(); await page.waitForTimeout(500)
   check('and Undo brings it back', (await has('words')) === 1)
+  if (!(await row.locator('[data-remove-block]').count())) await row.locator('[data-row-head]').click()
   { const rows = await page.locator('[data-composer] [data-block]').count(), at = await row.locator('[data-remove-block]').boundingBox()
     await page.mouse.dblclick(at.x + 6, at.y + 6, {delay: 20}); await page.waitForTimeout(500)
     check('a double press on Remove takes one block, not the next one too', (await page.locator('[data-composer] [data-block]').count()) === rows - 1)

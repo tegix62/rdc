@@ -122,10 +122,10 @@ check('a Loom link appears in the preview', (await rail.locator('[data-piece="vi
 {
   await rail.locator('section.fr:has([data-piece="video"])').first().click(); await settle(500)
   const btn = page.locator('[data-block][data-type="video"] [data-open]')
-  if ((await btn.textContent()) === 'Close') { await btn.click(); await settle(200) }
-  check('the video block is closed before the click', (await btn.textContent()) === 'Wording')
+  if ((await btn.getAttribute('aria-expanded')) === 'true') { await btn.click(); await settle(200) }
+  check('the video block is closed before the click', (await btn.getAttribute('aria-expanded')) === 'false')
   await page.frameLocator('iframe[data-preview]').locator('[data-piece="video"]').first().click({position: {x: 4, y: 4}, force: true}); await settle(500)
-  check('clicking the video on the page opens its block in the form', (await btn.textContent()) === 'Close')
+  check('clicking the video on the page opens its block in the form', (await btn.getAttribute('aria-expanded')) === 'true')
 }
 
 // ...and the other way: a block's bar shows the page it is on

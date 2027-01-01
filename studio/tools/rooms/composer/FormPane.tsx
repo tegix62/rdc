@@ -44,7 +44,6 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
           </Select>
         </Section>
 
-        {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
         <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
 
         <Section title="More" fold>

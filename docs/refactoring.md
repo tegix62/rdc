@@ -54,7 +54,7 @@ After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out ev
 After M7 (30 Dec): **101,068**. Up by its new test (about 270); the studio code is about even (+17).
 
 After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: about 170 is new tests; the app code is
-about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E9, E11, E3,
+about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E3,
 E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
@@ -147,7 +147,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | ~~E6~~ | **Done 1 Jan** (note below). **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
-| ~~E9~~ | **Done 1 Jan** (note below). **Rooms on a phone and on a computer:** separate lists of blocks and separate layout pickers. | One of each that fits both. | Medium |
+| ~~E9~~ | **Done 1 Jan. Rooms on a phone and on a computer:** one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), one list of blocks (`BlockList`) and one set of settings for a block (`BlockSettings`). `PhoneLooks` and `PhoneBlockList` are gone. | | |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | ~~E11~~ | **Done 1 Jan** (note below). **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 
@@ -159,8 +159,9 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 - [x] E6 (1 Jan) One picker, `studio/tools/WorkPicker.tsx`: each project or piece by picture and name, with search; the
   chosen one bold with a navy line (no box). A picture's case study link, a piece's Project (case studies first, then
   other pieces; pressing the chosen one again takes it off) and Home's projects (numbered) all use it.
-- [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`; it draws a row its own way on a computer and on a
-  phone, as before. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
+- [x] E9 (1 Jan) One list of blocks for Rooms, `rooms/BlockList.tsx`, one row design on a computer and a phone, with
+  `rooms/BlockSettings.tsx` behind an opened row and behind what is tapped on the page. A computer keeps each editor on
+  show under its row. The rest (one layout bar, editing on the page on both) came with the Rooms rebuild.
 - [x] E11 (1 Jan) Every hand-written copy of a shared color in the Studio's tools now takes its name from `look.ts` (250
   places written by hand in the Studio, now 77). Same values, nothing looks different. Added there, beside the palette:
   `FAINT` (light navy) and `GUIDE`. What is left are one-off colors (the drawing of the site's own page, the watermark)

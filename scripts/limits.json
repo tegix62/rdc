@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 102943,
-    "why": "1 Jan 2027: E9 (one block list for Rooms) and E11 (colors by name)."
+    "max": 102892,
+    "why": "1 Jan 2027: E9 (one row design and one set of settings for a Rooms block) and E11 (colors by name)."
   },
   "onePlace": {
     "field": {
@@ -50,7 +50,6 @@
       "studio/tools/pieces/Wall.tsx": 2,
       "studio/tools/rooms/MoodBoardPicker.tsx": 1,
       "studio/tools/rooms/NewRoomForm.tsx": 1,
-      "studio/tools/rooms/BlockList.tsx": 2,
       "studio/tools/rooms/PhoneManage.tsx": 1,
       "studio/tools/rooms/PopMenu.tsx": 1,
       "studio/tools/rooms/Preview.tsx": 1,

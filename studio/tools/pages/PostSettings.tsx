@@ -11,7 +11,7 @@ import {Plus} from './Plus'
 import {say} from './saving'
 import {newPicture} from '../../../src/lib/builder/edit'
 import {FIELD_LABEL} from './PageSettings'
-import {FIELD} from '../look'
+import {COLOR, FIELD, FAINT} from '../look'
 import {INK} from '../look'
 import type {Change} from './usePageDoc'
 
@@ -50,7 +50,7 @@ export function PostSettings({doc, write, enter, phone = false}: {doc: any; writ
       <label style={FIELD_LABEL} htmlFor="ps-excerpt">Excerpt</label>
       <textarea id="ps-excerpt" data-field="excerpt" style={{...FIELD, height: 88, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} onBlur={() => commitText('excerpt', excerpt)} />
       <div style={FIELD_LABEL}>Card picture</div>
-      <button type="button" data-listed-picture="thumbnailImage" aria-label="Card picture" onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: '#fff', border: card ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+      <button type="button" data-listed-picture="thumbnailImage" aria-label="Card picture" onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: COLOR.white, border: card ? 0 : `2px dashed ${FAINT}`, borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
         {card ? <img src={card} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'cover'}} /> : <Plus />}
       </button>
       <label style={FIELD_LABEL} htmlFor="ps-date">Date</label>

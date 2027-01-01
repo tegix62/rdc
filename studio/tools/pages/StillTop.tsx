@@ -18,7 +18,7 @@ import {DrawnWords} from './DrawnWords'
 import {RowWordsTyping} from './RowWords'
 import type {PageTop} from './PageCanvas'
 import type {Change} from './usePageDoc'
-import {INK, NAVY} from '../look'
+import {COLOR, INK, NAVY} from '../look'
 
 const HEAD = '"Inter Tight Variable", "Inter Tight", sans-serif'
 const BODY = '"Gothic A1", sans-serif'
@@ -43,7 +43,7 @@ function useRows(query: string): any[] {
 type Props = PageTop & {doc: any; write: (change: Change) => unknown}
 
 function Frame({width, scale, onPhone, children, tag}: {width: number; scale: number; onPhone: boolean; children: ReactNode; tag: string}) {
-  return <div data-still-top={tag} style={{width, zoom: scale, margin: onPhone ? '0 auto' : '24px auto 0', background: '#fff', color: INK} as CSSProperties}>{children}</div>
+  return <div data-still-top={tag} style={{width, zoom: scale, margin: onPhone ? '0 auto' : '24px auto 0', background: COLOR.white, color: INK} as CSSProperties}>{children}</div>
 }
 
 function Collage({doc, write, src, width, scale, phoneView, onPhone, quiet, onTyping}: Props) {
@@ -91,7 +91,7 @@ function Portfolio({src, width, scale, phoneView, onPhone}: Props) {
   for (const p of rows) { const to = p.pageType === 'Case Study' ? p.slug : p.parentType === 'Case Study' ? p.parentSlug : null; if (to) count.set(to, (count.get(to) ?? 0) + 1) }
   /* the site's filter row, its default view chosen (PortfolioToolbar.astro): a kind with nothing in it has no button */
   const views = ['All', 'Brand Identity', ...(rows.some((p) => p.category === 'Merch & Apparel') ? ['Merch & Apparel'] : []), ...(rows.some((p) => p.category === 'Photography') ? ['Photography'] : []), 'Projects']
-  const button = (label: string, on = false) => <span key={label} style={{display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: phoneView ? '4px' : '6px 14px', minHeight: phoneView ? 36 : undefined, boxSizing: 'border-box', border: `1px solid ${NAVY}`, borderBottomWidth: 3, background: on ? NAVY : '#fff', color: on ? '#fff' : NAVY, font: `400 ${phoneView ? 10 : 13}px/18px ${HEAD}`, letterSpacing: '0.04em', textTransform: 'uppercase'}}>{label}</span>
+  const button = (label: string, on = false) => <span key={label} style={{display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: phoneView ? '4px' : '6px 14px', minHeight: phoneView ? 36 : undefined, boxSizing: 'border-box', border: `1px solid ${NAVY}`, borderBottomWidth: 3, background: on ? NAVY : COLOR.white, color: on ? COLOR.white : NAVY, font: `400 ${phoneView ? 10 : 13}px/18px ${HEAD}`, letterSpacing: '0.04em', textTransform: 'uppercase'}}>{label}</span>
   /* as the site lays them: across, each into the shortest column */
   const stacks = Array.from({length: columns}, () => ({tall: 0, items: [] as any[]}))
   for (const p of items as any[]) {
@@ -111,7 +111,7 @@ function Portfolio({src, width, scale, phoneView, onPhone}: Props) {
           return (
             <div key={p._id} data-still-piece={p._id} style={{padding: phoneView ? 2 : 4}}>
               <img src={src(image.asset._ref, 400) ?? undefined} alt="" loading="lazy" draggable={false} style={{display: 'block', width: '100%', aspectRatio: d ? `${d.width} / ${d.height}` : '1'}} />
-              {study && !phoneView && <p data-still-bar style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, margin: '10px 0 0', padding: '5px 8px', background: NAVY, color: '#fff', font: `400 16px/1.2 ${HEAD}`, borderBottom: '3px solid #001a5c'}}><span>{p.title}</span>{n > 1 && <b style={{whiteSpace: 'nowrap', color: '#bfc9e0'}}>/ {n} pieces</b>}</p>}
+              {study && !phoneView && <p data-still-bar style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, margin: '10px 0 0', padding: '5px 8px', background: NAVY, color: COLOR.white, font: `400 16px/1.2 ${HEAD}`, borderBottom: '3px solid #001a5c'}}><span>{p.title}</span>{n > 1 && <b style={{whiteSpace: 'nowrap', color: '#bfc9e0'}}>/ {n} pieces</b>}</p>}
             </div>
           )
         })}</div>)}

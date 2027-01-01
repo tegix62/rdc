@@ -7,7 +7,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {dealMini} from '../../../src/lib/builder/deals'
 import type {Layout} from '../../../src/lib/layout/types'
-import {NAVY} from '../look'
+import {COLOR, NAVY, GUIDE} from '../look'
 
 export type DealShot = {sections: any[]; layout: Layout | null}
 
@@ -47,15 +47,15 @@ export function DealsStrip({rows, rowsOn, onRows, deals, current, onPick, lattic
     const flat = Math.max(0.15, Math.min(1, tall / Math.max(...m.minis.map((q) => q.y + q.h))))
     return (
       <button key={n ?? 'rows'} type="button" data-deal={n === null ? undefined : n - 1} data-deal-rows={n === null ? '' : undefined} data-deal-current={on || undefined} aria-label={n === null ? 'Use the rows' : `Shuffle ${n}`} aria-pressed={on} onClick={pick}
-        style={{position: 'relative', display: 'block', flex: '0 0 auto', padding: 0, margin: 0, background: '#fff', border: `2px solid ${on ? NAVY : '#c3cde8'}`, borderRadius: 0, boxSizing: 'border-box', width: 64, height: tall + 4, cursor: 'pointer'}}>
-        <span style={{position: 'relative', display: 'block', width: 60, height: tall, background: '#fff', overflow: 'hidden'}}>
+        style={{position: 'relative', display: 'block', flex: '0 0 auto', padding: 0, margin: 0, background: COLOR.white, border: `2px solid ${on ? NAVY : GUIDE}`, borderRadius: 0, boxSizing: 'border-box', width: 64, height: tall + 4, cursor: 'pointer'}}>
+        <span style={{position: 'relative', display: 'block', width: 60, height: tall, background: COLOR.white, overflow: 'hidden'}}>
           {m.minis.map((q, k) => <span key={k} style={{position: 'absolute', left: q.x, top: q.y * flat, width: q.w, height: Math.max(1, q.h * flat - (flat < 1 ? 1 : 0)), background: q.color}} />)}
         </span>
       </button>
     )
   }
   return (
-    <div ref={strip} data-deals data-deals-bar={bar ? '' : undefined} style={{display: 'flex', alignItems: 'center', gap: bar ? 8 : 4, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', ...(bar ? {height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: '1px solid #002885', background: '#fff'} : {flex: '0 1 auto', minWidth: 64})}}>
+    <div ref={strip} data-deals data-deals-bar={bar ? '' : undefined} style={{display: 'flex', alignItems: 'center', gap: bar ? 8 : 4, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', ...(bar ? {height: 64, flex: '0 0 64px', padding: '0 8px', boxSizing: 'border-box', borderTop: `1px solid ${COLOR.navy}`, background: COLOR.white} : {flex: '0 1 auto', minWidth: 64})}}>
       {thumb(rows, rowsOn, null, onRows)}
       {shown.map((i) => thumb(deals[i], i === current, i + 1, () => onPick(i)))}
       {bar && <span aria-hidden="true" style={{flex: '0 0 4px', height: 1}} />}

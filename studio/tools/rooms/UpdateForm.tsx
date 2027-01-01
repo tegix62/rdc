@@ -4,7 +4,7 @@
   composer, top to bottom: Stage, Your words, Loom, Sketches, Mood board,
   For you, Files, More, Rearrange.
 */
-import {NAVY} from '../look'
+import {COLOR, NAVY} from '../look'
 import {useEffect, useState, type ReactNode} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
@@ -16,7 +16,7 @@ export function Section({title, summary, fold, startOpen, children, attr}: {titl
   const [open, setOpen] = useState(!!startOpen)
   const shown = !fold || open
   return (
-    <Box {...attr} style={{borderTop: '1px solid #1a1a1a', paddingTop: 10}}>
+    <Box {...attr} style={{borderTop: `1px solid ${COLOR.ink}`, paddingTop: 10}}>
       <Stack gap={3}>
         {fold ? (
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}

@@ -20,7 +20,7 @@ import {newPicture} from '../../../src/lib/builder/edit'
 import {Plus} from './Plus'
 import {PostSettings} from './PostSettings'
 import {useKeyboard} from './PhoneChrome'
-import {ALERT, COLOR, FIELD, INK, LABEL as NAME, NAVY} from '../look'
+import {ALERT, COLOR, FIELD, INK, LABEL as NAME, NAVY, FAINT} from '../look'
 
 export const slugify = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -28,7 +28,7 @@ export const FIELD_LABEL = {...NAME, display: 'block', margin: '16px 0 4px'} as 
 /* a colour as typed, the way the site can read it: #rgb or #rrggbb, the # added; '' for none, null for what is no colour */
 const hexOf = (s: string): string | null => { const v = s.trim(); return !v ? '' : /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? `#${v.replace('#', '')}` : null }
 /* the computer's colour box takes six digits only */
-const sixOf = (s: string) => { const v = hexOf(s); return !v ? '#ffffff' : (v.length === 4 ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v).toLowerCase() }
+const sixOf = (s: string) => { const v = hexOf(s); return !v ? COLOR.white : (v.length === 4 ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : v).toLowerCase() }
 const SWATCH_CSS = '[data-field="color-pick"]::-webkit-color-swatch-wrapper{padding:0}[data-field="color-pick"]::-webkit-color-swatch{border:0;border-radius:0}[data-field="color-pick"]::-moz-color-swatch{border:0;border-radius:0}'
 
 /* one of a few words, for a page and a piece alike */
@@ -140,7 +140,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
 
   return (
     <>
-    <div ref={panel} data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: '#fff', borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box', padding: `8px 16px ${16 + (phone ? covered : 0)}px`, transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
+    <div ref={panel} data-page-settings data-phone-settings={phone || undefined} aria-hidden={!open} style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: phone ? '100%' : 360, zIndex: 80, background: COLOR.white, borderLeft: phone ? 0 : `1px solid ${NAVY}`, boxSizing: 'border-box', padding: `8px 16px ${16 + (phone ? covered : 0)}px`, transform: `translateX(${open ? 0 : phone ? '101%' : '361px'})`, transition: 'transform 180ms ease', overflowY: 'auto', visibility: open ? 'visible' : 'hidden'}}>
       <label style={FIELD_LABEL} htmlFor="ps-title">Title</label>
       <input id="ps-title" ref={boxes.title} data-field="title" aria-invalid={bad === 'title' || undefined} style={field('title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle} onKeyDown={enter} />
       <label style={FIELD_LABEL} htmlFor="ps-addr">Address</label>
@@ -151,7 +151,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
       <textarea id="ps-desc" data-field="description" style={{...FIELD, height: 160, padding: '8px 10px', lineHeight: '24px', resize: 'none'}} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={commitDesc} />
       {listed && <>
         <div style={FIELD_LABEL}>{pictureName}</div>
-        <button type="button" data-listed-picture={PICTURE} aria-label={pictureName} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: study && picture ? COLOR.gray : '#fff', border: picture ? 0 : '2px dashed #8fa5e6', borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
+        <button type="button" data-listed-picture={PICTURE} aria-label={pictureName} onClick={() => setChoosing(true)} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 160, padding: 0, boxSizing: 'border-box', background: study && picture ? COLOR.gray : COLOR.white, border: picture ? 0 : `2px dashed ${FAINT}`, borderRadius: 0, cursor: 'pointer', overflow: 'hidden'}}>
           {picture ? <img src={picture} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: study ? 'contain' : 'cover'}} /> : <Plus />}
         </button>
         {study && <Choices label="How it sits" field="tileTreatment" value={doc.tileTreatment} options={SITS} onPick={(v) => write({tileTreatment: doc.tileTreatment === v ? undefined : v})} />}
@@ -168,7 +168,7 @@ export function PageSettings({doc, published = false, open, write, onClose, onEd
         <label style={FIELD_LABEL} htmlFor="ps-color">Color</label>
         <div style={{display: 'flex', gap: 8}}>
           <style>{SWATCH_CSS}</style>
-          <input ref={picker} type="color" data-field="color-pick" aria-label="Choose a color" value={sixOf(color)} onChange={(e) => { setColor(e.target.value); setWrongColor(false) }} style={{flex: 'none', width: 40, height: 40, boxSizing: 'border-box', padding: 0, border: `1px solid ${INK}`, borderRadius: 0, background: '#fff', appearance: 'none', cursor: 'pointer'}} />
+          <input ref={picker} type="color" data-field="color-pick" aria-label="Choose a color" value={sixOf(color)} onChange={(e) => { setColor(e.target.value); setWrongColor(false) }} style={{flex: 'none', width: 40, height: 40, boxSizing: 'border-box', padding: 0, border: `1px solid ${INK}`, borderRadius: 0, background: COLOR.white, appearance: 'none', cursor: 'pointer'}} />
           <input id="ps-color" data-field="color" aria-invalid={wrongColor || undefined} autoCapitalize="none" autoCorrect="off" spellCheck={false} style={wrongColor ? {...FIELD, border: `2px solid ${ALERT}`} : FIELD} value={color} onChange={(e) => { setColor(e.target.value); setWrongColor(false) }} onBlur={() => commitColor()} onKeyDown={enter} />
         </div>
         <label style={FIELD_LABEL} htmlFor="ps-password">Password</label>

@@ -6,7 +6,7 @@
       "project": ["src/**/*.{ts,tsx,astro,mjs}", "scripts/**/*.mjs", "functions/**/*.ts", "demo/**/*.{ts,tsx}"]
     },
     "studio": {
-      "entry": ["sanity.config.ts", "sanity.cli.ts", "migration/*.mjs", "standalone/*.{ts,tsx}"],
+      "entry": ["sanity.config.ts", "sanity.cli.ts", "migration/*.mjs", "standalone/*.{ts,tsx}", "tools/pages/site/client.ts"],
       "project": ["**/*.{ts,tsx}"]
     }
   }

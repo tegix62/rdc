@@ -4,8 +4,9 @@
   screen, and the page scrolls so the place it adds to shows above it.
 */
 import {eatSecondPress} from '../secondPress'
-import {useEffect, useLayoutEffect, useRef} from 'react'
+import {useLayoutEffect, useRef} from 'react'
 import {createPortal} from 'react-dom'
+import {useAway} from '../pop'
 import {AddSheet} from './AddSheet'
 import type {AddId} from '../../../src/lib/blocks'
 import {COLOR, NAVY} from '../look'
@@ -16,25 +17,13 @@ const REOPENS = '[data-page-bg], [data-add-zone]'
 export function Chooser({x, y, onChoose, onCancel, only, reveal = false, hasForm = false}: {x: number; y: number; onChoose: (kind: string) => void; onCancel: () => void; /** what this plus can add, when not everything */ only?: AddId[]; reveal?: boolean; /** the page holds the contact form already: a page takes one */ hasForm?: boolean}) {
   const el = useRef<HTMLDivElement>(null)
   const choose = (kind: string) => { eatSecondPress(); onChoose(kind) }
-  const cancel = useRef(onCancel)
-  cancel.current = onCancel
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      const t = e.target as Element
-      if (el.current?.contains(t)) return
-      if (t.closest?.(REOPENS)) {
-        const eat = (ev: Event) => ev.stopPropagation()
-        const off = () => { window.removeEventListener('click', eat, true); window.removeEventListener('pointerdown', off, true) }
-        window.addEventListener('click', eat, true)
-        window.addEventListener('pointerdown', off, true)
-      }
-      cancel.current()
-    }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') cancel.current() }
-    document.addEventListener('pointerdown', down, true)
-    document.addEventListener('keydown', key)
-    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key) }
-  }, [])
+  useAway(true, onCancel, [el], (t) => {
+    if (!t.closest?.(REOPENS)) return
+    const eat = (ev: Event) => ev.stopPropagation()
+    const off = () => { window.removeEventListener('click', eat, true); window.removeEventListener('pointerdown', off, true) }
+    window.addEventListener('click', eat, true)
+    window.addEventListener('pointerdown', off, true)
+  })
   const shell = reveal ? document.querySelector<HTMLElement>('[data-phone-shell]') : null
   useLayoutEffect(() => {
     const canvas = shell?.querySelector<HTMLElement>('[data-canvas]')

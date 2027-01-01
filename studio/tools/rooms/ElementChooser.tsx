@@ -4,6 +4,7 @@
   Closes on Escape or a tap outside.
 */
 import {useEffect, useRef} from 'react'
+import {useAway} from '../pop'
 import {COPY} from './ui/copy'
 import {AddGrid} from '../AddGrid'
 import {elementArt} from './BlockArt'
@@ -17,14 +18,8 @@ const ITEMS: {id: ElementKind; label: string}[] = [
 
 export function ElementChooser({at, page, onChoose, onClose}: {at: {left: number; top: number}; /** offer a new page too (the plus, not a drawn area) */ page: boolean; onChoose: (c: ElementKind) => void; onClose: () => void}) {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) onClose() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('pointerdown', away)
-    window.addEventListener('keydown', key)
-    box.current?.querySelector('button')?.focus()
-    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key) }
-  }, [onClose])
+  useAway(true, onClose, [box])
+  useEffect(() => { box.current?.querySelector('button')?.focus() }, [])
   const items = ITEMS.filter((i) => page || i.id !== 'page').map((i) => ({...i, art: elementArt[i.id]}))
   const w = items.length * 96 + 20
   const left = Math.max(4, Math.min(at.left - w / 2, window.innerWidth - w - 4))

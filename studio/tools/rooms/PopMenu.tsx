@@ -25,7 +25,7 @@ export function PopMenu({text, items = [], icon, grid, onChoose}: {text: string;
   useLayoutEffect(() => {
     if (!open || !box.current || !list.current) return setUp(false)
     const at = box.current.getBoundingClientRect(), pane = box.current.closest('[data-form]')
-    const foot = pane?.querySelector('[data-send]')?.getBoundingClientRect().top ?? pane?.getBoundingClientRect().bottom ?? innerHeight
+    const foot = (pane?.querySelector('[data-send]') ?? document.querySelector('[data-phone-bar]'))?.getBoundingClientRect().top ?? pane?.getBoundingClientRect().bottom ?? innerHeight
     const where = side(at, list.current.offsetHeight + 4, Math.max(0, pane?.getBoundingClientRect().top ?? 0), Math.min(foot, innerHeight))
     setUp(where.up)
     setRoom(Math.max(180, Math.min(520, where.room - 12)))

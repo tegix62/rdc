@@ -67,5 +67,6 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 
 ## Left
 
-- The two lists (`BlockList`, `PhoneBlockList`) are still two (E9 in `docs/refactoring.md`).
+- The phone and computer lists are one (`BlockList`), with one set of settings for a block (`BlockSettings`). An opened
+  row holds the words, "Starts a new page", up, down and Remove; "Wording" is no longer a second step.
 - The old ways of laying pictures out (`inside` other than `mix`) stay in the code to draw updates already sent.

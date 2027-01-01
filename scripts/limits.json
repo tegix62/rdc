@@ -1,6 +1,6 @@
 {
   "size": {
-    "max": 102937,
+    "max": 102848,
     "why": "1 Jan 2027: Rooms rebuild and what it left rough (edit on the page on a phone, move pictures between Media, arrange any Media by hand)."
   },
   "onePlace": {
@@ -52,7 +52,6 @@
       "studio/tools/pieces/Wall.tsx": 2,
       "studio/tools/rooms/MoodBoardPicker.tsx": 1,
       "studio/tools/rooms/NewRoomForm.tsx": 1,
-      "studio/tools/rooms/PhoneBlockList.tsx": 2,
       "studio/tools/rooms/PhoneManage.tsx": 1,
       "studio/tools/rooms/PopMenu.tsx": 1,
       "studio/tools/rooms/Preview.tsx": 1,
@@ -99,7 +98,6 @@
       "studio/tools/pages/WorkFace.tsx": 1,
       "studio/tools/pages/feel.ts": 8,
       "studio/tools/rooms/BlockArt.tsx": 1,
-      "studio/tools/rooms/BlockList.tsx": 1,
       "studio/tools/rooms/Drawer.tsx": 2,
       "studio/tools/rooms/HandEditor.tsx": 1,
       "studio/tools/rooms/MoodBoardPicker.tsx": 6,

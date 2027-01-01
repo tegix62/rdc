@@ -17,8 +17,8 @@ async function boot(viewport, mobile) {
   const {page, call, rooms} = await openDemo(browser, errors, {viewport, mobile, timeout: 6000, settle: 0})
   return {page, call, rooms}
 }
-const order = (page) => page.evaluate(() => [...document.querySelectorAll('[data-phone-blocks] [data-block]')].map((e) => e.getAttribute('data-type')))
-const rowOf = (page, type) => page.locator(`[data-phone-blocks] [data-block][data-type="${type}"]`).first()
+const order = (page) => page.evaluate(() => [...document.querySelectorAll('[data-block-list] [data-block]')].map((e) => e.getAttribute('data-type')))
+const rowOf = (page, type) => page.locator(`[data-block-list] [data-block][data-type="${type}"]`).first()
 const head = (page, type) => rowOf(page, type).locator('[data-row-head]')
 /** a tap, the way a thumb would: scrolled to the middle of the screen first (the sticky Send bar can sit over a row at the very bottom) */
 const tap = async (loc) => { await loc.evaluate((el) => el.scrollIntoView({block: 'center'})); await loc.click() }
@@ -53,22 +53,22 @@ check('Settings & templates is still on Home', (await page.getByRole('button', {
 await openDraft(S)
 check('tapping a room opened it, with one bar: back, then the name', (await page.locator('[data-tool-bar]').count()) === 1 && (await page.locator('[data-tool-bar] [data-back]').getAttribute('aria-label')) === 'Rooms' && (await page.locator('[data-tool-bar] [data-room-name]').innerText()).replace(/\s+/g, ' ') === 'Halfmoon Coffee')
 
-const rows = await page.locator('[data-phone-blocks] [data-block]').count()
-check('the phone form lists its blocks as rows in [data-phone-blocks]', rows >= 3, `rows=${rows}`)
-check('each row keeps the desktop attributes (data-block-id and data-type)', await page.evaluate(() => { const rs = [...document.querySelectorAll('[data-phone-blocks] [data-block]')]; return rs.length > 0 && rs.every((e) => e.getAttribute('data-block-id') && e.getAttribute('data-type')) }))
+const rows = await page.locator('[data-block-list] [data-block]').count()
+check('the phone form lists its blocks as rows in [data-block-list]', rows >= 3, `rows=${rows}`)
+check('each row keeps the desktop attributes (data-block-id and data-type)', await page.evaluate(() => { const rs = [...document.querySelectorAll('[data-block-list] [data-block]')]; return rs.length > 0 && rs.every((e) => e.getAttribute('data-block-id') && e.getAttribute('data-type')) }))
 check('the cover is listed first', (await order(page))[0] === 'cover')
-check('no row is open at first', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 0)
+check('no row is open at first', (await page.locator('[data-block-list] [data-row-open]').count()) === 0)
 
 await head(page, 'set').click()
-check('tapping Sketches opens exactly that row', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'set').getAttribute('data-row-open')) !== null)
+check('tapping Sketches opens exactly that row', (await page.locator('[data-block-list] [data-row-open]').count()) === 1 && (await rowOf(page, 'set').getAttribute('data-row-open')) !== null)
 await head(page, 'words').click()
-check('tapping Text closes Media and opens only Text', (await page.locator('[data-phone-blocks] [data-row-open]').count()) === 1 && (await rowOf(page, 'words').getAttribute('data-row-open')) !== null && (await rowOf(page, 'set').getAttribute('data-row-open')) === null)
+check('tapping Text closes Media and opens only Text', (await page.locator('[data-block-list] [data-row-open]').count()) === 1 && (await rowOf(page, 'words').getAttribute('data-row-open')) !== null && (await rowOf(page, 'set').getAttribute('data-row-open')) === null)
 
 const w = rowOf(page, 'words')
 check('an open row shows its editor and its controls', (await w.locator('textarea').count()) === 1
   && (await w.getByRole('checkbox', {name: 'Starts a new page'}).count()) === 1
   && (await w.getByRole('button', {name: 'Move up'}).count()) === 1 && (await w.getByRole('button', {name: 'Move down'}).count()) === 1
-  && (await w.getByRole('button', {name: 'Wording'}).count()) === 1 && (await w.getByRole('button', {name: 'Remove'}).count()) === 1)
+  && (await w.getByRole('button', {name: 'Remove'}).count()) === 1)
 check('a closed row shows no controls', (await rowOf(page, 'set').getByRole('button', {name: 'Move up'}).count()) === 0 && (await rowOf(page, 'set').locator('textarea').count()) === 0)
 
 const before = await order(page)
@@ -91,7 +91,7 @@ for (const width of [390, 360]) {
 await page.setViewportSize({width: 390, height: 844})
 const bad = await page.evaluate(() => {
   const out = []
-  for (const e of document.querySelectorAll('[data-phone-blocks] *')) {
+  for (const e of document.querySelectorAll('[data-block-list] *')) {
     if (e instanceof HTMLInputElement) continue
     const cs = getComputedStyle(e)
     if (cs.textOverflow === 'ellipsis') out.push('ellipsis ' + e.tagName)
@@ -120,7 +120,7 @@ check('the pages show the same bar, with the plus', !!info2 && info2.contents ==
 check('no sideways scroll in Preview', (await overflow(page)) <= 0, `${await overflow(page)}px`)
 await phoneView(page, 'list')
 await page.waitForTimeout(800)
-check('back in Edit the rows are there again', (await page.locator('[data-phone-blocks] [data-block]').count()) >= 3)
+check('back in Edit the rows are there again', (await page.locator('[data-block-list] [data-block]').count()) >= 3)
 
 // editing on the page: the plus adds, and what is added opens in a sheet from the bottom
 await phoneView(page, 'pages')
@@ -153,15 +153,15 @@ await page.waitForTimeout(800)
 
 // Add brings in a block that is in the order but hidden (empty) and opens it, as it does for a brand new one
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'Next steps', exact: true}).click()
+await page.getByRole('menuitem', {name: 'Next steps', exact: true}).click()
 await page.waitForTimeout(600)
 check('Add on a hidden block type (Next steps) shows it and opens its row', (await order(page)).includes('next') && (await rowOf(page, 'next').getAttribute('data-row-open')) !== null, String(await order(page)))
-const openRows = await page.locator('[data-phone-blocks] [data-row-open]').count()
+const openRows = await page.locator('[data-block-list] [data-row-open]').count()
 check('and only that row is open', openRows === 1, `open=${openRows}`)
 
 // Remove: one tap, and Undo
 await page.getByRole('button', {name: 'Add a block'}).click()
-await page.getByRole('button', {name: 'Text', exact: true}).click()
+await page.getByRole('menuitem', {name: 'Text', exact: true}).click()
 await page.waitForTimeout(500)
 check('a note block was added as a row', (await order(page)).includes('note'))
 check('a block brought in with Add opens at once', (await rowOf(page, 'note').getAttribute('data-row-open')) !== null)
@@ -205,7 +205,7 @@ await page.waitForTimeout(1200)
 await tap(head(page, 'words'))
 await page.setViewportSize({width: 1500, height: 1000})
 await page.waitForTimeout(800)
-check('wide again: the desktop block list is back and the phone rows are gone', (await page.locator('[data-composer] [data-bar]').count()) > 0 && (await page.locator('[data-phone-blocks]').count()) === 0)
+check('wide again: the same list is there', (await page.locator('[data-composer] [data-block-list] [data-bar]').count()) > 0)
 
 // ---- desktop guard: the same list, over the room from the bar's back arrow
 const D = await boot({width: 1500, height: 1000}, false)
@@ -213,7 +213,7 @@ await openDraft(D)
 await D.page.locator('[data-tool-bar] [data-back]').click()
 check('on a computer the same list opens over the room, with New room and Settings & templates', (await D.page.locator('[data-list-away] [data-room-list] [data-new="room"]').count()) === 1 && (await D.page.getByRole('button', {name: 'Settings & templates'}).count()) === 1 && (await D.page.locator('[data-composer]').count()) === 1)
 await D.page.keyboard.press('Escape')
-check('desktop keeps the old block list (data-bar rows) and no phone rows', (await D.page.locator('[data-composer] [data-bar]').count()) > 0 && (await D.page.locator('[data-phone-blocks]').count()) === 0)
+check('a computer has the same list, with each editor on show under its row', (await D.page.locator('[data-composer] [data-block-list] [data-inline]').count()) > 0)
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

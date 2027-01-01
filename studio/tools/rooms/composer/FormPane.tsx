@@ -4,7 +4,6 @@ import {Box, Flex, Select, Stack, Text} from '@sanity/ui'
 import {RButton} from '../../button'
 import {RoomsTextInput} from '../RoomsTextInput'
 import {BlockList, type Props as ListProps} from '../BlockList'
-import {PhoneBlockList} from '../PhoneBlockList'
 import {Typed} from '../BlockWording'
 import {Section} from '../UpdateForm'
 import type {BlockSpec, BlockType} from '../../../../src/lib/rooms/deck/blocks'
@@ -45,11 +44,7 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
           </Select>
         </Section>
 
-        {/* a phone gets one tidy row per block, one open at a time; desktop keeps the full list */}
-        {(() => {
-          const List = narrow ? PhoneBlockList : BlockList
-          return <List blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
-        })()}
+        <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
 
         <Section title="More" fold>
           <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />

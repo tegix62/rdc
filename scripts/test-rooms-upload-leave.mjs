@@ -67,7 +67,7 @@ const start = async (S, names) => {
   await S.page.locator('[data-upload-go]').click()
   await state(S.page, 'running')
 }
-const row = (page, type) => page.locator(`[data-phone-blocks] [data-type="${type}"] [data-row-head]`)
+const row = (page, type) => page.locator(`[data-block-list] [data-type="${type}"] [data-row-head]`)
 const openRow = async (page, type) => { if ((await row(page, type).getAttribute('aria-expanded')) !== 'true') await row(page, type).click() }
 const tab = (page, i) => phoneView(page, i ? 'pages' : 'list')
 

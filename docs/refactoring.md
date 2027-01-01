@@ -54,7 +54,7 @@ After M6 (30 Dec): **100,784**. Up by its new test (the two canvases came out ev
 After M7 (30 Dec): **101,068**. Up by its new test (about 270); the studio code is about even (+17).
 
 After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: about 170 is new tests; the app code is
-about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E9, E11, E3,
+about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E6, E11, E3,
 E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
@@ -147,7 +147,7 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
 | E6 | **Choosing a project by its picture:** three (a picture's link, a piece's "belongs to", Home's projects), each looking different. Home's puts a box round the chosen one, which `ui-rules.md` forbids. | One picker, by picture and name, with search. | Medium |
 | ~~E7~~ | **Done 1 Jan.** ~~**Typing Home's headings** has typing code of its own (`Line` in `HomeFace.tsx`); everywhere else uses `TypeWords`. | `TypeWords`~~ | | |
 | E8 | **Settings panels:** pages, posts, a piece and a room each lay out their own. | One panel and one set of fields. Pictures to Chris first. | Medium |
-| E9 | **Rooms on a phone and on a computer:** separate lists of blocks (`BlockList` and `PhoneBlockList`). Done 1 Jan: one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), `PhoneLooks` gone. | One of each that fits both. | Medium |
+| ~~E9~~ | **Done 1 Jan. Rooms on a phone and on a computer:** one layout bar, one plus, one Media, one tick, editing on the page on both (`composer/BlockPanel`, a sheet on a phone), one list of blocks (`BlockList`) and one set of settings for a block (`BlockSettings`). `PhoneLooks` and `PhoneBlockList` are gone. | | |
 | E10 | **Buttons on the public site and in client rooms:** the main button, the portfolio's, the collage's, the password page's and the rooms' are each styled apart. | One button with a few sizes. Pictures to Chris first: visitors see it. | Medium |
 | E11 | **Colors written by hand** in about 150 places in the Studio's tools instead of from `look.ts`. | `look.ts` | Small |
 

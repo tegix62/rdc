@@ -10,20 +10,20 @@
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
     "@fontsource/gothic-a1": "^5.3.1",
-    "@sanity/client": "^8.17.0",
-    "@sanity/orderable-document-list": "^2.0.31",
-    "@sanity/ui": "^4.4.14",
+    "@sanity/client": "^8.18.0",
+    "@sanity/orderable-document-list": "^2.0.32",
+    "@sanity/ui": "^4.4.17",
     "hyphen": "^1.14.1",
     "lexorank": "^1.0.5",
     "react": "^19.2.2",
     "react-dom": "^19.2.2",
     "rxjs": "^7.8.2",
-    "sanity": "^6.25.0",
+    "sanity": "^6.28.2",
     "styled-components": "^6.1.15"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "typescript": "^7.0.2"
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=22.12"

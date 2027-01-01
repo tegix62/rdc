@@ -89,7 +89,8 @@ export const COPY = {
   },
   layout: {
     shuffle: 'Shuffle all layouts',
-    present: 'Present',
+    present: 'Presentation',
+    pdfFailed: 'A picture did not load. Press to try again',
     shuffleWord: 'Shuffle',
     shuffleTip: 'Shuffle all layouts (space bar)',
     options: 'Grid',

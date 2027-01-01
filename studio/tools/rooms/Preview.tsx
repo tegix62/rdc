@@ -219,14 +219,18 @@ export function Preview({words, ctx, pages, phone, lines, lattice, blob, roomSlu
 }
 
 /** The pictures of a room are behind the admin login: read as the Studio, not by the frame. */
-export function roomPictures(root: HTMLElement, roomSlug: string, blob: Props['blob']) {
+export function roomPictures(root: HTMLElement, roomSlug: string, blob: Props['blob']): Promise<unknown>[] {
   const prefix = `/for/${roomSlug}/`
+  const got: Promise<unknown>[] = []
   for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
     const src = img.getAttribute('src') || ''
     if (!src.startsWith(prefix)) continue
     img.removeAttribute('src')
-    blob(src.slice(prefix.length - 1)).then((u) => (img.src = u), () => {})
+    const one = blob(src.slice(prefix.length - 1)).then((u) => { img.src = u })
+    one.catch(() => {}) // who draws a page to look at leaves the space empty; a PDF asks (deck/pdf.ts)
+    got.push(one)
   }
+  return got
 }
 
 /** One iframe with the room's stylesheet, drawn with the given html; pictures behind the admin login are fetched as the Studio. */

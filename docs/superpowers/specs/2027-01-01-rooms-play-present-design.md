@@ -65,6 +65,17 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - Select sketches offers "Move to Media 2". Every Media can be arranged by hand.
 - Pictures added to a second Media of a sent update stand there for the client at once.
 
+## Save as PDF (Chris, 1 Jan)
+
+- In the Studio the button is called Presentation. Its bar has PDF, beside Close; a client's room does not have it.
+- In the Studio, Presentation shows the shape chosen in the bar (16:9 or 3:2; the Phone view gives 16:9), so the PDF is what was
+  just seen. A client's room still takes the shape that fits the window.
+- The PDF is the same pages with no top line and no buttons; numbers and watermarks stay; a video is a link to it. It goes
+  through the browser's print window. With a finger the pages open in a tab of their own first. Not tried on a real iPhone.
+- Next, agreed with Chris: pictures from the site in Media (Pages' chooser); the Rooms tab becomes Presentation and its plus makes a
+  Client room or a Deck ("Deck" is a suggested name), the unused pitch storage (`pitch_refs_json`) going then; adding a whole
+  case study, its pictures trimmed on the way in. Open: whether a Deck may crop pictures to fill a page.
+
 ## Left
 
 - The phone and computer lists are one (`BlockList`), with one set of settings for a block (`BlockSettings`). An opened

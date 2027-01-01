@@ -35,6 +35,10 @@ export type Ctx = {
   message?: {text: string; sent: boolean};
   /** the Studio preview of the phone marks each block with its id, so a block can be touched and moved (the client room never sets this) */
   tagBlocks?: boolean;
+  /** Present in the Studio: its bar has PDF */
+  pdf?: boolean;
+  /** drawn for a PDF (deck/pdf.ts): no top line, and a video is a link to it */
+  paper?: boolean;
 };
 
 // ---- small helpers --------------------------------------------------------------
@@ -83,7 +87,7 @@ function waitingHtml(ctx: Ctx, tag: 'button' | 'span' = 'button', extra = '') {
 function videoHtml(u: DeckUpdate, ctx: Ctx) {
   const e = loomEmbed(u.loom!.src);
   const title = `${fillLabel(ctx.labels.video, {})}: ${u.loom!.caption ?? ''}`.replace(/: $/, '');
-  return e
+  return e && !ctx.paper
     ? `<iframe src="${esc(e)}" title="${esc(title)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`
     : `<a class="vlink" href="${esc(u.loom!.src)}" target="_blank" rel="noopener">${L(ctx, 'video')}</a>`;
 }
@@ -206,6 +210,7 @@ function mediaTiles(tiles: Tile[], n: number, ctx: Ctx): Tile[] {
 const presentButton = (ctx: Ctx) => `<button class="go-present" data-present aria-label="${L(ctx, 'present')}" title="${L(ctx, 'present')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h20v14H2zM10 8v6l5-3z"/></svg></button>`;
 
 function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number]) {
+  if (ctx.paper) return '';
   const lat = (u?.settings ?? DEFAULT_DECK).lattice;
   const c = LATTICES[lat].cols;
   const x = (ci: number) => M + c[ci].s;
@@ -392,7 +397,7 @@ export function renderPresent(pages: Page[], at: number, ctx: Ctx, dir: -1 | 0 |
   return `<div class="room-present${groundOf(p)}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${L(ctx, 'pageOf', {i: at + 1, n: pages.length})}">${old ? sheet(old, true) : ''}${sheet(p, false)}</div>`;
 }
 const presentBar = (at: number, n: number, p: Page, ctx: Ctx) =>
-  `<div class="pbtns${groundOf(p)}"><button data-present-go="prev" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button><span aria-hidden="true">${at + 1} / ${n}</span><button data-present-go="next" aria-label="${L(ctx, 'nextOne')}"${at >= n - 1 ? ' disabled' : ''}>→</button><button data-present-go="close">${L(ctx, 'close')}</button></div>`;
+  `<div class="pbtns${groundOf(p)}"><button data-present-go="prev" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button><span aria-hidden="true">${at + 1} / ${n}</span><button data-present-go="next" aria-label="${L(ctx, 'nextOne')}"${at >= n - 1 ? ' disabled' : ''}>→</button>${ctx.pdf ? '<button data-present-pdf aria-label="Save as PDF" title="Save as PDF">PDF</button>' : ''}<button data-present-go="close">${L(ctx, 'close')}</button></div>`;
 
 // ---- the phone ---------------------------------------------------------------------------
 

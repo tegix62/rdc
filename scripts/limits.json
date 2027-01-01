@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 102892,
-    "why": "1 Jan 2027: E9 (one row design and one set of settings for a Rooms block) and E11 (colors by name)."
+    "max": 103053,
+    "why": "1 Jan 2027: saving a room's pages as a PDF, which is new: about 65 lines of it, and 95 of its test."
   },
   "onePlace": {
     "field": {

@@ -1315,6 +1315,19 @@ let latFile, specFile
   check('the field of work begins with the projects Chris named', keys((s?.[2].projects ?? []).map((p) => p._ref)) === 'chat,dump')
   await page.keyboard.press('ControlOrMeta+z'); await settle(150); s = await secsOf()
   check('Undo puts the headline back', s?.[0].heading === 'The headline')
+  /* a line of Home's words: Escape leaves it as it was, what is pasted goes in as one line, emptied it says what it is */
+  {
+    const head = () => face('homeTopSection').locator('[data-line="heading"]')
+    const into = async () => { const b = await box(head()); await page.mouse.click(b.x + 20, b.y + 8); await settle(100); await page.keyboard.press(END) }
+    const n1 = await tx()
+    await into(); await page.keyboard.type(' not this'); await page.keyboard.press('Escape'); await settle(150)
+    check('Escape leaves a line of Home as it was, writing nothing', (await secsOf())?.[0].heading === 'The headline' && (await head().innerText()) === 'The headline' && (await tx()) === n1, await head().innerText())
+    await into(); await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', ' one\n\ntwo'); d.setData('text/html', '<b>one</b><p>two</p>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})) }); await page.keyboard.press('Enter'); await settle(150)
+    check('what is pasted into it goes in as one line of words', (await secsOf())?.[0].heading === 'The headline one two', JSON.stringify((await secsOf())?.[0].heading))
+    await into(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter'); await settle(150)
+    check('emptied, it is saved empty and still a line to press', !(await secsOf())?.[0].heading && (await head().innerText()).trim().length > 0, JSON.stringify((await secsOf())?.[0].heading))
+    for (let i = 0; i < 2; i++) { await page.keyboard.press('ControlOrMeta+z'); await settle(150) }
+  }
   await page.evaluate(() => { window.__docs = {...window.__docs, ot: {_id: 'ot', _type: 'page', title: 'Another', slug: {current: 'another'}, sections: []}}; delete window.__docs['drafts.hm'] })
   const goTo = async (id) => { await page.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, id); await settle(250) }
   await goTo('ot'); await goTo('hm')

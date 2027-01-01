@@ -96,6 +96,12 @@ for (const size of SIZES) for (const page of PAGES) {
   check(`${at}: Pages draws as many things as the site`, inPages.length === built.length, `${inPages.length} ${built.length}`)
   const off = built.map((b, i) => ({b, t: inPages[i]})).filter(({b, t}) => !t || b.box.some((n, k) => Math.abs(n - t.box[k]) > 1))
   check(`${at}: each stands where the site has it, at its size`, off.length === 0, off.slice(0, 6).map(({b, t}) => `\n      ${b.what} site ${b.box} Pages ${t?.what === b.what ? '' : t?.what + ' '}${t?.box}`).join(''))
+  /* the drawing read again while a piece is carried out of place: the outlines stay where the piece belongs */
+  const outlines = () => tool.evaluate(() => JSON.stringify([[...document.querySelectorAll('[data-row]')].map((r) => [r.style.top, r.querySelector('[data-item]')?.style.left]), [...document.querySelector('iframe[data-site]').contentDocument.querySelectorAll('[data-k]')].map((e) => e.style.top)]))
+  const held = await outlines()
+  await tool.evaluate(() => { const d = document.querySelector('iframe[data-site]').contentDocument; d.querySelectorAll('[data-k]')[1].style.translate = '12px -17px'; d.querySelector('img').dispatchEvent(new Event('load')) })
+  await settle(tool)
+  check(`${at}: read while a piece is carried, the outlines stay`, (await outlines()) === held, `${held} ${await outlines()}`)
   await site.close(); await tool.close()
 }
 

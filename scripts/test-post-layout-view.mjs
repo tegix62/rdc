@@ -10,6 +10,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {buildTo} from './lib/bundle.mjs'
+import {astroEsbuild} from '../studio/astro.mjs'
 import {chromium} from 'playwright'
 import {checker} from './lib/check.mjs'
 
@@ -73,7 +74,7 @@ const root = createRoot(document.getElementById('app'))
 window.__unmount = () => root.render(null)
 window.__render = (props) => root.render(createElement(View, props))`,
     resolveDir: root, loader: 'tsx',
-  }, format: 'iife', platform: 'browser', plugins: [stub],
+  }, format: 'iife', platform: 'browser', plugins: [astroEsbuild(), stub], nodePaths: [path.join(root, 'node_modules')],
   alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"'},
 })
 const bundle = await readFile(outfile, 'utf8')

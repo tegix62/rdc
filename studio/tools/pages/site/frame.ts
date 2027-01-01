@@ -111,12 +111,22 @@ export function hydrate(doc: Document): void {
   align(doc)
 }
 
+/* A piece being carried is read where it belongs (putting it back changes no size, so nothing would read it again).
+   Returns what picks it up again. */
+function putDown(doc: Document): () => void {
+  const carried = Array.from(doc.querySelectorAll<HTMLElement>('[data-k], [data-i]')).filter((e) => e.style.translate).map((e) => [e, e.style.translate] as const)
+  for (const [e] of carried) e.style.translate = ''
+  return () => { for (const [e, to] of carried) e.style.translate = to }
+}
+
 export function align(doc: Document): void {
+  const carry = putDown(doc)
   for (const e of Array.from(doc.querySelectorAll<HTMLElement>('.page-sections, .work-band__inner'))) {
     const grid = e.querySelector<HTMLElement>(':scope > .work-section--layout-pages .layout-post__grid')
     if (grid) alignTops(grid)
     else if (!e.querySelector(':scope > .work-section--layout')) alignTops(e)
   }
+  carry()
 }
 
 export interface Box {x: number; y: number; w: number; h: number}
@@ -141,6 +151,7 @@ function baseOf(words: Element): number | undefined {
 }
 
 export function measure(doc: Document): Sizes {
+  const carry = putDown(doc)
   const blocks = new Map<string, Measured>()
   for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) {
     const head = e.querySelector(':scope > .media-row__heading, .work-section--text > :is(h1, h2.t-h3)') ?? (e.matches('.work-section--text') ? e.querySelector(':scope > :is(h1, h2.t-h3)') : null)
@@ -158,5 +169,7 @@ export function measure(doc: Document): Sizes {
     const colour = (x: Element) => doc.defaultView!.getComputedStyle(x).color
     blocks.set(e.dataset.k!, {base: words ? baseOf(words) : undefined, ink: colour(words?.querySelector('p') ?? e), headInk: head ? colour(head) : undefined, box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
   }
-  return {height: Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom), blocks}
+  const height = Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom)
+  carry()
+  return {height, blocks}
 }

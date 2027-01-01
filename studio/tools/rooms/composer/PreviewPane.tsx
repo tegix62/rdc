@@ -93,7 +93,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           {imageUp && <UploadPanel key={imageUp.id} job={imageUp} disclaimer={disclaimer} />}
         </Box>
       )}
-      {presenting && <Present ctx={ctx} update={me.number} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
+      {presenting && <Present ctx={ctx} update={me.number} format={phone ? 'wide' : fmt} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
       {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden))} onChoose={choose} onClose={() => setChooser(null)} />}
       <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
         onChange={async (e) => {

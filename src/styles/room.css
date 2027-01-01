@@ -284,11 +284,6 @@ html.room-locked { overflow: hidden; }
 .room-menu .scope { display: grid; gap: calc(var(--u) * .5); margin-top: var(--u); font: 400 var(--S) / calc(var(--u) * 1.5) var(--font-body); }
 .room-menu .scope p { margin: 0; }
 
-@media print {
-  .room-toast, .room-viewer, .room-sheet, .room-menu, .room-present, .picks-bar { display: none !important; }
-  .room-deck .fr { break-inside: avoid; break-after: page; }
-}
-
 /* ---- ONE PAGE, ONE SCREEN (client room only; Studio's preview keeps the plain 62 x 35 frame) ----
    Each page is the window: its colour fills the whole screen and the 62 x 35 drawing is scaled to fit inside it,
    centred across when the window is wider than the drawing, hung from the top when it is taller. */
@@ -298,8 +293,23 @@ html.room-locked { overflow: hidden; }
   --ox: calc((100cqw - 62 * var(--u)) / 2);
 }
 #room .room-deck .fr > *, #room .room-deck .fr .strip > * { margin-left: var(--ox); }
+
+/* ---- ON PAPER: a PDF, one page a sheet, at the page's own shape (deck/pdf.ts). Whole fifths of an inch: a browser rounds
+   a sheet's size up, and the rest shows as a white line under a dark page ---- */
+@page room { size: 12.4in 7in; margin: 0 !important; }
+@page room-std { size: 12.4in 8.2in; margin: 0 !important; } /* important: the site has margins of its own for a printed page (styles/parts/10-style-guide.css) */
+.room-print { position: absolute; left: 0; top: 0; z-index: -1; visibility: hidden; }
+.room-print .fr { width: 12.4in; height: 7in; aspect-ratio: auto; margin: 0; border: 0; --u: .2in; }
+.room-print .fr.std { height: 8.2in; }
 @media print {
-  #room .room-deck .fr { height: auto; aspect-ratio: 62 / var(--H, 35); container-type: inline-size; --u: calc(100cqw / 62); --ox: 0px; }
+  html, body, .room-print, .room-deck { margin: 0 !important; padding: 0 !important; }
+  body:has(> .room-print) > :not(.room-print), .room-toast, .room-viewer, .room-sheet, .room-menu, .room-present, .picks-bar, .room-earlier, .room-deck .strip, .room-deck .yn, .room-deck .lnk { display: none !important; }
+  .room-print { position: static; visibility: visible; }
+  .room-deck { display: block; }
+  .room-deck .fr, #room .room-deck .fr { page: room; width: 100%; height: 7in; aspect-ratio: auto; margin: 0; border: 0; --u: .2in; --ox: 0px; break-inside: avoid; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .room-deck .fr.std, #room .room-deck .fr.std { page: room-std; height: 8.2in; }
+  .room-deck .fr:last-child, #room .room-deck .fr:last-child { break-after: auto; }
+  #room .room-deck .fr * { translate: none !important; } /* measured for the screen's size, not the sheet's */
 }
 
 /* ---- EARLIER UPDATES: a plain list after the update on screen (spec 2026-12-09) ---------------- */

@@ -16,7 +16,7 @@ export function RoomList({rooms, selected, settingsOpen, onOpen, onNew, onSettin
     status={rooms === null ? COPY.common.loading : rooms.length === 0 ? COPY.common.noRooms : undefined}
     groups={grouped.map((g) => ({
       title: g.title,
-      add: pluses.filter((p) => p.title === g.title).map((p) => ({type: 'room', label: p.label, onPress: () => onNew(p.deck)}))[0],
+      add: pluses.filter((p) => p.title === g.title).map((p) => ({type: p.deck ? 'deck' : 'room', label: p.label, onPress: () => onNew(p.deck)}))[0],
       rows: g.rooms.map((r) => ({key: String(r.id), name: r.company, note: r.dueDays == null ? undefined : dueText({days: r.dueDays}), alert: (r.dueDays ?? 0) < 0, on: r.id === selected && !settingsOpen, onPress: () => onOpen(r.id), data: {'data-list-room': String(r.id)}})),
     }))}
     foot={{label: COPY.home.settings, on: settingsOpen, onPress: onSettings, data: {'data-list-settings': ''}}} />

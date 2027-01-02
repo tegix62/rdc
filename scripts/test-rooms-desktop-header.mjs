@@ -58,7 +58,7 @@ await manage.click()
 await page.waitForTimeout(300)
 check('Manage again closes it', (await page.locator('[data-drawer]').count()) === 0 && (await manage.getAttribute('aria-expanded')) === 'false')
 const cl = head.getByRole('button', {name: 'Copy link'}).first()
-check('one bar: back, the name, Undo, Redo, then Copy link, Open as client, Manage, all 44px and square', (await head.locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.innerText.trim()).join())) === 'Rooms,Halfmoon Coffee,Undo,Redo,Copy link,Open as client,Manage' && await head.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44 && getComputedStyle(e).borderRadius === '0px')), await head.locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.innerText.trim()).join()))
+check('one bar: back, the name, Undo, Redo, then Copy link, Open as client, Manage, all 44px and square', (await head.locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.innerText.trim()).join())) === 'Presentation,Halfmoon Coffee,Undo,Redo,Copy link,Open as client,Manage' && await head.locator('button').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44 && getComputedStyle(e).borderRadius === '0px')), await head.locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || e.innerText.trim()).join()))
 const top = (await head.boundingBox()).y
 await page.locator('[data-room-scroll]').evaluate((e) => { e.scrollTop = 400 })
 check('the bar stays put while the room scrolls under it', (await head.boundingBox()).y === top)

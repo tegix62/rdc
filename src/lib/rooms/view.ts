@@ -50,7 +50,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
   // "pitch" is retired (spec 2026-12-09): a room before signing is a room with an early update.
   // A deck has no client to close it to: it always draws as it stands.
   if (status === 'pitch' || room.deck) status = 'active';
-  const pitch = {status, company: room.company, intro: room.intro ?? null, ...(room.deck ? {deck: true} : {})};
+  const pitch = {status, company: room.company, intro: room.intro ?? null, ...(room.deck ? {isDeck: true} : {})};
   if (status === 'off') return pitch;
 
   const closed = status === 'closed';

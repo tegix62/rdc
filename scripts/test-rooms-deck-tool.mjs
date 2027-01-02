@@ -4,6 +4,8 @@
 */
 import {createRequire} from 'node:module'
 import {openDemo, phoneView} from './lib/rooms-demo.mjs'
+import {roomView} from '../src/lib/rooms/view.ts'
+import {toDeckRoom} from '../src/lib/rooms/deck/fromView.ts'
 const {chromium} = createRequire(import.meta.url)('playwright')
 
 let failed = 0
@@ -12,6 +14,10 @@ const eq = (name, got, want) => {
   if (!ok) failed++
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ` - ${JSON.stringify(got)}`}`)
 }
+// a client room drawn as the client sees it keeps its top line: only a deck loses it
+const halfmoon = {slug: 'x', company: 'Halfmoon', deck_json: '{}'}
+const drawnAs = (room) => toDeckRoom(roomView({room, people: [], phases: [], items: [], notes: [], updates: [], board: [], picks: []}, 'active')).isDeck ?? false
+eq('a client room with layout settings is not taken for a deck', [drawnAs(halfmoon), drawnAs({...halfmoon, deck: 1})], [false, true])
 const browser = await chromium.launch()
 const errors = []
 const CLIENT = '[data-room-updates], [data-open-client], [data-copy-link], [data-send], [data-can-pick], [data-mood-board]'
@@ -34,7 +40,7 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
   await page.locator('[data-block]').first().waitFor()
   if (!(await page.locator('[data-sketch-drop]').first().isVisible().catch(() => false))) await page.locator('[data-block]').nth(2).click()
   eq(`${size}: nothing about a client`, await page.locator(CLIENT).evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 120))), [])
-  eq(`${size}: no Stage, no update number`, [await page.getByLabel('Stage').count(), await page.getByText(/^Update \d/).count()], [0, 0])
+  eq(`${size}: no Stage, no update number`, [await page.getByLabel('Stage').count(), await page.locator('[data-composer]').getByText(/^Update \d/).count()], [0, 0])
   await page.getByRole('button', {name: 'Add a block'}).first().click()
   const offered = await page.locator('[data-choose]').evaluateAll((els) => els.map((e) => e.getAttribute('data-choose')))
   eq(`${size}: only page pieces are offered`, offered, ['note', 'set', 'newpage'])

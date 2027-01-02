@@ -31,7 +31,7 @@ const {page} = S
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().waitFor()
 const liveRooms = await S.call('/rooms') // read again: the demo is still seeding when the list first has every room
-const wantGroups = ['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Client rooms', pitch: 'Pitches', closed: 'Closed'}[s]))
+const wantGroups = ['Decks'].concat(['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Client rooms', pitch: 'Pitches', closed: 'Closed'}[s])))
 const gotGroups = await page.locator('[data-list-group]').allInnerTexts()
 check('The list groups rooms under Client rooms, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
 const nw = await page.locator('[data-room-list] [data-new="room"]').evaluate((e) => ({label: e.getAttribute('aria-label'), plus: !!e.querySelector('[data-plus]'), words: e.innerText.trim(), by: e.parentElement.innerText.trim(), h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))

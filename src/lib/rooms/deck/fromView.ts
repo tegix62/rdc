@@ -12,7 +12,7 @@ import type {Timeline} from '../timeline.ts';
 export type View = {
   status: 'pitch' | 'active' | 'closed' | 'off';
   company: string;
-  deck?: boolean;
+  isDeck?: boolean;
   intro: string | null;
   phases?: {name: string; status: 'done' | 'current' | 'upcoming'}[];
   files?: {number: number; caption: string | null; src: string | null}[];
@@ -33,7 +33,7 @@ export type View = {
 export function toDeckRoom(v: View): DeckRoom {
   return {
     company: v.company,
-    ...(v.deck ? {deck: true} : {}),
+    ...(v.isDeck ? {isDeck: true} : {}),
     status: v.status === 'closed' ? 'closed' : 'active',
     phases: v.phases ?? [],
     board: v.board?.blocks ?? [],
@@ -76,6 +76,6 @@ export function previewCtx(view: View, opts: PreviewOpts = {}): Ctx {
     base: opts.base ?? '',
     forms: {referral: 'closed', feedback: 'closed'},
     tagBlocks: opts.tagBlocks,
-    menu: !view.deck, // as on the client's page: the Menu, and the contract or Pay in the top line
+    menu: !view.isDeck, // as on the client's page: the Menu, and the contract or Pay in the top line
   };
 }

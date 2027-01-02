@@ -5,7 +5,7 @@
 */
 export const COPY = {
   common: {
-    rooms: 'Rooms',
+    rooms: 'Presentation',
     loading: 'Loading',
     noRooms: 'No rooms yet',
     offline: 'No connection. What you typed is still here.',
@@ -17,7 +17,9 @@ export const COPY = {
   home: {
     newRoom: 'New room',
     settings: 'Settings & templates',
-    groupActive: 'Active',
+    newDeck: 'New deck',
+    groupDecks: 'Decks',
+    groupActive: 'Client rooms',
     groupPitch: 'Pitches',
     groupClosed: 'Closed',
   },
@@ -69,6 +71,35 @@ export const COPY = {
   said: {
     picked: '{name} picked',
     notSent: 'not sent yet',
+  },
+  deck: {
+    name: 'Name',
+    close: 'Close deck',
+    reopen: 'Reopen deck',
+    addPictures: 'Add pictures',
+    morePictures: 'Add more pictures',
+    drop: 'Drop pictures here, or click to choose.',
+    dropMore: 'Drop more pictures, or click to choose',
+    select: 'Select pictures',
+    remove: 'Remove this picture?',
+    removeMany: 'Remove {n} pictures?',
+    /* the upload panel's words, where a deck's differ */
+    upload: {
+      repeatBody: 'Same name as a picture added from this device.',
+      adding: 'Adding pictures',
+      inRoom: 'Pictures in the deck',
+      copiesNote: 'These are the copies the deck shows.',
+      pausedAway: 'You left this page, so uploading stopped. Nothing is lost. {a} of {b} pictures are in the deck and {c} originals are waiting.',
+      pausedHand: 'Paused. {a} of {b} pictures are in the deck and {c} originals are waiting.',
+      doneHead: '{n} pictures added',
+      doneHeadOne: '1 picture added',
+      doneRange: 'Pictures {range}, checked against the deck.',
+      missing: '{n} not in the deck.',
+      copiesIn: '{a} of {b} in the deck',
+      copiesInPlain: 'Copies without a watermark',
+      copiesInNote: 'Watermarked copies',
+      seeSketches: 'See the pictures',
+    },
   },
   manage: {
     title: 'Manage',
@@ -212,13 +243,18 @@ export const COPY = {
     markPaid: 'Mark paid',
   },
   newRoom: {
-    title: 'New room',
+    title: 'New',
     company: 'Company',
+    deck: 'Deck',
+    deckName: 'Name',
+    deckNote: 'Pages of your work to present or save as a PDF. No client link, nothing is sent.',
+    createDeck: 'Create deck',
     address: 'Address',
     kind: 'Kind',
     taken: 'That address is already taken. Change it and try again.',
     create: 'Create room',
     making: 'Making the room',
+    makingDeck: 'Making the deck',
     kitNotes: {
       Pitch: 'Starts with your cover, your words, a mood board and what happens next. Add or drop any of it later.',
       Weekly: 'Starts with your cover, progress, questions, what happens next and files.',

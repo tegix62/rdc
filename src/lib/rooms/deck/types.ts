@@ -48,6 +48,8 @@ export type DeckUpdate = {
 
 export type DeckRoom = {
   company: string;
+  /** a deck (the Presentation tab): no client, so no top line, update number or date */
+  isDeck?: boolean;
   status: 'pitch' | 'active' | 'closed';
   phases: {name: string; status: 'done' | 'current' | 'upcoming'}[];
   board: {number: number; title: string | null; anchor: boolean; src: string}[];

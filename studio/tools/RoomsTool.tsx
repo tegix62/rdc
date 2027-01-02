@@ -188,7 +188,7 @@ function RoomsTool() {
   const [selected, setSelected] = useState<number | null>(null)
   /** what went wrong, over what he was doing: it never takes the place of his work */
   const [error, setError] = useState<{text: string; signIn?: boolean; retry?: boolean} | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<false | 'room' | 'deck'>(false)
   const [showSettings, setShowSettings] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const closeList = useCallback(() => setListOpen(false), [])
@@ -238,7 +238,7 @@ function RoomsTool() {
 
   const inRoom = creating || showSettings || selected != null
   const openRoom = (id: number) => { setSelected(id); setCreating(false); setShowSettings(false); setListOpen(false) }
-  const startNew = () => { setCreating(true); setShowSettings(false); setListOpen(false) }
+  const startNew = (deck: boolean) => { setCreating(deck ? 'deck' : 'room'); setShowSettings(false); setListOpen(false) }
   const openSettings = () => { setShowSettings(true); setCreating(false); setListOpen(false) }
   /* the bar's back: a phone goes to the list; a computer opens it over the room */
   const back = () => { if (narrow) { setSelected(null); setCreating(false); setShowSettings(false) } else setListOpen((o) => !o) }
@@ -256,7 +256,7 @@ function RoomsTool() {
         {creating ? (
           <>
             <ToolBar back={{label: COPY.common.rooms, onPress: back}} name={COPY.newRoom.title} />
-            <NewRoomForm api={api} onFail={fail} onCreated={async (id) => { setCreating(false); setError(null); await loadRooms(); setSelected(id) }} />
+            <NewRoomForm key={creating} deck={creating === 'deck'} api={api} onFail={fail} onCreated={async (id) => { setCreating(false); setError(null); await loadRooms(); setSelected(id) }} />
           </>
         ) : showSettings ? (
           <>
@@ -389,6 +389,6 @@ function SettingsPanel({onFail}: {onFail: (e: unknown) => void}) {
 
 export const roomsTool = {
   name: 'rooms',
-  title: 'Rooms',
+  title: 'Presentation',
   component: RoomsTool,
 }

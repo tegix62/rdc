@@ -43,6 +43,14 @@ the upgrade once as well:
 npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2026-12-08-decks.sql
 ```
 
+**For decks** (the Presentation tab, January 2027), run once on any database made before 2 January 2027,
+before the code that has decks is merged:
+
+```
+npx wrangler d1 execute rdc-enquiries --remote --file=db/rooms-2027-01-02-deck.sql
+```
+
+The 8 December upgrade, if it is still owed, is the same command with `db/rooms-2026-12-08-decks.sql`.
 It adds updates, Yes / No answers, per-room labels and deck settings, and
 renames the Brand identity phases to the plain names unless you had already
 changed them. Running it a second time stops at the first column that already

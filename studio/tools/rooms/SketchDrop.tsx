@@ -45,7 +45,9 @@ export function Thumb({env, path, label}: {env: Env; path: string; label: string
 }
 
 /** A dashed zone that takes dropped or chosen files and sends them up in order. */
-export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed, into}: {
+export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '', accept, idle, button, onDone, before, attr, removed, into, deck}: {
+  /** in a deck: its copies are not watermarked, and it has no sketches */
+  deck?: boolean
   env: Env; roomId: number; phaseId: number; updateId?: number; /** the Media block they are for, past the first */ into?: string; kind: UploadKind | 'sketch'; /** sketches: the words watermarked on the client copy */ disclaimer?: string; accept?: string; idle: string; /** on a phone, where nothing is dropped: a button with these words */ button?: string
   /** pictures and files; sketches report to the update's screen (ownUploads), which is there when this zone is not */
   onDone?: (added: {id: number; number: number}[]) => Promise<unknown>; before?: () => Promise<boolean>; attr: Record<string, string>; removed?: number
@@ -64,7 +66,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
       if (job && !job.over()) { setBusy(true); return }
       if (!list.length || (before && !(await before()))) return
       setBusy(false)
-      startJob({...place, env, phaseId, disclaimer, files: list})
+      startJob({...place, env, phaseId, disclaimer, files: list, plain: deck})
       return
     }
     let added: {id: number; number: number}[] = []
@@ -102,7 +104,7 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
       </Card>}
       {busy && job && <div data-upload-problem style={{background: COLOR.gray, color: COLOR.ink, padding: 12, fontSize: 15}}>{COPY.upload.busy}</div>}
       {kind === 'sketch' && !job && !into && <UploadResume env={env} roomId={roomId} updateId={updateId} onResume={(rec) => { setBusy(false); startJob({...place, env, phaseId, disclaimer, files: [], resume: rec}) }} />}
-      {kind === 'sketch' && job && <UploadPanel key={job.id} job={job} disclaimer={disclaimer} removed={removed} onClose={() => setBusy(false)} />}
+      {kind === 'sketch' && job && <UploadPanel key={job.id} deck={deck} job={job} disclaimer={disclaimer} removed={removed} onClose={() => setBusy(false)} />}
       <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => { go([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />
       {skipped.length > 0 && (
         <Card data-upload-problem tone="caution" padding={2} border>
@@ -132,7 +134,8 @@ export function DropZone({env, roomId, phaseId, updateId, kind, disclaimer = '',
 /** a tile is picked up anywhere but on its buttons */
 export const notAButton = (at: Element) => !at.closest('button, input, label, a')
 
-export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, into, others, onSend, disclaimer, onChanged, confirmLive}: {
+export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, into, others, onSend, disclaimer, onChanged, confirmLive, deck}: {
+  deck?: boolean
   env: Env; roomId: number; phaseId: number; updateId: number; sent: boolean; items: Item[]; /** every picture of the update, this Media's and the others' */ all: Item[]; into?: string; disclaimer: string
   others: {id: string; label: string}[]; onSend: (numbers: number[], to: string) => unknown
   onChanged: () => Promise<unknown>; confirmLive: () => Promise<boolean>
@@ -162,7 +165,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, in
     const ids = pickedIds()
     if (!ids.length) return
     const ask = (sent ? COPY.sketchTools.removeAskSent : COPY.sketchTools.removeAsk).replace('{n}', String(ids.length))
-    if (!(await env.sure(ask, 'Remove'))) return
+    if (!(await env.sure(deck ? COPY.deck.removeMany.replace('{n}', String(ids.length)) : ask, 'Remove'))) return
     try {
       for (const id of ids) await env.api(`/items/${id}`, {method: 'DELETE'})
       setRemoved((n) => n + 1)
@@ -178,7 +181,7 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, in
     return true
   }
   const remove = async (i: Item) => {
-    if (!(await env.sure(`Remove sketch ${i.number}? ${sent ? 'The client sees it at once. ' : ''}Its number is retired, never reused.`, 'Remove'))) return
+    if (!(await env.sure(deck ? COPY.deck.remove : `Remove sketch ${i.number}? ${sent ? 'The client sees it at once. ' : ''}Its number is retired, never reused.`, 'Remove'))) return
     try {
       await env.api(`/items/${i.id}`, {method: 'DELETE'})
       setRemoved((n) => n + 1)
@@ -187,13 +190,13 @@ export function SketchDrop({env, roomId, phaseId, updateId, sent, items, all, in
   }
   return (
     <Stack gap={2}>
-      <DropZone env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" into={into} removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
-        button={list.length ? 'Add more sketches' : 'Add sketches'}
-        idle={list.length ? 'Drop more pictures, or click to choose' : 'Drop pictures here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
+      <DropZone deck={deck} env={env} roomId={roomId} phaseId={phaseId} updateId={updateId} kind="sketch" into={into} removed={removed} disclaimer={disclaimer} accept="image/*" attr={{'data-sketch-drop': ''}}
+        button={deck ? (list.length ? COPY.deck.morePictures : COPY.deck.addPictures) : list.length ? 'Add more sketches' : 'Add sketches'}
+        idle={deck ? (list.length ? COPY.deck.dropMore : COPY.deck.drop) : list.length ? 'Drop more pictures, or click to choose' : 'Drop pictures here, or click to choose. Numbered in filename order; the client gets a smaller, watermarked copy.'}
         before={sent ? confirmLive : undefined} />
       {list.length > 0 && (
         <>
-          <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : COPY.sketchTools.select}</RButton></div>
+          <div><RButton data-select-toggle aria-pressed={selecting} onClick={() => { setSelecting(!selecting); setFound(null); if (selecting) setPicked(new Set()) }} style={{minHeight: 44}}>{selecting ? COPY.sketchTools.done : deck ? COPY.deck.select : COPY.sketchTools.select}</RButton></div>
           {selecting && <SketchSelectBar count={pickedIds().length} sent={sent} others={others} onSend={(to) => { onSend(list.filter((i) => picked.has(i.id)).map((i) => i.number), to); setPicked(new Set()) }} onSelectText={selectText} onSelectAll={() => setPicked(new Set(order))} onClear={() => setPicked(new Set())}
             onMove={(to) => reorderTo(moveTo(order, pickedIds(), to))} onReverse={() => reorderTo(reverseSelected(order, pickedIds()))} onRemove={removeSelected} onJump={jumpTo} />}
           <div data-sketch-grid style={{display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${narrow ? 96 : 64}px, 1fr))`, gap: 6}}>

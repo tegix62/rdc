@@ -14,7 +14,8 @@ import {COLOR, FONT} from '../look'
 const U = COPY.upload
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
 
-export function UploadPanel({job, disclaimer, removed = 0, onClose}: {
+export function UploadPanel({job, disclaimer, removed = 0, onClose, deck}: {
+  deck?: boolean
   job: Job; /** the words watermarked on the client copy */ disclaimer: string
   /** Goes up when sketches are removed: a finished count is then wrong, so it goes. */
   removed?: number
@@ -23,6 +24,7 @@ export function UploadPanel({job, disclaimer, removed = 0, onClose}: {
   const {phase, rows, skip, held, durable, away, verified, source, total: chosen} = useJobState(job)
   useShown(job)
   const pre = job.pre
+  const U: typeof COPY.upload = deck ? {...COPY.upload, ...COPY.deck.upload} : COPY.upload
   const close = () => { job.close(); onClose?.() }
 
   const total = rows.length || chosen

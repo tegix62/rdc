@@ -56,6 +56,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
   const {full, upd, d, commit, dirty, liveOk} = u
   const {ask} = env
   const published = upd.status === 'published'
+  const deck = !!full.room.deck
   const {steer, lattice, at, cur, name, curHand, locked, focusBlock, onPiece, moveCurrentPage, canMovePage, addPage, choose, tryAnother, dealtHand, arrangeOn, armIdx, edit} = pe
   // the blocks that have a look to choose are exactly the ones the phone draws (sketches or board tiles, the board block, the next panel)
   const phoneBlocks = me ? phoneOrder(me as DeckUpdate, ctx!.room, me.settings, layout) : []
@@ -77,7 +78,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
           lattice={me.settings.lattice} onLattice={(v) => commit({settings: {...d.settings, lattice: v as DeckSettings['lattice']}})}
           onShuffle={shuffle} onPresent={() => setPresenting(true)}
           hint={!phone && fmt === 'standard' ? COPY.layout.sameLayoutHint : undefined}
-          send={!narrow && !contents && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
+          send={!deck && !narrow && !contents && (!published || dirty) ? <RButton variant="primary" style={{height: 44}} onClick={publish}>{published ? 'Send changes' : 'Send to client'}</RButton> : undefined} />
       </div>
       {!phone && cur && (
         <Box padding={2} style={{background: COLOR.white, borderBottom: narrow ? undefined : `1px solid ${COLOR.ink}`}}>
@@ -90,17 +91,17 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
             onArrange={narrow && !arrangeOn && edit
               ? async () => { setArmSel(0); setArmClosed(false) }
               : undefined} />
-          {imageUp && <UploadPanel key={imageUp.id} job={imageUp} disclaimer={disclaimer} />}
+          {imageUp && <UploadPanel key={imageUp.id} deck={deck} job={imageUp} disclaimer={disclaimer} />}
         </Box>
       )}
       {presenting && <Present ctx={ctx} update={me.number} format={phone ? 'wide' : fmt} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
-      {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden))} onChoose={choose} onClose={() => setChooser(null)} />}
+      {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden, deck))} onChoose={choose} onClose={() => setChooser(null)} />}
       <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
         onChange={async (e) => {
           const files = [...(e.currentTarget.files ?? [])].filter((f) => f.type.startsWith('image/'))
           e.currentTarget.value = ''
           if (!files.length || (published && !(await liveOk())) || (imageUp && !imageUp.over() && imageUp.state().phase !== 'preflight')) return
-          startJob({...imagePlace, env, phaseId: upd.phase_id, disclaimer, files, meta: {page: cur?.key, rect: imageRect.current, cell: imageCell.current, before: sketches.length}})
+          startJob({...imagePlace, env, phaseId: upd.phase_id, disclaimer, files, plain: deck, meta: {page: cur?.key, rect: imageRect.current, cell: imageCell.current, before: sketches.length}})
         }} />
       {/* a tap beside the phone's preview puts the picked block down, as one in it off any block does */}
       <Box padding={2} onClick={(e) => { if (phone && e.target === e.currentTarget) setPhoneSel(null) }}>

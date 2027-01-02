@@ -45,5 +45,5 @@ const rooms = [
 ]
 const g = groupRooms(rooms)
 check('overdue first, then soonest, then no cadence', g[0].rooms.map((x) => x.company).join() === 'Late,Today,Calm,None', g[0].rooms.map((x) => x.company).join())
-check('the groups are unchanged', g.map((x) => x.title).join() === 'Active,Closed')
+check('the groups are unchanged', g.map((x) => x.title).join() === 'Client rooms,Closed')
 done()

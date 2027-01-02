@@ -246,6 +246,9 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
   return h + '</div>';
 }
 
+/** The class of words whose block is set to run to both edges. */
+const justified = (u: DeckUpdate, type: 'words') => (u.blocks?.some((b) => b.type === type && b.justify) ? ' just' : '');
+
 function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const cv = p.cover!;
   const title = u ? (coverTitle(u.blocks) ?? (ctx.room.isDeck || cv.title === 'company' ? ctx.room.company : u.phase)) : ctx.room.company;
@@ -296,13 +299,13 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
   switch (kind) {
     case 'words': {
       const ps = wordParts(u, ctx.room).slice(l.para![0], l.para![1]);
-      inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t${justified(u, 'words')}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
     case 'note': {
       const b = u.blocks?.find((x) => x.id === l.block);
       const ps = b ? noteParts(b).slice(l.para![0], l.para![1]) : [];
-      inner = `${b?.heading ? `<h2 class="h">${esc(b.heading)}</h2>` : ''}<div class="t"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      inner = `${b?.heading ? `<h2 class="h">${esc(b.heading)}</h2>` : ''}<div class="t${b?.justify ? ' just' : ''}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
     case 'video':
@@ -466,11 +469,11 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
         break;
       }
       case 'words':
-        h += `<div class="c6">${paras(u.words)}</div>`;
+        h += `<div class="c6${justified(u, 'words')}">${paras(u.words)}</div>`;
         break;
       case 'note': {
         const nb = u.blocks?.find((x) => x.id === b.ref);
-        if (nb) h += `<div class="c6">${nb.heading ? `<h3 class="ph2">${esc(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;
+        if (nb) h += `<div class="c6${nb.justify ? ' just' : ''}">${nb.heading ? `<h3 class="ph2">${esc(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;
         break;
       }
       case 'video':

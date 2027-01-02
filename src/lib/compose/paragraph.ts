@@ -21,8 +21,8 @@
   the count must match, and nothing may overflow. If not, or if anything throws, the paragraph is put back exactly
   as it was and left to the browser.
 */
-import {planBreaks, type Break, type Word} from './breaks'
-import {hyphenPoints, NBSP, SHY} from './hyphenRules'
+import {planBreaks, type Break, type Word} from './breaks.ts'
+import {hyphenPoints, NBSP, SHY} from './hyphenRules.ts'
 
 const originals = new WeakMap<Text, string>()
 const SAFETY = 1 // px: words are measured as drawn, so only rounding is left; the guard catches the rest
@@ -71,6 +71,7 @@ export function restoreParagraph(p: HTMLElement): void {
   p.style.hyphens = ''
   p.style.letterSpacing = ''
   p.style.wordSpacing = ''
+  p.style.textAlign = ''
   if (!p.getAttribute('style')) p.removeAttribute('style')
 }
 
@@ -90,21 +91,20 @@ function drawnLines(p: HTMLElement): {count: number; right: number} {
 }
 
 /*
-  On a narrow column (tight) there are few words to a line, so a short word
-  leaves a visible gap. Three things give the breaker more to work with:
-  hyphens in shorter words, a cheaper hyphen, and a small paragraph-wide
-  change to letter-spacing and word spacing (the same on every line, so it
-  reads as even). Each combination is planned and the smoothest rag wins;
-  the plain setting is kept unless another is clearly better.
+  One rule everywhere (Chris, 2 Jan 2027): hyphens in shorter words, a cheaper hyphen than the breaker's own, and a
+  small paragraph-wide change to letter-spacing and word spacing (the same on every line, so it reads as even). Each
+  combination is planned and the smoothest rag wins; the plain setting is kept unless another is clearly better.
+  A paragraph justified by its stylesheet is measured ragged, then justified along the lines chosen.
 */
 const LETTER = [0, -0.01, 0.01] // em
 const WORD = [0, -0.04, 0.04, -0.08, 0.08] // share of a space
 const CLEARLY_BETTER = 0.97
 
-export function composeParagraph(p: HTMLElement, patterns: (w: string) => string, tight = false): boolean {
+export function composeParagraph(p: HTMLElement, patterns: (w: string) => string): boolean {
   try {
     restoreParagraph(p)
     if (p.querySelector('br, img, picture, svg, video, iframe, input, button')) return false
+    p.style.textAlign = 'left' // justified spaces would be measured stretched
     const nodes = textNodes(p)
     for (const t of nodes) if (!originals.has(t)) originals.set(t, t.data)
     const full = nodes.map((t) => t.data).join('')
@@ -129,7 +129,7 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
     const measure = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - SAFETY
     const spans = [...full.matchAll(/[^ \t\n\r]+/g)].map((m) => ({s: m.index!, e: m.index! + m[0].length}))
     if (spans.length < 2) return false
-    const rules = tight ? {minWord: 5, before: 2, after: 3} : undefined
+    const rules = {minWord: 5, before: 2, after: 3}
     const measureAll = () => {
       const hyphen = glyphWidth(p, '-')
       const words: Word[] = spans.map(({s, e}) => {
@@ -143,11 +143,11 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       return {words, space: gaps.length ? gaps[gaps.length >> 1] : glyphWidth(p, '\u00A0')}
     }
     let chosen: {cost: number; breaks: Break[]; words: Word[]; letter: number; word: number} | null = null
-    for (const letter of tight ? LETTER : [0]) {
+    for (const letter of LETTER) {
       p.style.letterSpacing = letter ? `${letter}em` : ''
       const {words, space} = measureAll()
-      for (const k of tight ? WORD : [0]) {
-        const plan = planBreaks(words, {measure, space: space + k * space, hyphenCost: tight ? measure * measure * 0.01 : undefined})
+      for (const k of WORD) {
+        const plan = planBreaks(words, {measure, space: space + k * space, hyphenCost: measure * measure * 0.01})
         if (plan && (!chosen || plan.cost < chosen.cost * CLEARLY_BETTER)) chosen = {...plan, words, letter, word: k * space}
       }
     }
@@ -197,6 +197,7 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       restoreParagraph(p)
       return false
     }
+    p.style.textAlign = ''
     return true
   } catch {
     restoreParagraph(p)

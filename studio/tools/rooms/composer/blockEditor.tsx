@@ -45,10 +45,11 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
       await api(`/updates/${upd.id}`, {method: 'PATCH', json: {loom_item_id: it.id}})
       if (!published) remember({loom_item_id: upd.loom_item_id ?? null})
   })
+  const justifyTick = (b: BlockSpec) => <Tick data-justify="" label={COPY.blocks.justify} on={!!b.justify} onChange={(on) => setBlock(b.id, {justify: on || undefined})} />
   return (b: BlockSpec): ReactNode => {
     switch (b.type) {
       case 'words':
-        return <Typed label={BLOCK_NAME.words} hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder={deck ? 'Your words. A blank line starts a new paragraph.' : 'What this update is, in your words. A blank line starts a new paragraph.'} />
+        return <Stack gap={3}><Typed label={BLOCK_NAME.words} hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder={deck ? 'Your words. A blank line starts a new paragraph.' : 'What this update is, in your words. A blank line starts a new paragraph.'} />{justifyTick(b)}</Stack>
       case 'next':
         return <Typed label={BLOCK_NAME.next} hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
       case 'video':
@@ -118,7 +119,7 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
           </Stack>
         )
       case 'note':
-        return <NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />
+        return <Stack gap={3}><NoteFields block={{...b, heading: shown(`note:${b.id}:heading`), text: shown(`note:${b.id}:text`)}} onChange={(patch) => setBlock(b.id, patch)} />{justifyTick(b)}</Stack>
       case 'quote':
         return (
           <Select aria-label="Quote from the client" value={String(upd.quote_note_id ?? '')} onChange={(e) => patchRow({quote_note_id: e.currentTarget.value ? Number(e.currentTarget.value) : null})}>

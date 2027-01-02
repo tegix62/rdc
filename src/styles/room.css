@@ -42,6 +42,9 @@ html.room-locked { overflow: hidden; }
 .fr .t { font: 400 var(--S) / var(--u) var(--font-body); column-gap: calc(var(--u) * 2); hyphens: auto; text-wrap: pretty; overflow-wrap: anywhere; }
 .fr .t p { margin: 0 0 var(--u); }
 .fr .t p:last-child { margin: 0; }
+/* a heading over words: its lines close, and air before what it heads (Chris, 2 Jan 2027: loose lines, crunched words) */
+.fr h2.h { line-height: calc(var(--u) * 2); margin-bottom: calc(var(--u) * 1.5); }
+.room .just, .room .just p { text-align: justify; }
 .fr .h { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 var(--u); overflow-wrap: anywhere; }
 .fr .d { font: 700 var(--D) / calc(var(--D) * .92) var(--font-heading); line-height: round(nearest, calc(var(--D) * .92), calc(var(--u) / 2)); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
 .fr.two .d, .fr.one .d { line-height: calc(var(--u) * 2.5); letter-spacing: -.02em; }
@@ -147,7 +150,7 @@ html.room-locked { overflow: hidden; }
 .ph .pcover .dim { color: var(--dim-on-navy); }
 .ph .pcover .ok { align-self: flex-start; background: #fff; color: var(--color-navy); border-color: #fff; text-decoration: none; }
 .ph .pd { font: 700 var(--D) / calc(var(--D) * .95) var(--font-heading); line-height: round(nearest, calc(var(--D) * .95), calc(var(--u) / 2)); letter-spacing: -.03em; text-wrap: balance; margin: 0; }
-.ph .ph2 { font: 700 var(--L) / calc(var(--u) * 2.5) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 var(--u); }
+.ph .ph2 { font: 700 var(--L) / calc(var(--u) * 2) var(--font-heading); letter-spacing: -.02em; text-wrap: balance; margin: 0 0 calc(var(--u) * 1.5); }
 .ph.one .pd, .ph.one .ph2 { line-height: calc(var(--u) * 1.5); letter-spacing: 0; }
 .ph .pl { font: 500 var(--S) / calc(var(--u) * 1.5) var(--font-heading); margin: 0; }
 .ph .cap { margin-top: var(--u); }

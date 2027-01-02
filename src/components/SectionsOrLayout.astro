@@ -6,6 +6,7 @@
 */
 import Sections from './Sections.astro';
 import LayoutPost from './LayoutPost.astro';
+import ParagraphComposer from './ParagraphComposer.astro';
 import { parsePostLayout } from '../lib/layout/postFlow';
 import { sectionsToBody } from '../lib/layout/pageBody';
 import { oneContactForm } from '../lib/oneContactForm';
@@ -29,6 +30,8 @@ const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');
 ) : (
   <Sections sections={sections} where={where} stackRows={stackRows} onLines />
 )}
+
+<ParagraphComposer />
 
 <script>
   // On a computer every piece starts on a line of the baseline grid, as in the Pages tool

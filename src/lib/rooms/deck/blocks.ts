@@ -30,6 +30,8 @@ export type BlockSpec = {
   numbers?: false;
   /** Media, in a deck: true when its pictures are cropped to fill the page */
   crop?: true;
+  /** words and note: true when its paragraphs run to both edges */
+  justify?: true;
 };
 
 /** The label keys a block of each type can reword. */
@@ -135,6 +137,7 @@ export function validateBlocks(json: string): string {
       if (raw.heading.trim().length > TITLE_MAX) throw new Error(`A cover title is at most ${TITLE_MAX} characters.`);
       if (raw.heading.trim()) b.heading = raw.heading.trim();
     }
+    if ((b.type === 'note' || b.type === 'words') && raw.justify === true) b.justify = true;
     if (b.type === 'note') {
       for (const f of ['heading', 'text'] as const) {
         const v = raw[f];
@@ -170,6 +173,7 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
       if (raw.crop === true) b.crop = true;
     }
     if (b.type === 'cover' && typeof raw.heading === 'string' && raw.heading.trim()) b.heading = raw.heading.trim().slice(0, TITLE_MAX);
+    if ((b.type === 'note' || b.type === 'words') && raw.justify === true) b.justify = true;
     if (b.type === 'note') {
       if (typeof raw.heading === 'string') b.heading = raw.heading.slice(0, NOTE_MAX);
       if (typeof raw.text === 'string') b.text = raw.text.slice(0, NOTE_MAX);

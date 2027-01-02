@@ -1,9 +1,8 @@
 /*
   Runs the composer over a page: sets every matching paragraph, then sets a
   paragraph again whenever its width changes (a resize, a phone turned
-  round), not when its height does. On a phone-width screen (40rem or
-  narrower, where the layouts stack) the composer is allowed its narrow-column
-  settings, see paragraph.ts. While the width is changing, the
+  round), not when its height does. A paragraph marked
+  data-compose="phone" is set only on a phone-width screen (40rem or narrower). While the width is changing, the
   paragraph is left to the browser, then set again once it settles.
 */
 import {composeParagraph, restoreParagraph} from './paragraph'
@@ -15,7 +14,7 @@ export function startComposer(selector: string, patterns: (w: string) => string)
       widths.set(p, p.clientWidth)
       const narrow = matchMedia('(max-width: 40rem)').matches
       if (p.dataset.compose === 'phone' && !narrow) restoreParagraph(p) // asked for on a phone only
-      else composeParagraph(p, patterns, narrow)
+      else composeParagraph(p, patterns)
     })
   const ps = [...document.querySelectorAll<HTMLElement>(selector)]
   set(ps)

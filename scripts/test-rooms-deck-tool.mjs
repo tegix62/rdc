@@ -103,6 +103,13 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
     })
     eq(`${size}: a deck's pages have no room kept for a top line`, m < 3, true)
   }
+  if (phone) await phoneView(page, 'list')
+  const textRow = page.locator(`[data-block-id="${written.id}"]`)
+  if (!(await textRow.locator('[data-justify]').count())) await textRow.getByText('Text', {exact: true}).first().click()
+  await textRow.locator('[data-justify]').click()
+  await page.waitForTimeout(1500)
+  eq(`${size}: Justify is kept on the Text`, (await blocksNow()).find((b) => b.id === written.id).justify, true)
+  if (phone) await phoneView(page, 'page')
   await page.locator('[data-manage]').click()
   const manage = page.locator('[data-deck-manage]')
   eq(`${size}: Manage is its name and closing it`, await manage.getByRole('button').allInnerTexts(), ['Close deck'])

@@ -10,6 +10,13 @@
   the video link keep their places.
 */
 
+import {composeParagraph} from '../../compose/paragraph.ts';
+import hyphen from 'hyphen/en-us/index.js'; // the full path: Node loads this file too
+const {hyphenateSync} = hyphen;
+
+/** The running words of a room: their line breaks are chosen by the composer the blog uses, before they are snapped. */
+const WORDS = '.fr .t p, .ph .c6 > p, .ph .pcover div > p:not([class])';
+
 const SKIP = '.cell, .pc, .slotm, .pmed, .vid, .pvid, button, a.vlink';
 
 const ownText = (el: Element): Text | undefined =>
@@ -17,6 +24,7 @@ const ownText = (el: Element): Text | undefined =>
 
 /** Every line of room text under `root` onto the baseline of its frame. Safe to run again: it clears its own moves first. */
 export function fitRoomBaselines(root: HTMLElement): void {
+  for (const p of root.querySelectorAll<HTMLElement>(WORDS)) if (p.clientWidth) composeParagraph(p, hyphenateSync);
   for (const fr of root.querySelectorAll<HTMLElement>('.fr, .ph')) {
     /* the strip across the top of a page is one line of words and buttons (display: contents, so its children move): all
        of them move together, by the first word's move */

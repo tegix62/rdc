@@ -109,3 +109,6 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
   to six more together. Chris can drag them; Shuffle leaves them until they are given back.
 - A deck's pages keep no room for a top line, which it has not got: they stand 2 units from every edge (`rowsOf`), and
   the mix only takes arrangements that fill nearly all of their place. Client rooms are as they were.
+- Words (Chris, 2 Jan 2027): one setting of the paragraph composer for blog posts, pages' text, client rooms and decks,
+  the firmer one that phones had. A room's or deck's Text has a Justify tick (`justify`). Headings over words are set
+  closer, with more room under them.

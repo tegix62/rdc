@@ -2,7 +2,7 @@
 /*
   PARAGRAPH COMPOSER.
 
-  Sets blog post paragraphs ragged right with breaks chosen for the whole
+  Sets the paragraphs of blog posts and of pages' text ragged right with breaks chosen for the whole
   paragraph and hyphenation by rule, the way InDesign's paragraph composer
   does (src/lib/compose/; design in
   docs/superpowers/specs/2026-12-07-blog-paragraph-composer-design.md).
@@ -19,6 +19,6 @@
   import { hyphenateSync } from 'hyphen/en-us';
 
   // After the fonts are in, so every width is measured in the real face.
-  const start = () => startComposer('.blog-article .prose p', hyphenateSync);
+  const start = () => startComposer('.blog-article .prose p, .work-section .prose p, .work-section--text p, .media-row__text p', hyphenateSync);
   (document.fonts?.ready ?? Promise.resolve()).then(start, start);
 </script>

@@ -107,7 +107,7 @@ export async function demoFetch(input: RequestInfo | URL, init?: RequestInit): P
     const token = slug === viewer.slug ? tokens[slug]?.[viewer.person] : undefined
     return handleClient(requestLike(url.href, init, token ? {cookie: `room_${slug}=${token}`} : {}), {...deps, now})
   }
-  if (url.hostname.endsWith('.sanity.io')) {
+  if (url.hostname.endsWith('.sanity.io') && url.hostname !== 'cdn.sanity.io') {
     const ids: string[] = JSON.parse(url.searchParams.get('$ids') || '[]')
     const result = ids.map((id) => PROJECTS.find((p) => p._id === id)).filter(Boolean).map((p) => ({...p, img: `demo:mood:${p!.seed}`}))
     return Response.json({result})

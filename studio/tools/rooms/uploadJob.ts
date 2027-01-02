@@ -30,7 +30,7 @@ export type JobState = {
 export type Place = {roomId: number; updateId?: number; slot: 'sketches' | 'image'; /** the Media block they are for, past the first */ into?: string}
 /** Where an image drawn on the page goes once its pictures are in. */
 export type ImageMeta = {page?: string; rect?: Rect; cell?: boolean; before: number}
-type Init = Place & {env: Env; phaseId: number; /** the update the batch belongs to, where a batch left behind says otherwise */ sendTo?: number; disclaimer: string; files: File[]; resume?: QueueRecord; meta?: ImageMeta}
+type Init = Place & {env: Env; phaseId: number; /** the update the batch belongs to, where a batch left behind says otherwise */ sendTo?: number; disclaimer: string; files: File[]; /** no watermark: work picked from the site, unless asked */ plain?: boolean; resume?: QueueRecord; meta?: ImageMeta}
 
 export type Job = ReturnType<typeof makeJob>
 
@@ -76,6 +76,7 @@ function makeJob(init: Init) {
   const set = (patch: Partial<JobState>) => { s = {...s, ...patch}; changed() }
 
   let disclaimer = init.disclaimer
+  const plain = resume ? !!resume.plain : !!init.plain
   let stop = false, away = false, running = false, starting = false, durable = false, closed = false
   let lock: {release: () => Promise<void>} | null = null
   let store: QueueStore | null = null
@@ -144,7 +145,7 @@ function makeJob(init: Init) {
       const r = await uploadBatch(batch, {
         api: env.api, roomId, phaseId, kind: 'sketch', updateId,
         reserved,
-        prepare: async (f) => { const c = await makeClientVersion(f, {disclaimer}); return {client: c.file, width: c.width, height: c.height} },
+        prepare: async (f) => { const c = await makeClientVersion(f, plain ? {watermark: false} : {disclaimer}); return {client: c.file, width: c.width, height: c.height} },
         shouldStop: () => stop,
         onReserved: (m) => { reserved = {...reserved, ...m}; if (rec) { rec.reserved = reserved; void store?.put(rec).catch(() => {}) } },
         onRow: (row, all) => {
@@ -177,6 +178,7 @@ function makeJob(init: Init) {
     id: newBatchId(),
     updateKey: updateKey(init),
     meta: init.meta,
+    plain,
     into: init.into,
     pre,
     state: () => s,
@@ -193,7 +195,7 @@ function makeJob(init: Init) {
       const safe = await safeStore()
       store = safe.store; durable = safe.durable; set({durable})
       const id = newBatchId()
-      const r: QueueRecord = {id, roomId, phaseId, updateId, kind: 'sketch', label: `${list.length}`, createdAt: Date.now(), reserved: {}, files: list.map((f, i) => ({key: `${id}-${i}`, name: f.name, size: f.size, type: f.type, blob: f}))}
+      const r: QueueRecord = {id, roomId, phaseId, updateId, kind: 'sketch', label: `${list.length}`, createdAt: Date.now(), ...(plain ? {plain: true as const} : {}), reserved: {}, files: list.map((f, i) => ({key: `${id}-${i}`, name: f.name, size: f.size, type: f.type, blob: f}))}
       rec = r
       try { await store.put(r) } catch { store = memoryStore(); await store.put(r); durable = false; set({durable}) } // the device would not take it: keep it for this visit
       setFiles(r.files.map((x) => ({file: new File([x.blob], x.name, {type: x.type}), key: x.key})))

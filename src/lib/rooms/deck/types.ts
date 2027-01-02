@@ -17,6 +17,8 @@ export type Tile = {
   source: 'item' | 'board' | 'project';
   /** the client looks at it and does not pick it */
   look?: true;
+  /** shown without its number */
+  bare?: true;
   href?: string;
 };
 

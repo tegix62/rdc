@@ -7,6 +7,8 @@ export type QueueRecord = {
   id: string; roomId: number; phaseId: number; updateId?: number; kind: 'sketch'; label: string; createdAt: number
   files: {key: string; name: string; size: number; type: string; blob: Blob}[]
   reserved: Record<string, number>
+  /** no watermark on the client copies */
+  plain?: true
 }
 export interface QueueStore { put(r: QueueRecord): Promise<void>; all(): Promise<QueueRecord[]>; remove(id: string): Promise<void> }
 

@@ -15,24 +15,24 @@
     "test:production-check": "node scripts/test-production-check.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/inter-tight": "^5.1.1",
-    "@fontsource/gothic-a1": "^5.1.1",
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource/gothic-a1": "^5.3.1",
     "@portabletext/to-html": "^6.0.0",
-    "@sanity/client": "^8.17.0",
+    "@sanity/client": "^8.18.0",
     "@sanity/image-url": "^2.2.0",
-    "astro": "^7.4.13",
+    "astro": "^7.5.5",
     "hyphen": "^1.14.1"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
+    "@astrojs/compiler-rs": "^0.6.0",
     "@vercel/stega": "^1.1.0",
     "aws4fetch": "^1.0.20",
-    "critters": "^0.0.23",
+    "critters": "^0.0.25",
     "esbuild": "^0.28.2",
     "jscpd": "5.5.0",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "knip": "6.59.0",
-    "sql.js": "^1.13.0"
+    "sql.js": "^1.17.0"
   },
   "engines": {
     "node": ">=22.23.4"

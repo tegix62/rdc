@@ -217,5 +217,162 @@ for (const id of ['cs1', 'pg1']) {
   await t.ctx.close()
 }
 
+/* BLOG POSTS AND THE BLOG PAGE */
+const para = (key, text, style) => ({...blk(key, text), ...(style && {style})})
+const postBody = () => [
+  para('h1', 'A heading', 'h2'), para('b1', 'Short line'), para('b2', 'Hand lettered marks for a small brewery, drawn large so that they hold up on a can, a crate and the side of a van. '.repeat(3)),
+  {...asset('ia'), _key: 'ia'},
+  para('b3', 'More words after the first picture of the post.'),
+  {_type: 'mediaRowSection', _key: 'vr', items: [{_type: 'mediaVideo', _key: 'vid', url: 'https://vimeo.com/123456789'}]},
+  para('b4', 'The last words.'),
+]
+const posts = (d) => {
+  d.bp1 = {_id: 'bp1', _type: 'blogPost', title: 'A Post', slug: {current: 'a-post'}, publishedAt: '2025-06-01T00:00:00Z', body: postBody(), mainImage: asset('hdr', 1200, 800)}
+  d.blog = {_id: 'blog', _type: 'page', title: 'Blog', slug: {current: 'blog'}}
+}
+/* a press where words stand; a finger may need a second one */
+const typingNow = (t) => t.p.evaluate(() => !!(document.activeElement?.isContentEditable || document.activeElement?.contentDocument?.activeElement?.isContentEditable))
+const typeAt = async (t, x, y) => { await t.press(x, y); if (!(await typingNow(t))) await t.press(x, y) }
+const words = (d, key) => d.body.find((b) => b._key === key).children.map((c) => c.text).join('')
+
+for (const width of [1440, 390]) for (const hand of ['mouse', 'finger']) {
+  const at = `post, ${width}, ${hand}`
+  const t = await mount(width, hand, 'bp1', posts)
+  await t.p.waitForSelector('[data-cell]')
+  const cell = (k) => `[data-cell][data-piece="${k}"]`
+  const pieces = () => t.p.locator('[data-cell]').evaluateAll((l) => l.map((e) => e.dataset.piece ?? e.dataset.index))
+  const beside = async () => { await t.p.mouse.click(5, 300); await t.wait(500) }
+  const computer = async () => { if (t.narrow && (await t.shows('[data-view="computer"]:visible'))) await t.button('[data-view="computer"]') }
+
+  await step(`${at}: opening`, async () => {
+    check(`${at}: opening writes nothing`, (await t.tx()) === 0)
+    check(`${at}: the title and every piece stand on the page`, (await t.shows('[data-post-title]:visible')) === 1 && (await pieces()).length >= 5, String(await pieces()))
+    check(`${at}: nothing scrolls sideways`, (await t.p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+  })
+
+  await step(`${at}: title`, async () => {
+    const b = await t.box('[data-post-title]')
+    await t.press(b.x + 10, b.y + b.height / 2)
+    check(`${at}: a press on the title opens the post's settings and writes nothing`, (await t.shows('input[value="A Post"]')) > 0 && (await t.tx()) === 0)
+    await t.p.keyboard.press('Escape'); await t.wait(400)
+    if (await t.shows('input[value="A Post"]:visible')) { await t.p.locator('[data-settings-close]:visible').first().click(); await t.wait(400) }
+  })
+
+  await computer()
+  /* words: the short line, and a tap in the box beside it */
+  for (const [name, dx] of [['on the words', 12], ['beside the words', null]]) await step(`${at}: typing ${name}`, async () => {
+    await beside()
+    const n = await t.tx()
+    const b = await t.box('p[data-key="b1"]')
+    await typeAt(t, dx ? b.x + dx : b.x + b.width - 12, b.y + b.height / 2)
+    check(`${at}: ${name}, the cursor goes in`, await typingNow(t))
+    await t.p.keyboard.type('NEW')
+    await t.wait()
+    check(`${at}: ${name}, nothing is saved while typing`, (await t.tx()) === n)
+    await beside()
+    check(`${at}: ${name}, the words are saved once`, words(await t.saved(), 'b1').includes('NEW') && (await t.tx()) === n + 1, `${words(await t.saved(), 'b1')} ${(await t.tx()) - n}`)
+    await t.undo()
+    check(`${at}: ${name}, Undo puts the words back`, words(await t.saved(), 'b1') === 'Short line', words(await t.saved(), 'b1'))
+  })
+
+  await step(`${at}: Shuffle`, async () => {
+    await beside()
+    const n = await t.tx()
+    await t.button('[data-shuffle]')
+    const spec = (await t.saved()).layoutSpec
+    check(`${at}: Shuffle is one save of a layout`, (await t.tx()) === n + 1 && typeof spec === 'string')
+    await t.undo()
+    check(`${at}: Undo takes the Shuffle back`, (await t.saved()).layoutSpec === undefined)
+    await computer()
+    await t.button('[data-shuffle]')
+    await computer()
+  })
+
+  await step(`${at}: drag`, async () => {
+    await beside()
+    const n = await t.tx(), spec = (await t.saved()).layoutSpec
+    const d = await t.mid(cell('ia'))
+    const lines = await t.carry(d, {x: d.x + (t.narrow ? 90 : 260), y: d.y + (t.narrow ? 120 : 220)})
+    check(`${at}: a picture carried is saved once`, (await t.tx()) === n + 1 && (await t.saved()).layoutSpec !== spec, String((await t.tx()) - n))
+    check(`${at}: the text lines show while it is carried`, lines)
+    await t.undo()
+    check(`${at}: Undo puts it back`, (await t.saved()).layoutSpec === spec)
+  })
+
+  await step(`${at}: resize`, async () => {
+    await beside()
+    const c = await t.mid(cell('ia'))
+    await t.press(c.x, c.y)
+    const n = await t.tx(), spec = (await t.saved()).layoutSpec, was = await t.box(cell('ia'))
+    const h = await t.mid(`${cell('ia')} [data-handle="right"]`)
+    await t.carry(h, {x: h.x - was.width / 2, y: h.y})
+    const now = await t.box(cell('ia'))
+    check(`${at}: a side dragged resizes the box, one save`, (await t.tx()) === n + 1 && (await t.saved()).layoutSpec !== spec && now.width < was.width, `${(await t.tx()) - n} ${Math.round(was.width)} ${Math.round(now.width)}`)
+    await t.undo()
+    check(`${at}: Undo puts its size back`, (await t.saved()).layoutSpec === spec)
+  })
+
+  await step(`${at}: video and poster`, async () => {
+    await beside()
+    const c = await t.mid(cell('vr'))
+    const n = await t.tx()
+    await t.press(c.x, c.y)
+    check(`${at}: a picked video shows its fields`, (await t.shows('[data-block-fields]:visible')) > 0 && (await t.tx()) === n)
+    await t.button('[data-video-poster]')
+    check(`${at}: its poster button opens the pictures and writes nothing`, (await t.shows('[data-pictures]')) === 1 && (await t.tx()) === n)
+    await t.p.locator('[data-pictures-close]').first().click(); await t.wait(400)
+  })
+
+  await step(`${at}: plus`, async () => {
+    await beside()
+    const n = await t.tx(), count = (await t.saved()).body.length
+    await t.button('[data-add-zone]')
+    await t.button('[data-add-sheet] [data-choose="button"]')
+    await t.wait(400)
+    check(`${at}: the plus adds a Button, one save`, (await t.saved()).body.length === count + 1 && (await t.tx()) === n + 1, `${(await t.tx()) - n}`)
+    await beside()
+    await t.undo()
+    check(`${at}: Undo takes it away`, (await t.saved()).body.length === count)
+  })
+
+  if (t.narrow) await step(`${at}: phone view`, async () => {
+    await beside()
+    const n = await t.tx()
+    await t.button('[data-view="phone"]')
+    const order = await t.p.locator('[data-cell]').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.width]))
+    check(`${at}: Phone view writes nothing; its boxes stand one under another, a screen wide`, (await t.tx()) === n && order.every((r, i) => r[2] <= 390 && (!i || r[1] >= order[i - 1][1])), JSON.stringify(order))
+    check(`${at}: phone view, nothing scrolls sideways`, (await t.p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+    const between = await t.shows('[data-plus="gap"], [data-plus-spot]')
+    check(`${at}: a plus stands between the pieces`, between > 0, String(between))
+  })
+  await t.ctx.close()
+}
+
+for (const width of [1440, 390]) for (const hand of ['mouse', 'finger']) {
+  const at = `Blog page, ${width}, ${hand}`
+  const t = await mount(width, hand, 'blog', posts)
+  await step(`${at}: opening`, async () => {
+    await t.p.waitForSelector('[data-row="blog-posts"]')
+    await t.wait(900)
+    check(`${at}: opening writes nothing; its words and the list of posts stand there`, (await t.tx()) === 0 && (await t.shows('[data-row]')) === 2, String(await t.shows('[data-row]')))
+    check(`${at}: no Shuffle`, (await t.shows('[data-shuffle]:visible')) === 0)
+    check(`${at}: nothing scrolls sideways`, (await t.p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0)
+  })
+  await step(`${at}: heading`, async () => {
+    const spot = await t.box('[data-row="page-words"] [data-para="heading"]')
+    await typeAt(t, spot.x + 10, spot.y + spot.height / 2)
+    await t.p.keyboard.type('NEW')
+    await t.wait()
+    check(`${at}: nothing is saved while typing`, (await t.tx()) === 0)
+    await t.press(5, 300); await t.wait(900)
+    const now = (await t.saved()).sections?.find((s) => s._key === 'page-words')?.heading
+    check(`${at}: the heading typed where it stands is one save`, (await t.tx()) === 1 && now?.includes('NEW'), `${now} ${await t.tx()}`)
+    await t.undo()
+    check(`${at}: Undo puts it back`, !(await t.saved()).sections?.find((s) => s._key === 'page-words')?.heading?.includes('NEW'))
+  })
+  await t.ctx.close()
+}
+
+check('nothing went wrong in the console, posts and Blog too', !errors.length, errors.slice(0, 5).join('\n'))
 await browser.close()
 done()

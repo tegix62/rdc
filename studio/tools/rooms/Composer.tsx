@@ -20,13 +20,14 @@ import {Box, Flex, Text} from '@sanity/ui'
 import {defaultOrder, mainSet, parseBlocks, setOf, REPEATABLE, TITLE_MAX, type BlockSpec, type BlockType} from '../../../src/lib/rooms/deck/blocks'
 import {composeRoom} from '../../../src/lib/rooms/deck/compose'
 import {previewCtx} from '../../../src/lib/rooms/deck/fromView'
-import {layoutOf} from '../../../src/lib/rooms/deck/steer'
+import {layoutOf, newHandKey, setHandPage} from '../../../src/lib/rooms/deck/steer'
 import {withoutBlock, type Rect} from '../../../src/lib/rooms/deck/elements'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import {waiting, type Fields} from './keptChanges'
 import {holdIn} from './mediaOps'
 import {useClient} from 'sanity'
 import {CaseStudy, type Brought} from './CaseStudy'
+import {casePages} from './casePictures'
 import {ownUploads, startJob, useJobAt, type Added as Uploaded, type Job} from './uploadJob'
 import {LABEL_MAX, type LabelKey} from '../../../src/lib/rooms/deckData'
 import type {WordsAt} from './previewWords'
@@ -35,7 +36,7 @@ import {DEFAULT_DISCLAIMER} from '../../lib/roomsWatermark'
 import type {Env} from './composer/types'
 import {useUpdate} from './composer/useUpdate'
 import {blockEditor} from './composer/blockEditor'
-import {pageEdits, type Chosen} from './composer/pageEdits'
+import {pageEdits, type Chosen, rand} from './composer/pageEdits'
 import {sending, useWhoFor, PhoneSendBar, SendFooter, WhoFor} from './composer/send'
 import {BlockWording} from './BlockWording'
 import {BlockPanel} from './composer/BlockPanel'
@@ -256,7 +257,11 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const bringStudy = ({name, words, files}: Brought) => {
     const note = {...newBlock(blocks, 'note'), heading: name, text: words}
     const media: BlockSpec = {id: newBlock([...blocks, note], 'set').id, type: 'set', items: [], numbers: false}
-    commit({blocks: [...blocks, note, media]})
+    // their pages are made by hand from the start; a layout holds 12 of those, and past that the dealer lays them out
+    let layout = layoutOf({number: loadedUpdate.upd.number, layout: loadedUpdate.d.layout})
+    const made = casePages(note.id, media.id, files.length)
+    if (Object.keys(layout.hand ?? {}).length + made.length <= 12) for (const page of made) layout = setHandPage(layout, newHandKey(layout, rand), page)
+    commit({blocks: [...blocks, note, media], layout})
     setFresh((f) => [...f, note.id, media.id])
     setBringing(false)
     setContents(true)

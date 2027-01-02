@@ -91,6 +91,9 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
   const after = await blocksNow()
   const [written, media] = after.slice(-2)
   eq(`${size}: it came in as a Text and a Media`, [written.type, written.heading, written.text, media.type, media.items.length, media.numbers], ['note', 'Two Point Oh', 'Merch and posters for a band.', 'set', 5, false])
+  const hand = Object.values(JSON.parse((await call(`/rooms/${made.id}/updates`))[0].layout_json).hand)
+  eq(`${size}: the words stand beside the first pictures, the rest share a page`,
+    hand.map((p) => p.boxes.map((b) => [b.block, b.part ?? null, b.x, b.w])), [[[written.id, null, 0, 18], [media.id, [0, 3], 20, 38]], [[media.id, [3, 5], 0, 58]]])
   if (phone) await phoneView(page, 'page')
   await page.locator('[data-manage]').click()
   const manage = page.locator('[data-deck-manage]')

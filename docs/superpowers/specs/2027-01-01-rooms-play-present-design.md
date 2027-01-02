@@ -105,3 +105,5 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - A deck's plus offers "Case study": the name and summary to edit, the page's pictures (main picture, then sections; no
   video) with the first six ticked. It goes in as an ordinary Text and Media, unnumbered and unwatermarked; the case
   study is not touched. Only in the Studio, where case studies can be read.
+- Its pages start as hand-made ones (`casePages`): the words in a column with the first three pictures beside them, then up
+  to six more together. Chris can drag them; Shuffle leaves them until they are given back.

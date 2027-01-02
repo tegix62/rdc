@@ -40,8 +40,7 @@ export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: 
       prepare(doc)
       const followed = await follow(client, sections)
       const html = await drawSections({sections: followed, layoutSpec, where: 'Pages'})
-      /* the drawing took a moment: by now the page may have changed, or the frame be gone */
-      if (turn.current !== mine || frame.current?.contentDocument !== doc) return
+      if (turn.current !== mine || frame.current?.contentDocument !== doc) return // the page changed or the frame went while it drew
       put(doc, html, wrap, screen)
       hydrate(doc)
       last.current = ''

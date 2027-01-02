@@ -876,6 +876,7 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
                       onPointerUp={(e) => { if (live) endDrag(e, r, it) }}
                       onClick={() => { const t = emptyTapped.current; emptyTapped.current = null; if (t) askPicture(t.rowKey, t.itemKey) }}
                       onDoubleClick={(e) => typeAt(e, r, it)}
+                      onMouseDown={(e) => { if (typingIn(r, it) && !(e.target as HTMLElement).isContentEditable) e.preventDefault() /* Safari's mouse press after a tap must not end the typing */ }}
                       onPointerCancel={(e) => { if (dragRef.current?.id === e.pointerId) { dragRef.current = null; setDrag(null) } }}
                       onDragOver={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => e.preventDefault() : undefined}
                       onDrop={api && r.kind === 'pictures' && it.kind === 'image' ? (e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) api.onFile(r.key, it.key, f) } : undefined}

@@ -991,7 +991,7 @@ let latFile, specFile
     const before = (await pdr()).body
     const tt = await tx()
     await pEl.click(); await settle(100)
-    check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(223, 231, 250)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
+    check('post: one click on words puts the cursor there, in the same filled box', (await typing()) === 1 && (await tcell.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(0, 51, 204, 0.125)' && Math.abs((await box(tcell)).height - cw.height) < 1, JSON.stringify([cw, await box(tcell)]))
     check('post: nothing white over the edges of the box', await tcell.evaluate((e) => [...e.querySelectorAll('[data-handle]')].filter((h) => h.dataset.handle.length > 2).every((h) => getComputedStyle(h).backgroundColor === 'rgba(0, 0, 0, 0)')))
     check('post: the buttons of words, a plus and Remove, as on a page', (await labels('[data-bar]')) === 'Bold,Italic,Heading,Smaller heading,Bulleted list,Numbered list,Quote,Link,Add here,Remove', await labels('[data-bar]'))
     { const bb = await box(page.locator('[data-bar]')); const cb = await box(tcell); check('typing in a post: the bar sits above the box, not over its first line', bb.y + bb.height <= cb.y + 1, `${bb.y + bb.height} vs ${cb.y}`) }
@@ -2377,6 +2377,7 @@ for (const size of SIZES) {
   const wide0 = S.parseLayout((await post()).layoutSpec).boxes
   await phone.locator('[data-grid] [data-cell]:has(p)').first().tap({position: {x: 60, y: 20}}); await psettle(120)
   check('phone: on Computer a picked box has its two sides to hold', (await phone.locator('[data-handle]').count()) === 2)
+  { const h = await pbox(phone.locator('[data-handle="right"]')); check('phone: a side is a finger wide, though the page is drawn small', h.width >= 27, String(h.width)) }
   { k0 = await ptx(); const h = await pbox(phone.locator('[data-handle="right"]')); const y = Math.max(h.y, 80) + 30; await finger([h.x + 14, y], [h.x - 56, y], 10, [388, 812]); await psettle(200)
     const now = S.parseLayout((await post()).layoutSpec).boxes
     check('phone: a side dragged changes how wide the box is; one patch', (await ptx()) === k0 + 1 && now.filter((b, i) => b.w !== wide0[i].w).length === 1, JSON.stringify([await ptx() - k0])) }

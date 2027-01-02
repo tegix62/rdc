@@ -872,7 +872,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       typing={!!editing || !!rowTyping || typingField} typingAt={[editing, rowTyping, typingField]}
       onPointerDownCapture={closePictures} onEmpty={() => setPicked([])} wrap={{width: width * scale, height: pageH * scale}}
       under={(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}>
-          <div data-page data-drawn={site ? '' : undefined} data-hover={!phone && !out && !moving && editing === null ? '' : undefined} onPointerDown={() => setPicked([])} /* and on the click: Safari's engine can send a tap beside a piece as that alone */ onClick={(e) => { if (e.target === e.currentTarget) setPicked([]) }} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', background: COLOR.white, ['--s' as any]: gridW / LAYOUT_PX, ['--grid-b' as any]: `${baseline_(units)}px`}}>
+          <div data-page data-drawn={site ? '' : undefined} data-hover={!phone && !out && !moving && editing === null ? '' : undefined} onPointerDown={() => setPicked([])} /* and on the click: Safari's engine can send a tap beside a piece as that alone */ onClick={(e) => { if (e.target === e.currentTarget) setPicked([]) }} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', background: COLOR.white, ['--px' as any]: `${1 / scale}px`, ['--s' as any]: gridW / LAYOUT_PX, ['--grid-b' as any]: `${baseline_(units)}px`}}>
             <style>{FEEL_CSS + TYPE_CSS}</style>
             {columns}
             <SiteFrame sections={shown.body} post={shown} wrap={{kind: 'post'}} width={width} screen={viewport.height} onSizes={setSizes} />
@@ -909,7 +909,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
                       ))}
                       {/* a phone: the two sides, at finger size, for how wide the box is */}
                       {selected === c.index && phone === 'wide' && !editing && (['left', 'right'] as const).map((side) => (
-                        <div key={side} data-handle={side} onPointerDown={(e) => begin(e, c.index, side)} style={{position: 'absolute', [side]: 0, top: 0, bottom: 0, width: 28, zIndex: 3, touchAction: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end'}}><span style={{width: 8, height: 32, background: NAVY}} /></div>
+                        <div key={side} data-handle={side} onPointerDown={(e) => begin(e, c.index, side)} style={{position: 'absolute', [side]: 0, top: 0, bottom: 0, width: 'calc(28 * var(--px))', zIndex: 3, touchAction: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end'}}><span style={{width: 'calc(8 * var(--px))', height: 'calc(32 * var(--px))', background: NAVY}} /></div>
                       ))}
                       {actions && picked[picked.length - 1] === c.index && !moving && !phone && <OnPiece x={0} place={{...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), transform: scale < 1 ? `scale(${1 / scale})` : undefined, transformOrigin: barBelow ? 'left top' : 'left bottom'}} room="[data-page]">{actions}</OnPiece>}
                     </div>

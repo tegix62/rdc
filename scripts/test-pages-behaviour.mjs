@@ -275,6 +275,26 @@ for (const width of [1440, 390]) for (const hand of ['mouse', 'finger']) {
     check(`${at}: ${name}, Undo puts the words back`, words(await t.saved(), 'b1') === 'Short line', words(await t.saved(), 'b1'))
   })
 
+  /* the tint of a picked box, or of one under the pointer, goes behind its words: they are the site's drawing, under
+     everything Pages lays over it */
+  await step(`${at}: words under the tint`, async () => {
+    await beside()
+    const b = await t.box('p[data-key="b2"]')
+    const dark = () => t.p.screenshot({clip: b}).then((png) => t.p.evaluate(async (src) => {
+      const img = new Image(); img.src = src; await img.decode()
+      const c = Object.assign(document.createElement('canvas'), {width: img.width, height: img.height}).getContext('2d'); c.drawImage(img, 0, 0)
+      const d = c.getImageData(0, 0, img.width, img.height).data
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 180) n++
+      return n / (d.length / 4)
+    }, `data:image/png;base64,${png.toString('base64')}`))
+    const plain = await dark()
+    if (hand === 'mouse') { await t.p.mouse.move(b.x + 20, b.y + 10); await t.wait(); check(`${at}: words still show under the pointer`, (await dark()) > plain * 0.8, `${await dark()} of ${plain}`) }
+    await typeAt(t, b.x + 20, b.y + 10)
+    await t.p.keyboard.press('Escape'); await t.wait()
+    check(`${at}: words still show in a picked box`, (await t.shows('[data-cell][data-selected]')) === 1 && (await dark()) > plain * 0.8, `${await t.shows('[data-cell][data-selected]')} picked, ${await dark()} of ${plain}`)
+    await beside()
+  })
+
   await step(`${at}: Shuffle`, async () => {
     await beside()
     const n = await t.tx()

@@ -77,7 +77,8 @@ ${wordsCss('[data-words-lines]')}
 [data-item][data-words][data-picked]::after,[data-item][data-typed]::after,[data-grab][data-words]:active::after{${FILL('var(--page,#dfe7fa)')}}
 [data-grab][data-words]:active::after{box-shadow:5px 6px 0 var(--mark,${NAVY})}
 [data-item][data-words][data-picked]>:first-child,[data-item][data-typed]>*,[data-grab][data-words]:active>:first-child{background-color:transparent!important}
-[data-cell][data-words][data-selected]{background:#dfe7fa!important}
+/* a post's tint lies over the site's words, so it is see-through: the same pale blue on white */
+[data-cell][data-words][data-selected]{background:rgba(0,51,204,.125)!important}
 [data-grid]>[data-cell]{transition:transform .09s ease-out,translate .07s ease-out}
 [data-cell][data-grab]:active{box-shadow:5px 6px 0 ${NAVY}!important}
 [data-cell][data-grab][data-words]:active::after{content:none}
@@ -85,7 +86,7 @@ ${wordsCss('[data-words-lines]')}
 [data-moving] [data-item][data-words] [data-words-lines]{${LINES(`var(--mark,${GUIDE})`)}}
 [data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}
 [data-tint] [data-typing] a{color:inherit}
-@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${FAINT})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${FAINT})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:rgba(0,51,204,.067)!important}}
 [data-drawn] [data-item][data-words]::after{content:none!important}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}

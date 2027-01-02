@@ -60,7 +60,7 @@ E2, then the old form (where the big cut is), then E8 and E10 with pictures firs
 After E3 part 1 (1 Jan): **104,072** (103,225 on main before it). Up, because the old drawing still serves Home, posts and
 the Blog page. It comes out with parts 2 and 3.
 
-After E3 part 2 (2 Jan): **104,293** (104,085 with part 1 and main together, before it). The old post drawing and the Blog
+After E3 part 2 (2 Jan): **104,333** (104,085 with part 1 and main together, before it). The old post drawing and the Blog
 page's list are gone; what was added is tests, about as many lines as they took away and more.
 
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l

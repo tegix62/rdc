@@ -7,7 +7,7 @@ import {useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {setSiteClient} from './client'
 import {drawPost, drawSections, follow} from './draw'
-import {align, hydrate, measure, prepare, put} from './frame'
+import {align, fontsIn, hydrate, measure, prepare, put} from './frame'
 import type {Sizes, Wrap} from './frame'
 
 /** `post`: a blog post, drawn whole by the site's own post drawing; `sections` is then its body. */
@@ -43,6 +43,8 @@ export function SiteFrame({sections, post, layoutSpec, wrap, width, screen, onSi
       const html = post ? await drawPost({...post, body: followed}) : await drawSections({sections: followed, layoutSpec, where: 'Pages'})
       if (turn.current !== mine || frame.current?.contentDocument !== doc) return // the page changed or the frame went while it drew
       put(doc, html, wrap, screen)
+      if (post) await fontsIn(doc)
+      if (turn.current !== mine) return
       hydrate(doc)
       last.current = ''
       again.current()

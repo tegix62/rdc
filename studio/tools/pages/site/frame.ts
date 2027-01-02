@@ -106,6 +106,11 @@ function marked(root: Node, what: 'k' | 'i' | 'c' | 'p'): [string, HTMLElement][
   })
 }
 
+/** The faces a post's words and headings are set in, loaded: lines chosen and boxes read before then are by the wrong
+   widths. Safari's engine says it is ready while they are still on their way, so they are asked for by name. */
+export const fontsIn = (doc: Document): Promise<unknown> => Promise.all(['400 16px "Gothic A1"', '700 16px "Gothic A1"', 'italic 400 16px "Gothic A1"', '700 16px "Inter Tight Variable"']
+  .map((face) => doc.fonts?.load(face, 'Aa0\u2019\u201c\u2014').catch(() => {})))
+
 /** What the site's scripts do once a page is up: Mosaic and Gather laid out, strips marked, pieces put on lines. */
 export function hydrate(doc: Document): void {
   for (const [key, el] of marked(doc.getElementById('main-content')!, 'i')) el.setAttribute('data-i', key)
@@ -114,15 +119,12 @@ export function hydrate(doc: Document): void {
   for (const [selector, setUp] of [['[data-mosaic]', mosaic], ['[data-gather]', gather]] as const)
     for (const block of Array.from(doc.querySelectorAll<HTMLElement>(selector))) if (block.dataset.ready === undefined) { block.dataset.ready = ''; setUp(block) }
   wireStrips(doc)
-  /* a post's paragraphs broken into lines as the post page breaks them (ParagraphComposer): at once, so they are
-     measured so, and again when the fonts are in, since lines chosen before then are chosen by the wrong widths */
+  /* a post's paragraphs broken into lines as the post page breaks them (ParagraphComposer); its fonts are in (`fontsIn`) */
   const article = doc.querySelector<HTMLElement>('.blog-article')
   if (article && article.dataset.composed === undefined) {
     article.dataset.composed = ''
-    void article.offsetHeight // laid out first, so the fonts it needs are asked for
-    const compose = () => { for (const p of Array.from(article.querySelectorAll<HTMLElement>('.prose p'))) composeParagraph(p, hyphenateSync, !!doc.defaultView?.matchMedia('(max-width: 40rem)')?.matches) }
-    compose()
-    void doc.fonts?.ready.then(compose)
+    const narrow = !!doc.defaultView?.matchMedia('(max-width: 40rem)')?.matches
+    for (const p of Array.from(article.querySelectorAll<HTMLElement>('.prose p'))) composeParagraph(p, hyphenateSync, narrow)
   }
   const grid = doc.querySelector<HTMLElement>('.layout-post__grid')
   if (grid && grid.dataset.fit === undefined) { grid.dataset.fit = ''; fitPostPage(doc) }

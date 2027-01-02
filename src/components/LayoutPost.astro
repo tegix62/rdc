@@ -67,7 +67,7 @@ const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0
         {c.piece.items[0]?._type === 'image'
           ? (() => { const p = picture(c.piece.items[0], spanOf(c)); const first = c === firstPicture; return p && <img src={p.src} srcset={p.srcset} sizes={p.srcset ? p.sizes : undefined} alt={p.alt} width={p.width} height={p.height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} decoding="async" style={`object-position:${p.position}`} />; })()
           : c.piece.kind === 'prose' && !pages
-            ? [edit && <Fragment set:html={proseMark(c.piece.items)} />, <div class="prose" set:html={renderPortableText(c.piece.items)} />]
+            ? [edit && <Fragment set:html={proseMark(c.piece.items)} />, <div class="prose" set:html={renderPortableText(c.piece.items, edit)} />]
             : <Sections sections={c.piece.items} where={where} edit={edit} />}
       </div>
       ),
@@ -78,7 +78,7 @@ const firstPicture = cells.find((c) => c.piece.kind !== 'set' && c.piece.items[0
 {after.map((run) =>
   run.kind === 'prose' ? ([
     edit && <Fragment set:html={proseMark(run.items)} />,
-    <div class="prose" set:html={renderPortableText(run.items)} />,
+    <div class="prose" set:html={renderPortableText(run.items, edit)} />,
   ]) : (
     <div class="blog-blocks">
       <Sections sections={run.items} where={where} edit={edit} />

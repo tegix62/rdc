@@ -49,6 +49,7 @@ main.wrap{background:transparent}
 /* a post: its words hide the grid lines behind them, and a paragraph with none keeps its line */
 .layout-post__cell>.prose{background:#fff}
 .blog-article .prose p:empty{min-height:1.5em}
+.blog-article [data-hole]{height:160px;margin:2rem 0}
 /* the frame never scrolls: nothing waits to be scrolled to */
 .card,.blog-article .prose{animation:none!important}`
 

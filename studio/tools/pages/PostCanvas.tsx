@@ -187,7 +187,7 @@ function Block({item, over}: {item: any; over: Over}) {
     </>)
   }
   /* what the site draws nothing for (a Button with no words, an Embed with no code) keeps a face to be picked by */
-  if (m && !m.nothing) return null
+  if ((m && !m.nothing) || (item._type === 'embed' && parseEmbed(item.code))) return null
   if (hasFields(item._type)) return <BlockFace item={item} />
   return empty(ADD_CHOICES.find((b) => b.type === item._type)?.label ?? 'Block')
 }

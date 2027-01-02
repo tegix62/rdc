@@ -15,7 +15,7 @@ export function startComposer(selector: string, patterns: (w: string) => string,
   const set = (ps: HTMLElement[]) =>
     ps.forEach((p) => {
       widths.set(p, p.clientWidth)
-      const narrow = view.matchMedia('(max-width: 40rem)').matches
+      const narrow = !!view.matchMedia('(max-width: 40rem)')?.matches // nothing, in a frame that has gone
       if (p.dataset.compose === 'phone' && !narrow) restoreParagraph(p) // asked for on a phone only
       else composeParagraph(p, patterns, narrow)
     })

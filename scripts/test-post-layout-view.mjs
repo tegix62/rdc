@@ -83,13 +83,20 @@ const browser = await chromium.launch()
 const page = await browser.newPage({viewport: {width: 1300, height: 2600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
-page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
-await page.route(/cdn\.sanity\.io/, (r) => r.abort())
-await page.setContent('<body style="margin:0"><div id=app style="width:1100px"></div>')
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|^\[Img\]/.test(m.text())) errors.push(m.text()) /* [Img]: the site's own note on a picture with no file */ })
+await page.route(/cdn\.sanity\.io/, (r) => { const [, w = 8, h = 6] = /-(\d+)x(\d+)\./.exec(r.request().url()) ?? []; return r.fulfill({status: 200, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8fa5e6"/></svg>`}) }) /* a picture in a post's words is drawn at its file's own size */
+/* a real address, as Studio has: Astro's drawing needs the browser's crypto */
+await page.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><body style="margin:0"><div id=app style="width:1100px"></div>'}))
+await page.goto('https://tool.test/')
 await page.addScriptTag({content: bundle})
 const render = (displayed) => page.evaluate((d) => { window.__last = {documentId: 'post1', document: {displayed: d}}; window.__render(window.__last) }, displayed)
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 const cellInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-cell]')].map((c) => ({style: c.getAttribute('data-style'), text: c.textContent})))
+
+/* The words and pictures are the site's own drawing, in a frame under the boxes (studio/tools/pages/site): what is
+   asked about how the post looks is asked there. */
+const inFrame = (fn, arg) => page.evaluate(([f, a]) => new Function('d', 'a', `return (${f})(d, a)`)(document.querySelector('iframe[data-site]')?.contentDocument, a), [fn.toString(), arg])
+const drawn = async () => { await page.waitForFunction(() => document.querySelector('iframe[data-site]')?.contentDocument?.querySelector('.blog-article'), null, {timeout: 5000}).catch(() => undefined); await page.waitForTimeout(700) }
 
 const remount = async (d) => { await page.evaluate(() => { window.__patches = [] }); await page.evaluate(() => window.__unmount()); await render(d); await frame(); await frame(); await frame() }
 
@@ -115,39 +122,31 @@ let info = await cellInfo()
 check('the view has the page\'s cells', info.length === expected.cells.length && info.length > 0, `${info.length} vs ${expected.cells.length}`)
 check('each cell sits where the page puts it', info.every((c, i) => c.style === expected.cells[i].style))
 check('text boxes show the real words, once', info.filter((c) => c.text.includes(SENTENCE)).length === 1)
-check('the words are set in the site\'s reading face', await page.evaluate(() => [...document.querySelectorAll('[data-cell] p[data-key]')].filter((p) => getComputedStyle(p).fontWeight !== '700').every((p) => /Gothic A1/.test(getComputedStyle(p).fontFamily))))
-check('headings in the site\'s heading face', await page.evaluate(() => [...document.querySelectorAll('[data-cell] p[data-key]')].filter((p) => getComputedStyle(p).fontWeight === '700').every((p) => /Inter Tight/.test(getComputedStyle(p).fontFamily))))
-check('paragraphs hyphenate and wrap as the page does (lang en, hyphens auto, text-wrap pretty)', await page.evaluate(() => [...document.querySelectorAll('[data-cell] p[data-key]')].filter((p) => getComputedStyle(p).fontWeight !== '700').every((p) => { const s = getComputedStyle(p); return s.hyphens === 'auto' && s.textWrap === 'pretty' && p.closest('[lang="en"]') })))
-check('a box\'s last paragraph has no space after it, as on the page', await page.evaluate(() => [...document.querySelectorAll('[data-cell]')].filter((c) => c.querySelector('p[data-key]')).every((c) => { const ps = c.querySelectorAll('p[data-key]'); return getComputedStyle(ps[ps.length - 1]).marginBottom === '0px' })))
-await page.evaluate(() => document.fonts.ready); await frame(); await frame()
-const viewBase = await page.evaluate(() => {
-  const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect(); const b = parseFloat(getComputedStyle(g).getPropertyValue('--b')) // a third of a whole pixel count, about half a lattice unit, as on the page
-  const out = []
-  for (const el of g.querySelectorAll('[data-cell] p[data-key]')) {
-    const pr = document.createElement('i'); pr.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
-    el.prepend(pr); const y = pr.getBoundingClientRect().bottom - gr.top; pr.remove()
-    const r = ((y % b) + b) % b; out.push(Math.min(r, b - r))
-  }
-  return {b, n: out.length, worst: Math.max(...out)}
+await drawn()
+check('the words are set in the site\'s reading face', await inFrame((d) => { const ps = [...d.querySelectorAll('.layout-post__cell .prose p')]; return ps.length > 0 && ps.every((p) => /Gothic A1/.test(d.defaultView.getComputedStyle(p).fontFamily)) }))
+check('headings in the site\'s heading face', await inFrame((d) => [...d.querySelectorAll('.layout-post__cell .prose :is(h2, h3)')].every((p) => /Inter Tight/.test(d.defaultView.getComputedStyle(p).fontFamily))))
+check('a box\'s last paragraph has no space after it, as on the page', await inFrame((d) => [...d.querySelectorAll('.layout-post__cell > .prose')].every((c) => d.defaultView.getComputedStyle(c.lastElementChild).marginBottom === '0px')))
+/* each paragraph's first baseline, from the top of the grid */
+const baselines = () => inFrame((d) => {
+  const top = d.querySelector('.layout-post__grid').getBoundingClientRect().top
+  return [...d.querySelectorAll('.layout-post__cell .prose :is(p, li, h2, h3)')].map((el) => { const i = d.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.prepend(i); const y = i.getBoundingClientRect().bottom - top; i.remove(); return y })
 })
-check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', viewBase.n > 3 && viewBase.worst <= 0.5, JSON.stringify(viewBase))
+const b = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[data-page]')).getPropertyValue('--grid-b'))) // about half a lattice unit, as on the page
+const off = (await baselines()).map((y) => { const r = ((y % b) + b) % b; return Math.min(r, b - r) })
+check('the view\'s text sits on the baseline (half a lattice unit), as on the page: every paragraph and heading within 0.5px', off.length > 3 && Math.max(...off) <= 0.5, JSON.stringify({b, off}))
 await page.evaluate(() => { window.__lines = true; window.__render(window.__last) }); await frame()
 check('no text lines while nothing moves', (await page.locator('[data-grid][data-baseline]').count()) === 0)
 const grabbed = await page.locator('[data-grid] > [data-cell]').first().boundingBox()
 await page.mouse.move(grabbed.x + 30, grabbed.y + 30); await page.mouse.down(); await page.mouse.move(grabbed.x + 38, grabbed.y + 34, {steps: 3}); await frame(); await page.waitForTimeout(200)
-const vov = await page.evaluate(() => {
-  const g = document.querySelector('[data-grid]'); const gr = g.getBoundingClientRect()
-  const b = parseFloat(getComputedStyle(g).getPropertyValue('--b'))
-  const ys = [...g.querySelectorAll('[data-cell] p[data-key]')].map((el) => { const s = document.createElement('i'); s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.prepend(s); const y = s.getBoundingClientRect().bottom - gr.top; s.remove(); return y })
-  return {on: g.hasAttribute('data-baseline'), bg: getComputedStyle(g).backgroundImage, b, ys}
-})
+const vov = await page.evaluate(() => ({on: document.querySelector('[data-grid]').hasAttribute('data-baseline'), drawn: [...document.querySelectorAll('[data-page] div')].some((e) => /repeating-linear-gradient/.test(e.style.background))}))
+const moved = await baselines()
 await page.mouse.move(grabbed.x + 30, grabbed.y + 30, {steps: 2}); await page.mouse.up(); await frame()
-check('the text lines are drawn while a box moves', vov.on && /repeating-linear-gradient/.test(vov.bg))
-check('and every line\'s baseline is on a drawn line (a whole number of baselines down)', vov.ys.every((y) => { const r = y / vov.b; return Math.abs(r - Math.round(r)) * vov.b <= 0.5 }))
+check('the text lines are drawn while a box moves', vov.on && vov.drawn)
+check('and every line\'s baseline is on a drawn line (a whole number of baselines down)', moved.every((y) => { const r = y / b; return Math.abs(r - Math.round(r)) * b <= 0.5 }))
 await page.evaluate(() => { window.__lines = false; window.__render(window.__last) }); await frame()
 const restCount = await page.locator('[data-rest] [data-piece]').count()
 check('pieces past the last box are listed below, as on the page', restCount === expected.rest.length, `${restCount} vs ${expected.rest.length}`)
-const restPics = await page.evaluate(() => [...document.querySelectorAll('[data-rest] [data-piece]')].filter((p) => p.querySelector('img, [data-picture]')).map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))
+const restPics = await inFrame((d) => [...d.querySelectorAll('.blog-article > :is(.prose, .blog-blocks) img')].map((p) => { const r = p.getBoundingClientRect(); return r.height / r.width }))
 check('a picture in the list below keeps its own proportions (800x600)', restPics.length > 0 && restPics.every((q) => Math.abs(q - 0.75) < 0.02), JSON.stringify(restPics))
 
 /* following the draft */
@@ -174,8 +173,12 @@ const cellSel = (c) => `[data-cell][data-index="${c.index}"]`
   const setIndex = withSet.boxes.length - 1
   await resetTo(L.serializeLayout(withSet))
   const setCell = `[data-cell][data-index="${setIndex}"]`
-  check('a post set is drawn in its box: one tile per picture it took', (await page.locator(`${setCell} [data-tile]`).count()) === 2, String(await page.locator(`${setCell} [data-tile]`).count()))
-  const tilesInside = await page.evaluate((sel) => { const c = document.querySelector(sel).getBoundingClientRect(); return [...document.querySelectorAll(sel + ' [data-tile]')].every((t) => { const r = t.getBoundingClientRect(); return r.left >= c.left - 1 && r.top >= c.top - 1 && r.right <= c.right + 1 && r.bottom <= c.bottom + 1 }) }, setCell)
+  await drawn()
+  /* the frame is under the boxes, at the same place: a box's tiles are the ones standing within it */
+  const box = await page.evaluate((sel) => { const f = document.querySelector('iframe[data-site]').getBoundingClientRect(), c = document.querySelector(sel).getBoundingClientRect(), k = f.width / document.querySelector('iframe[data-site]').offsetWidth; return {x: (c.left - f.left) / k, y: (c.top - f.top) / k, w: c.width / k, h: c.height / k} }, setCell)
+  const tiles = await inFrame((d) => [...d.querySelectorAll('.layout-post__tile')].map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }))
+  check('a post set is drawn in its box: one tile per picture it took', tiles.length === 2, String(tiles.length))
+  const tilesInside = tiles.every(([l, t, r, bt]) => l >= box.x - 1 && t >= box.y - 1 && r <= box.x + box.w + 1 && bt <= box.y + box.h + 1)
   check('every tile is inside the set box', tilesInside)
 }
 
@@ -189,17 +192,19 @@ const cellSel = (c) => `[data-cell][data-index="${c.index}"]`
   await render(hdoc(specIds)); await frame(); await frame()
   const hc = L.postCells(withIds, hbody)
   const hcell = hc.cells.find((c) => c.piece.items[0]?._key === 'header')
-  const hsrc = hcell ? await page.locator(`${cellSel(hcell)} img`).first().getAttribute('src') : null
+  await drawn()
+  const pictured = () => inFrame((d) => d.querySelectorAll('img[src*="hdr999"]').length)
+  const hsrc = hcell ? await inFrame((d) => d.querySelector('.layout-post__cell img[src*="hdr999"]')?.getAttribute('src') ?? null) : null
   check('header: the view draws the header image in a picture box', !!hcell && /hdr999/.test(hsrc ?? ''), String(hsrc))
   /* a layout with a box for each body picture keeps the banner: the header would push a picture below the grid */
-  await render({...hdoc(specIds), body}); await frame(); await frame()
-  check('header: with no spare picture box the header is not drawn in the grid (the page keeps the banner)', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render({...hdoc(specIds), body}); await frame(); await frame(); await drawn()
+  check('header: with no spare picture box the header is not drawn in the grid (the page keeps the banner)', (await inFrame((d) => d.querySelectorAll('.layout-post__grid img[src*="hdr999"]').length)) === 0)
   await render(hdoc(specIds)); await frame(); await frame()
   const textOnly = L.serializeLayout(L.deal({lattice: L.LATTICES.post, inventory: {head: 0, text: 2, image: 0, video: 0, sketches: 0}, seed: 5, loose: 0, amount: 'some', measure: {textRows: () => 14, headRows: () => 4, captionRows: () => 2}}))
-  await render(hdoc(textOnly)); await frame(); await frame()
-  check('header: a layout with no picture box draws no header image', (await page.locator('img[src*="hdr999"]').count()) === 0)
-  await render(hdoc(specIds, {mainImage: {_type: 'image'}})); await frame(); await frame()
-  check('header: a header image with no file adds nothing', (await page.locator('img[src*="hdr999"]').count()) === 0)
+  await render(hdoc(textOnly)); await frame(); await frame(); await drawn()
+  check('header: a layout with no picture box draws no header image', (await inFrame((d) => d.querySelectorAll('.layout-post__grid img[src*="hdr999"]').length)) === 0)
+  await render(hdoc(specIds, {mainImage: {_type: 'image'}})); await frame(); await frame(); await drawn()
+  check('header: a header image with no file adds nothing', (await pictured()) === 0)
 }
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300))
 

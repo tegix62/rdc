@@ -63,7 +63,7 @@ const postLayout = parsePostLayout(post.layoutSpec);
   ) : runs.map((run) =>
     run.kind === 'prose' ? ([
       edit && <Fragment set:html={proseMark(run.items)} />,
-      <div class="prose" set:html={renderPortableText(run.items)} />,
+      <div class="prose" set:html={renderPortableText(run.items, edit)} />,
     ]) : (
       <div class="blog-blocks">
         <Sections sections={run.items} where={where} edit={edit} />

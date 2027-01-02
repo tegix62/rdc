@@ -48,7 +48,9 @@ const page = await browser.newPage({viewport: {width: 1440, height: 4600}})
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
-await page.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+/* a stand-in the size its name says: a picture in a post's words is drawn at its file's own size */
+const stubPicture = (r) => { const [, w = 8, h = 8] = /-(\d+)x(\d+)\./.exec(r.request().url()) ?? []; return r.fulfill({status: 200, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8fa5e6"/></svg>`}) }
+await page.route(/cdn\.sanity\.io/, stubPicture)
 /* an address with https, as the Studio has: the site's drawing needs it */
 const blank = (pg, html) => pg.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: html})).then(() => pg.goto('https://tool.test/'))
 await blank(page, '<body style="margin:0"><div id=app style="height:4600px"></div>')
@@ -951,7 +953,7 @@ let latFile, specFile
   {
     await page.mouse.click(10, 500); await settle(100)
     const cells = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-grid] > [data-cell]')].map((e) => { const r = e.getBoundingClientRect(), t = new DOMMatrix(getComputedStyle(e).transform); return [e.dataset.piece, {x: e.offsetLeft, y: e.offsetTop, w: Math.round(r.width), h: Math.round(r.height), lx: t.m41, ly: t.m42, words: e.textContent.slice(0, 40)}] })))
-    const pic = page.locator('[data-grid] > [data-cell]').filter({has: page.locator('img')}).first()
+    const pic = page.locator('[data-grid] > [data-cell]').and(page.locator('[data-kind="picture"]')).first()
     await pic.scrollIntoViewIfNeeded(); await settle(150)
     const key = await pic.getAttribute('data-piece'), before = S.parseLayout((await pdr()).layoutSpec), body0 = JSON.stringify((await pdr()).body), t3 = await tx(), c0 = await cells()
     const a = await box(pic), sx = a.x + Math.min(a.width / 2, 60), sy = a.y + Math.min(a.height / 2, 40)
@@ -1116,7 +1118,7 @@ let latFile, specFile
     const at = (k) => page.locator(`[data-cell] p[data-key="${k}"]`)
     const tops = () => page.evaluate(() => [...document.querySelectorAll('[data-cell] [data-prose] p')].map((p) => Math.round(p.getBoundingClientRect().top)))
     const still = await tops()
-    check('post: bold and links look it when not typed in', (await at('w1').evaluate((p) => [...p.querySelectorAll('span')].map((e) => getComputedStyle(e).fontWeight + getComputedStyle(e).textDecorationLine).join())) === '700none,400underline')
+    check('post: bold and links look it when not typed in', (await page.evaluate(() => { const d = document.querySelector('iframe[data-site]').contentDocument, p = [...d.querySelectorAll('.blog-article .prose p')].find((x) => x.querySelector('strong, a')); return p ? [...p.querySelectorAll('strong, a')].map((e) => d.defaultView.getComputedStyle(e).fontWeight + d.defaultView.getComputedStyle(e).textDecorationLine).join() : '' })) === '700none,400underline')
     await at('w1').click(); await settle(100)
     check('post: nothing jumps when typing starts', JSON.stringify(await tops()) === JSON.stringify(still), JSON.stringify([still, await tops()]))
     await page.keyboard.press(END); await page.keyboard.type('!'); await page.keyboard.press('Escape'); await settle(200)
@@ -1372,7 +1374,7 @@ async function mount({name, ...size}, docs, assets = []) {
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`${name}: ${e}`))
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${name}: ${m.text()}`) })
-  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+  await p.route(/cdn\.sanity\.io/, stubPicture)
   await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${size.viewport.height}px"></div>`}))
   await p.goto('https://tool.test/')
   await p.evaluate(([d, a]) => { window.__docs = d; window.__assets = a; window.__route = {} }, [docs, assets])
@@ -1469,7 +1471,7 @@ for (const size of SIZES) for (const [id, piece] of [['cs1', '[data-item]'], ['b
   const t = await mount(size, someDocs()), {p, name} = t
   await t.openPage(id)
   /* Pages draws a case study's pictures in the site's frame; its own piece there holds no picture */
-  const it = id === 'cs1' ? p.locator('[data-item][data-kind="image"], [data-item][data-kind="pictures"]').first() : p.locator(piece).filter({has: p.locator('img')}).first()
+  const it = id === 'cs1' ? p.locator('[data-item][data-kind="image"], [data-item][data-kind="pictures"]').first() : p.locator(piece).and(p.locator('[data-kind="picture"]')).first()
   if (t.phone) { await it.tap(); await t.wait(200) }
   const b = await it.boundingBox(), x = b.x + b.width / 2, at = () => p.evaluate(() => document.querySelector('[data-canvas]').scrollTop)
   await p.mouse.move(x, Math.max(b.y + 30, 90)); await p.mouse.down(); if (t.phone) await p.waitForTimeout(400)
@@ -1824,7 +1826,7 @@ for (const size of SIZES) {
   /* a post: Change image, and a new Image box */
   await t.openPage('bp1')
   const body = () => p.evaluate(() => (window.__docs['drafts.bp1'] ?? window.__docs.bp1).body)
-  const cell = t.phone ? '[data-phone-post] [data-cell]:has(img)' : '[data-grid] [data-cell]:has(img)'
+  const cell = t.phone ? '[data-phone-post] [data-cell][data-kind="picture"]' : '[data-grid] [data-cell][data-kind="picture"]'
   await t.tap(cell)
   n = await t.tx()
   await t.tap('[data-change-image]')
@@ -1864,9 +1866,9 @@ for (const size of SIZES) {
       else { const b = await p.locator('[data-row]').last().boundingBox(); await p.mouse.move(b.x + 200, b.y + b.height + 60); await t.wait(); await p.mouse.click(b.x + 200, b.y + b.height + 60); await t.wait() }
       await t.tap(`[data-choose="${kind}"]`); await t.wait(250)
     }
-    /* the button and the player as drawn: by the site on a page, by the tool on a post */
-    const button = f === 'body' ? p.locator('[data-button-face]') : site(p).locator('.work-section--button .button')
-    const players = f === 'body' ? p.locator('[data-embed] iframe') : site(p).locator('.work-section--embed iframe')
+    /* the button and the player as the site draws them (with no link yet it draws none, and the tool's face stands for it) */
+    const button = site(p).locator('.work-section--button .button')
+    const players = site(p).locator(f === 'body' ? '.blog-article .embed iframe' : '.work-section--embed iframe')
     let n = await t.tx()
     await place('button')
     check(`${what} a new Button shows its words, link and look, the cursor in the words; one patch`, (await t.tx()) === n + 1 && (await field('label').count()) === 1 && (await field('link').count()) === 1 && (await p.locator('[data-look]').count()) === 2 && (await p.evaluate(() => document.activeElement?.dataset.field)) === 'label')
@@ -2180,7 +2182,7 @@ for (const size of SIZES) {
   const phone = await ctx.newPage()
   phone.on('pageerror', (e) => errors.push(String(e)))
   phone.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
-  await phone.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+  await phone.route(/cdn\.sanity\.io/, stubPicture)
   await blank(phone, '<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:844px"></div>')
   await phone.evaluate((s) => { window.__docs = {cs1: {_id: 'cs1', _type: 'caseStudy', pageType: 'Case Study', title: 'Chateau Seven', slug: {current: 'chateau-seven'}, sections: s}}; window.__route = {} }, sectionsFixture())
   await phone.evaluate(() => { window.__docs.pg1 = {_id: 'pg1', _type: 'page', title: 'About', slug: {current: 'about'}, sections: []} })
@@ -2353,7 +2355,7 @@ for (const size of SIZES) {
   await phone.evaluate(() => { window.__route = {docId: 'bp1'}; window.__rerender() }); await psettle(500)
   const pt0 = await ptx()
   check('phone: a post is its boxes stacked, as a phone sees them, nothing written', (await phone.locator('[data-phone-post] [data-cell]').count()) >= 4 && (await ptx()) === pt0)
-  await phone.locator('[data-phone-post] [data-cell]:has(img)').first().tap(); await psettle(100)
+  await phone.locator('[data-phone-post] [data-cell][data-kind="picture"]').first().tap(); await psettle(100)
   check('phone: on a post a tap picks and the actions take the row', (await phone.locator('[data-phone-post] [data-pick]').count()) === 1 && (await phone.locator('[data-picked-actions] [data-bar-remove]').count()) === 1)
   await phone.locator('[data-picked-actions] [data-bar-remove]').tap(); await psettle(200)
   check('phone: Remove on a post is one patch', (await ptx()) === pt0 + 1)
@@ -2364,7 +2366,7 @@ for (const size of SIZES) {
   const post = () => phone.evaluate(() => window.__docs['drafts.bp3'] ?? window.__docs.bp3)
   const order = async () => (await post()).body.map((b) => b._key).join()
   const cellOf = (key) => phone.locator(`[data-phone-post] [data-cell]:has(p[data-key="${key}"])`)
-  const pic = (n) => phone.locator('[data-phone-post] [data-cell]:has(img)').nth(n)
+  const pic = (n) => phone.locator('[data-phone-post] [data-cell][data-kind="picture"]').nth(n)
   const lineUp = async () => phone.evaluate(() => [...document.querySelectorAll('[data-phone-post] [data-cell]')].map((e) => e.querySelector('p[data-key]')?.dataset.key ?? 'pic').join())
   let k0 = await ptx()
   await phone.locator('[data-view="computer"]').tap(); await psettle(200)

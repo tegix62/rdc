@@ -62,6 +62,13 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
   eq(`${size}: the pages name the deck, and no update`, [/Northwind Agency/.test(text), /Update \d/.test(text), /Selected work/.test(text)], [true, false, true])
   eq(`${size}: no top line on the pages`, await drawn.locator('.strip:visible, .pbar:visible').count(), 0)
 
+  const fit = () => drawn.locator('.pc img').first().evaluate((i) => getComputedStyle(i).objectFit)
+  if (!phone) {
+    eq('a deck keeps its pictures whole to begin with', [await page.locator('[data-crop] input').isChecked(), await fit()], [false, 'contain'])
+    await page.locator('[data-crop] input').click()
+    await drawn.locator('.pc.crop img').first().waitFor()
+    eq('Crop to fill: they cover their places', await fit(), 'cover')
+  }
   await page.locator('[data-manage]').click()
   const manage = page.locator('[data-deck-manage]')
   eq(`${size}: Manage is its name and closing it`, await manage.getByRole('button').allInnerTexts(), ['Close deck'])

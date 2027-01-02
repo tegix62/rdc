@@ -185,7 +185,7 @@ function scopeHtml(ctx: Ctx, hc: string) {
   return `<section class="scope"><h3 class="${hc}">${L(ctx, 'whatsIncluded')}</h3>${cell('youGet', s.deliverables)}${cell('rounds', s.revisions)}${cell('sketchesVsFinals', s.processLine)}</section>`;
 }
 
-/** A sketch, board block or project in its 1px box: always contained, never cropped. */
+/** A sketch, board block or project in its 1px box: contained, and cropped only where a deck's Media asks to crop to fill. */
 function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string, cap = '') {
   const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
@@ -194,6 +194,7 @@ function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string, cap = '') {
   const name = t.bare && !picked ? cap.replace(/^ · /, '') : esc(t.label) + cap;
   const b = name ? `<b>${name}</b>` : '';
   if (t.bare) cls = `bare ${cls}`;
+  if (t.crop) cls = `crop ${cls}`;
   if (t.source === 'project') return `<a class="${cls}" href="${esc(t.href)}" style="${style}">${inner}${b}</a>`;
   return `<button class="${cls}${picked ? ' pick' : ''}" data-tile="${esc(t.key)}" style="${style}" aria-label="${word} ${esc(t.label)}${picked ? `, ${L(ctx, 'picked')}` : ''}">${inner}${b}</button>`;
 }

@@ -61,6 +61,7 @@ export const COPY = {
     emptyNotShown: 'Empty, not shown',
     canPick: 'Client can pick',
     numbers: 'Numbers',
+    crop: 'Crop to fill',
     fromSite: 'From your site',
     addPicked: 'Add {n}',
     watermark: 'Watermark',

@@ -114,9 +114,8 @@ function PagesTool() {
   const isPost = doc?._type === 'blogPost'
   /* Home and Blog are rows, one under the next: there is nothing to shuffle */
   const home = rowsOnly(doc)
-  /* how the site wraps this page's blocks: it draws them here too. Home is still drawn by the tool. */
-  /* Home and posts are still drawn by the tool, and so is the Blog page: it is mostly the list of posts */
-  const wrap = doc && !isHome(doc) && doc._type !== 'blogPost' && doc.slug?.current !== 'blog' ? siteWrap(doc, mainHeadingKey(doc, sections)) : undefined
+  /* how the site wraps this page's blocks: it draws them here too (a post in PostCanvas). Home is still drawn by the tool. */
+  const wrap = doc && !isHome(doc) && doc._type !== 'blogPost' ? siteWrap(doc, mainHeadingKey(doc, sections)) : undefined
   const postCtl = useRef<PostCtl | null>(null)
   const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
   const [picks, setPicks] = useState<Pick[]>([])

@@ -98,6 +98,7 @@ for (const size of SIZES) for (const page of PAGES) {
     try { await r.fulfill({status: 200, contentType: TYPES[path.extname(file)] ?? 'application/octet-stream', body: await readFile(file)}) } catch { await r.fulfill({status: 404, body: ''}) }
   })
   await site.goto(`https://site.test${page.at}`)
+  await site.addStyleTag({content: '.card,.blog-article .prose{animation:none!important}'}) /* words fade up as they are scrolled to: compared where they come to rest */
   await site.evaluate(async () => { for (const i of document.images) i.loading = 'eager'; await document.fonts.ready })
   await settle(site)
   const built = await site.evaluate(`(${boxes})(document, ${!!page.post})`)

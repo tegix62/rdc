@@ -29,14 +29,14 @@ const SAFETY = 1 // px: words are measured as drawn, so only rounding is left; t
 
 function textNodes(p: HTMLElement): Text[] {
   const out: Text[] = []
-  const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+  const walk = p.ownerDocument.createTreeWalker(p, NodeFilter.SHOW_TEXT)
   for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n as Text)
   return out
 }
 
 /* Width of one glyph in the paragraph's font, drawn off to the side and removed. */
 function glyphWidth(p: HTMLElement, text: string): number {
-  const s = document.createElement('span')
+  const s = p.ownerDocument.createElement('span')
   s.textContent = text
   s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'
   p.appendChild(s)
@@ -76,7 +76,7 @@ export function restoreParagraph(p: HTMLElement): void {
 
 /* Lines as drawn: runs of client rects that overlap vertically. */
 function drawnLines(p: HTMLElement): {count: number; right: number} {
-  const r = document.createRange()
+  const r = p.ownerDocument.createRange()
   r.selectNodeContents(p)
   const rects = [...r.getClientRects()].filter((x) => x.width > 0.5).sort((a, b) => a.top - b.top)
   let count = 0
@@ -112,7 +112,7 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
     const owner: number[] = []
     const offset: number[] = []
     nodes.forEach((t, i) => { for (let k = 0; k < t.data.length; k++) { owner.push(i); offset.push(k) } })
-    const range = document.createRange()
+    const range = p.ownerDocument.createRange()
     const measureRange = (s: number, e: number) => {
       let w = 0
       for (let a = s; a < e; ) {

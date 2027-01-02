@@ -910,6 +910,21 @@ main {
     line-height: var(--lh-tight);
   }
 
+  /* one that opens a box keeps its space too: what visitors get (the built CSS's :-webkit-any outweighs the
+     :first-child rule above), said here so Pages, which reads this file unbuilt, draws the same */
+  .blog-article .layout-post__grid .prose > :is(h2, h3, h4):first-child {
+    margin-top: var(--space-6);
+  }
+
+  /* and the words that close a box keep the space under them, for the same reason */
+  .blog-article .layout-post__grid .prose > :is(p, ul, ol, blockquote):last-child {
+    margin-bottom: calc(var(--prose-leading) * 1.45em);
+  }
+
+  .blog-article .layout-post__grid .prose > :is(h2, h3, h4):last-child {
+    margin-bottom: var(--space-1);
+  }
+
   .blog-article .layout-post__grid .prose > p:first-child {
     line-height: var(--lh-prose);
   }

@@ -52,7 +52,6 @@ import {PickButtons, PieceFields, rowButtons, underPiece} from './PickedPiece'
 import {FormFace} from './FormFace'
 import {HomeFace} from './HomeFace'
 import {isOwnBlock, POST_LIST} from '../../../src/lib/homeBlocks'
-import {PostsFace} from './PostsFace'
 import {Clip, useClips} from './Clip'
 import {SiteFrame} from './site/SiteFrame'
 import type {Box, Measured, Sizes, Wrap} from './site/frame'
@@ -659,7 +658,6 @@ export function PageCanvas({sections: saved, grid, gridOn, projectId, dataset, z
     }
     if (sec?._type === 'buttonSection' || sec?._type === 'embed') return <BlockFace item={sec} />
     if (sec?._type === 'contactFormSection') return <FormFace onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))} />
-    if (sec?._type === POST_LIST) return <PostsFace width={it.w} phone={phoneView} src={(ref) => cdnSrc(ref, projectId, dataset, 400)} onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))} />
     if (isOwnBlock(sec?._type)) return <HomeFace item={sec} phone={phoneView} width={it.w} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} typing={line?.rowKey === r.key ? line!.name : null}
       onTall={(h) => setTall((t) => (h > 0 && t[r.key] !== h ? {...t, [r.key]: h} : t))}
       onWords={(name, text) => { setLine((l) => (l?.rowKey === r.key && l.name === name ? null : l)); if (text !== null) api?.onSetHome?.(r.key, name, text) }} />

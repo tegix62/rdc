@@ -1,28 +1,25 @@
 /*
-  PAGES: a blog post on the canvas. The post's real words and pictures on its layout, placed by the same function the
-  site uses (postCells in src/lib/layout/postFlow.ts) and drawn on the page at the width a case study has, with the grid
-  behind it. A post with no layout is drawn as the site draws it, one running column (stackLayout); looking writes
-  nothing. Moved here from the Layout view in Structure, which this tool replaces.
+  PAGES: a blog post on the canvas. The post is drawn by the site's own post drawing (PostArticle.astro, in SiteFrame),
+  in one running column or on its layout, as visitors get it; over it lies what is picked, typed in and dragged, placed
+  where the site's drawing put each piece. Looking writes nothing.
 
   Pick: click a box, shift-click for more. Shuffle lays the post out again in reading order (readingLayout.ts): only
   the picked boxes get a new place, or every box when none is picked. A grid keeps the layout and moves each box to
   that grid's nearest columns. Drag a box from anywhere on it to move it (Steps, feel.ts, moved by the same code as a page's
   pieces: builder/loose.ts), an edge or corner to resize it (src/lib/layout/edit.ts). Every change is one patch to the
   draft's layoutSpec, made through `write`, so Undo takes it back in one step. Words are typed in place (TypeWords.tsx).
+  A post with no layout is one column; the first hand move or resize puts it on the grid.
 */
-import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
-import type {CSSProperties, MutableRefObject} from 'react'
+import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import type {CSSProperties, MutableRefObject, ReactNode} from 'react'
 import {useClient} from 'sanity'
-import {fitPostBaselines} from '../../../src/lib/layout/postBaseline'
-import {setSpots, gridSpots} from '../../../src/lib/layout/postSet'
-import {LAYOUT_PX, LAYOUT_TEXT_PX, hasWords, inReadingOrder, parsePostLayout, pictureFit, postCells, withHeader} from '../../../src/lib/layout/postFlow'
+import {LAYOUT_PX, hasWords, inReadingOrder, parsePostLayout, postCells, withHeader} from '../../../src/lib/layout/postFlow'
 import type {Cell, Piece} from '../../../src/lib/layout/postFlow'
 import {resizeBox, resizeCorner} from '../../../src/lib/layout/edit'
 import type {Corner, Edge} from '../../../src/lib/layout/edit'
 import {serializeLayout} from '../../../src/lib/layout/spec'
-import {refShape, refSize} from '../../../src/lib/assetSize'
 import type {Layout} from '../../../src/lib/layout/types'
-import {GREY, INK, typeStyles} from '../../../src/lib/layout/render'
+import {INK, typeStyles} from '../../../src/lib/layout/render'
 import {LATTICES} from '../../../src/lib/layout/lattices'
 import {postInventory} from '../../../src/lib/layout/postInventory'
 import {blankLayout, stackLayout} from '../../../src/lib/layout/pageBody'
@@ -31,8 +28,9 @@ import {readingLayout} from '../../../src/lib/layout/readingLayout'
 import {embedWidth, parseEmbed} from '../../../src/lib/embed'
 import {RowWordsTyping} from './RowWords'
 import type {RowTyping} from './RowWords'
-import {captionWords, itemAspect, itemKind, plainText} from '../../../src/lib/builder/rows'
-import {aspectNumber, cellAspect, hasSlots} from '../../../src/lib/slotShape'
+import {SiteFrame} from './site/SiteFrame'
+import type {Box, Measured, Para, PostSizes, Sizes} from './site/frame'
+import {captionWords, itemKind, plainText} from '../../../src/lib/builder/rows'
 import {layoutLattice} from '../../lib/layoutsModel'
 import {measureFromDom} from '../../lib/measureDom'
 import {addBoxAt, bakeView, deleteBox, ensureIds, pinItem, unpinItem} from '../../lib/postLayoutOps'
@@ -49,49 +47,23 @@ import {cdnSrc, Pictures, sendFile} from './Pictures'
 import {carry} from './carry'
 import {type Press, TAP_PX, touchScreen} from './hold'
 import {dashed, Plus, PlusButton} from './Plus'
-import {Clip, useClips} from './Clip'
 import {BlockFace, hasFields, videoInRow} from './BlockFace'
 import {PickButtons, PieceFields, rowButtons, underPiece} from './PickedPiece'
 import {newPicture, setHeading, setImage, setItemField, setRow as setRowField} from '../../../src/lib/builder/edit'
 import {DealsStrip, useDeals} from './DealsStrip'
 import {pageSize} from './PageCanvas'
+import {BESIDE_W} from './PhoneChrome'
 import {useDeleteKey} from './useDeleteKey'
 import type {GridId} from './gridLines'
-import {FEEL_CSS, give, lean, step, useSlide} from './feel'
+import {FEEL_CSS, give, lean, step} from './feel'
 import type {Hold, Spot} from './feel'
 import {makeRoom, moveLoose} from '../../../src/lib/builder/loose'
 import {keyOf, drawnAt, tied, topsOf} from '../../../src/lib/builder/postMove'
 import {TypeWords, caretLine} from './TypeWords'
-import {DrawnWords} from './DrawnWords'
-import {canType, isHead, putWords} from '../../../src/lib/builder/words'
+import {canType, putWords} from '../../../src/lib/builder/words'
 import {LATTICE_OF, columnLines} from './gridLines'
 import {insertInPost, layoutForOrder, moveInPost, removeFromPost} from '../../../src/lib/layout/postOrder'
 import {COLOR, NAVY, FAINT, GUIDE} from '../look'
-
-const GREY_FILL = COLOR.gray
-
-/* Typing in a box of words (TypeWords, as on every page): the canvas provides it; a box drawn without it only shows. */
-interface EditApi {
-  editing: string | null             // a paragraph of the box being typed in: the one with the cursor
-  setEditing: (key: string | null) => void
-  commit: (was: any[], next: any[]) => void
-  /* a picture row's heading and its pictures' captions */
-  row: RowTyping | null
-  typeRow: ((e: React.MouseEvent | null, row: string, item: string | null) => void) | null
-  stopRow: () => void
-  setRow: (row: string, item: string | null, value: any) => void
-}
-const EditContext = createContext<EditApi | null>(null)
-
-/* The page's faces (src/styles/parts/01-base.css): Gothic A1 for reading, Inter Tight for headings; loaded in sanity.config.ts */
-const BODY_FACE = "'Gothic A1', sans-serif"
-const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
-
-const css = (s: string): CSSProperties =>
-  Object.fromEntries(s.split(';').filter(Boolean).map((d) => {
-    const [k, v] = d.split(':')
-    return [k.trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase()), v.trim()]
-  }))
 
 type Mode = 'move' | Edge | Corner
 type Laid = Spot & {lay: Layout}
@@ -119,127 +91,106 @@ const fat = (style: CSSProperties): CSSProperties => {
   return out
 }
 
-const boxLabel: CSSProperties = {border: `1px solid ${INK}`, font: '12px/18px sans-serif', color: INK, padding: '2px 6px', boxSizing: 'border-box', height: '100%'}
+/* Words in a box: the site draws them; over each paragraph is a place to press, and typing takes their place. */
+const BODY_FACE = "'Gothic A1', sans-serif"
+const HEADING_FACE = "'Inter Tight Variable', 'Inter Tight', sans-serif"
 
-/*
-  The page's baseline (03-blog.css, THE BASELINE), with the same numbers: --b is half a lattice unit; a line is 3
-  baselines, a paragraph's space 4, a heading 6 above and none below; the first line is moved to land on a baseline,
-  using where the fonts' baselines fall in their lines as measured at run time (--base-body, --base-head; see
-  lib/layout/postBaseline.ts), or the large-size fractions until then.
-*/
-const PROSE: CSSProperties = {overflowWrap: 'break-word', position: 'relative', maxWidth: '62ch', lineHeight: 'calc(3 * var(--b))', top: 'calc(round(nearest, var(--bb), var(--b)) - var(--bb))', ['--bb' as any]: 'var(--base-body, calc(1.5 * var(--b) + 0.3em))'}
-const HEAD_LINE: CSSProperties = {fontSize: 'inherit', lineHeight: 'calc(3 * var(--b))', fontWeight: 700, fontFamily: HEADING_FACE}
+interface Over {
+  site: PostSizes
+  blocks: Map<string, Measured>
+  /** the box this stands in, on the page */ at: Box
+  editing: string | null
+  setEditing: (key: string | null) => void
+  onType: (was: any[], next: any[]) => void
+  commit: (was: any[], next: any[]) => void
+  rowTyping: RowTyping | null
+  typeRow: ((e: React.MouseEvent | null, row: string, item: string | null) => void) | null
+  stopRow: () => void
+  setRow: (row: string, item: string | null, value: any) => void
+  /** a file or a picture that is not there yet */ quiet: boolean
+}
+const spot = (at: Box, b: Box, more?: CSSProperties): CSSProperties => ({position: 'absolute', margin: 0, left: b.x - at.x, top: b.y - at.y, width: b.w, height: b.h, ...more})
+const unseen: CSSProperties = {overflow: 'hidden', color: 'transparent'}
 
-
-/* the same places for the words while they are typed, where the browser owns the paragraphs */
+/* Typed words, where the browser owns the paragraphs. What is here is for a paragraph just made (--b: a third of a line
+   of a post's words; --gap: between paragraphs); one the site has drawn stands where it drew it (`typedAt`). */
 const TYPE_CSS = `
-[data-prose] [data-typing]>*{margin:0 0 calc(4*var(--b));min-height:calc(3*var(--b));hyphens:auto}
-[data-prose] [data-typing]>[data-h]{margin:calc(6*var(--b)) 0 0;font-family:${HEADING_FACE};font-weight:700;position:relative;top:calc(var(--bb) - var(--base-head,calc(1.5*var(--b) + 0.36em)))}
+[data-prose] [data-typing]>*{margin:0 0 var(--gap);min-height:calc(3*var(--b));hyphens:auto}
+[data-prose] [data-typing]>[data-h]{margin:calc(6*var(--b)) 0 0;font-family:${HEADING_FACE};font-weight:700}
 [data-prose] [data-typing]>[data-h]:first-child{margin-top:0}
-[data-prose]>[data-list],[data-prose] [data-typing]>[data-list]{position:relative;padding-left:1.25em}
-[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{padding-left:calc(40px * var(--s))}
-[data-prose]>[data-list]::before,[data-prose] [data-typing]>[data-list]::before{content:'\\2022';position:absolute;top:0;right:calc(100% - 1.25em);padding-right:.5em}
-[data-prose]>*,[data-prose] [data-typing]>*{counter-reset:item}
-[data-prose]>[data-list=number],[data-prose] [data-typing]>[data-list=number]{counter-reset:none;counter-increment:item}
-[data-prose]>[data-list=number]::before,[data-prose] [data-typing]>[data-list=number]::before{content:counter(item) '.';right:calc(100% - 40px * var(--s))}
-[data-prose]>[data-q],[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:${COLOR.navyDark}}
+[data-prose] [data-typing]>[data-list]{position:relative;padding-left:1.25em}
+[data-prose] [data-typing]>[data-list=number]{padding-left:calc(40px * var(--s))}
+[data-prose] [data-typing]>[data-list]::before{content:'\\2022';position:absolute;top:0;right:calc(100% - 1.25em);padding-right:.5em}
+[data-prose] [data-typing]>*{counter-reset:item}
+[data-prose] [data-typing]>[data-list=number]{counter-reset:none;counter-increment:item}
+[data-prose] [data-typing]>[data-list=number]::before{content:counter(item) '.';right:calc(100% - 40px * var(--s))}
+[data-prose] [data-typing]>[data-q]{border-left:calc(3px * var(--s)) solid ${NAVY};padding:0 calc(24px * var(--s));font-style:italic;color:${COLOR.navyDark}}
 [data-prose] [data-typing]>[data-list=""]:has(+[data-list=""]),[data-prose] [data-typing]>[data-list=number]:has(+[data-list=number]),[data-prose] [data-typing]>:last-child{margin-bottom:0}
 `
 
+/* Each paragraph the site drew, as a rule for the one being typed: its place, size and line, and the room to the next. */
+function typedAt(keys: string[], paras: (Para | undefined)[], at: Box): string {
+  return keys.map((key, i) => {
+    const p = paras[i]
+    if (!p) return ''
+    const next = paras[i + 1]
+    /* a list's line is padded for its bullet, which the site hangs outside */
+    const hang = p.el.tagName === 'LI' ? 1.25 * p.size : 0
+    return `[data-prose] [data-typing]>[data-para="${key}"]{margin:${i ? 0 : p.y - at.y}px 0 ${next ? Math.max(0, next.y - p.y - p.h) : 0}px ${p.x - at.x - hang}px;width:${p.w + hang}px;font-size:${p.size}px;line-height:${p.line}px;min-height:${p.line}px}`
+  }).join('\n')
+}
+
 const allWords = (items: any[]) => items.every((i) => i?._type === 'block')
-function Words({items}: {items: any[]}) {
-  const edit = useContext(EditContext)
-  if (edit && edit.editing !== null && items.some((b) => b._key === edit.editing) && canType(items)) {
-    const body = items.map(({typing: _t, ...b}) => b)
-    return <div data-prose style={PROSE}><TypeWords key={`typing ${items[0]._key}`} body={body} at={edit.editing} onStop={() => edit.setEditing(null)} onDone={(next) => edit.commit(body, next)} /></div>
+function Words({items, over}: {items: any[]; over: Over}) {
+  const {site, at, editing} = over
+  const paras = items.map((b) => site.paras.get(b._key))
+  const first = paras.find(Boolean)
+  const laid = !!site.grid
+  const b = laid ? null : first && first.line / 3
+  const vars = {['--b' as any]: b ? `${b}px` : 'var(--grid-b)', ['--gap' as any]: laid || !first ? 'calc(4 * var(--b))' : `${first.after}px`}
+  if (editing !== null && items.some((x) => x._key === editing) && canType(items)) {
+    const body = items.map(({typing: _t, ...x}) => x)
+    return <div data-prose style={{...vars, position: 'relative', overflowWrap: 'break-word', fontFamily: BODY_FACE, color: first?.ink ?? INK, fontSize: first?.size, lineHeight: 'calc(3 * var(--b))', display: 'flow-root'}}><TypeWords key={`typing ${items[0]._key}`} body={body} at={editing} onType={(next) => over.onType(body, next)} onStop={() => over.setEditing(null)} onDone={(next) => over.commit(body, next)} /><style>{typedAt(body.map((x) => x._key), paras, at)}</style></div>
   }
   return (
-    <div data-prose style={PROSE}>
-      <DrawnWords body={items} keyed="key" look={(b, i) => (isHead(b)
-        ? {...HEAD_LINE, margin: `${i > 0 ? 'calc(6 * var(--b))' : '0'} 0 0`, position: 'relative', top: 'calc(var(--bb) - var(--base-head, calc(1.5 * var(--b) + 0.36em)))', textWrap: 'balance'} as CSSProperties
-        : {margin: i === items.length - 1 || (b.listItem && items[i + 1]?.listItem === b.listItem) ? 0 : '0 0 calc(4 * var(--b))', hyphens: 'auto', textWrap: 'pretty'} as CSSProperties /* as the page's .prose p */)}
-        empty={(_b, i) => (edit && i === 0 && !items.some(hasWords) ? <span style={{borderBottom: `1px solid ${INK}`}}>Type here</span> : '')} />
+    <div data-prose>
+      {items.map((x, i) => { const p = paras[i]; return p ? <p key={x._key} data-key={x._key} style={spot(at, p, unseen)}>{plainText([x])}</p> : null })}
+      {!over.quiet && !items.some(hasWords) && <span data-key={items[0]._key} style={{position: 'absolute', left: 0, top: 0, borderBottom: `1px solid ${INK}`, font: `16px/24px ${BODY_FACE}`, color: INK}}>Type here</span>}
     </div>
   )
 }
 
-function Picture({item, src, inline = false}: {item: any; src: string | null; inline?: boolean}) {
-  const whole = pictureFit(item) === 'whole'
-  const dims = refSize(item?.asset?._ref)
-  const wrap: CSSProperties = {position: 'relative', ...(inline ? {aspectRatio: dims ? `${dims.width} / ${dims.height}` : '4 / 3'} : {height: '100%'}), background: src ? undefined : GREY, border: whole ? `1px solid ${GREY}` : undefined, boxSizing: 'border-box'}
-  const fill: CSSProperties = {position: 'absolute', inset: whole ? 'calc(16px * var(--s))' : 0, width: '100%', height: '100%', objectFit: whole ? 'contain' : 'cover', display: 'block'}
-  if (whole) { fill.width = 'calc(100% - 2 * 16px * var(--s))'; fill.height = 'calc(100% - 2 * 16px * var(--s))' }
-  return <div style={wrap}>{src && <img src={src} alt="" style={fill} />}</div>
-}
-
-/* A sketches box's pictures at their own shapes, as the page draws them (setSpots), or the plain grid. */
-function SetTiles({piece, set, src}: {piece: Piece; set: NonNullable<Cell['set']>; src: (i: any) => string | null}) {
-  const ratio = (i: any) => refShape(i?.asset?._ref) ?? 1
-  const spots = setSpots(set.mode, piece.items.map(ratio), set.w, set.h)
-  const tile = (i: any, k: number, pos: CSSProperties) => (
-    <div key={k} data-tile style={{background: GREY, boxSizing: 'border-box', ...pos}}>
-      {src(i) && <img src={src(i)!} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />}
-    </div>
-  )
-  const where = spots?.pct ?? gridSpots(piece.items.length)
-  return <div data-set-tiles style={{position: 'relative', height: '100%'}}>{piece.items.map((i, k) => { const q = where.find((x) => x.i === k)!; return tile(i, k, {position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: `${q.w}%`, height: `${q.h}%`}) })}</div>
-}
-
-
-/* A page-builder block drawn in its box: a media row's pictures, the Mosaic's pictures, or an empty one asking for its first. */
-function Block({item, src}: {item: any; src: (i: any) => string | null}) {
-  useClips()
-  const edit = useContext(EditContext)
-  const typingHead = edit?.row?.row === item._key && edit!.row!.item === null
-  const frame: CSSProperties = {position: 'relative', height: '100%', boxSizing: 'border-box', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', justifyContent: 'center', background: GREY_FILL}
+/* A page-builder block in its box: the site draws it; on top, what is pressed in it and what stands for what is not there yet. */
+function Block({item, over}: {item: any; over: Over}) {
+  const {at, rowTyping} = over
+  const m = over.blocks.get(item._key)
+  const empty = (child: ReactNode) => <div data-block-empty style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLOR.gray}}>{child}</div>
   if (item._type === 'mediaRowSection') {
-    /* the row's pictures at the shapes the site gives them (pageRows): their own, or the row's one shape in equal slots */
     const parts: any[] = (Array.isArray(item.items) ? item.items : []).filter((x: any) => x && typeof x._type === 'string')
-    const fileOf = (x: any) => src(itemKind(x) === 'video' ? x.videoPoster : x.image)
-    if (parts.some((x) => fileOf(x) || itemKind(x) !== 'image')) {
-      const slot = hasSlots(item) ? aspectNumber(cellAspect(item, parts)) : null
-      /* as the site: the row's heading over it, each picture's caption under it */
-      const said: CSSProperties = {margin: 0, font: `400 calc(16px * var(--s))/1.5 'Gothic A1', sans-serif`, color: '#666666', overflowWrap: 'break-word'}
-      const press = (x: string | null) => edit?.typeRow && {onClick: (e: React.MouseEvent) => { e.stopPropagation(); edit.typeRow!(e, item._key, x) }}
-      return (<>
-        {(item.heading || typingHead) && <h2 data-row-heading {...(!typingHead && press(null))} style={{margin: '0 0 calc(24px * var(--s))', font: `700 calc(16px * var(--s))/1.2 ${HEADING_FACE}`, color: NAVY, cursor: edit?.typeRow ? 'text' : undefined}}>{typingHead ? <RowWordsTyping value={item.heading} onStop={edit!.stopRow} onDone={(next) => edit!.setRow(item._key, null, next)} /> : item.heading}</h2>}
-        <div data-block-pictures style={{display: 'flex', gap: 8, alignItems: 'flex-start'}}>
-          {parts.map((x, i) => {
-            const a = slot ?? itemAspect(x) ?? 1
-            const file = fileOf(x)
-            const shape: CSSProperties = {flex: `${a} 1 0`, minWidth: 0, aspectRatio: String(a), boxSizing: 'border-box'}
-            const typingCaption = edit?.row?.row === item._key && edit!.row!.item === x._key
-            const under = itemKind(x) === 'text' ? '' : captionWords(x.caption) || (typingCaption ? ' ' : '')
-            const flat: CSSProperties = under ? {width: '100%', aspectRatio: String(a), boxSizing: 'border-box'} : shape
-            const face = file ? <img key={x._key ?? i} data-row-item={x._key} src={file} alt="" style={{...flat, objectFit: item.rowLayout === 'fit' ? 'contain' : 'cover', display: 'block'}} />
-              : itemKind(x) === 'text' ? <div key={x._key ?? i} style={{...shape, aspectRatio: undefined}}>{plainText(x.body)}</div>
-              : <div key={x._key ?? i} data-row-item={x._key} style={{...flat, background: GREY_FILL, font: '12px/18px sans-serif', padding: x.videoSrc ? 0 : 8}}>{itemKind(x) === 'video' ? <Clip src={x.videoSrc}>Video</Clip> : ''}</div>
-            if (!under) return face
-            return (
-              <figure key={x._key ?? i} style={{margin: 0, flex: `${a} 1 0`, minWidth: 0}}>
-                {face}
-                <figcaption data-caption={x._key} {...(!typingCaption && press(x._key))} style={{marginTop: 'calc(8px * var(--s))', cursor: edit?.typeRow ? 'text' : undefined}}>{typingCaption ? <RowWordsTyping caption value={x.caption} look={said} onStop={edit!.stopRow} onDone={(next) => edit!.setRow(item._key, x._key, next)} /> : Array.isArray(x.caption) ? <DrawnWords body={x.caption.filter((b: any) => captionWords([b]))} look={() => said} /> : <p style={said}>{under}</p>}</figcaption>
-              </figure>
-            )
-          })}
-        </div>
-      </>)
-    }
-    return <div data-block-empty style={{...frame, alignItems: 'center', minHeight: 96}}><Plus /></div>
+    if (!parts.some((x) => x.image?.asset || itemKind(x) !== 'image')) return empty(<Plus />) // nothing to draw yet: a box to fill
+    const typingHead = !!rowTyping && rowTyping.row === item._key && rowTyping.item === null
+    const said: CSSProperties = {margin: 0, font: `400 16px/24px ${BODY_FACE}`, color: '#666666', overflowWrap: 'break-word'}
+    const press = (x: string | null) => over.typeRow && {onClick: (e: React.MouseEvent) => { e.stopPropagation(); over.typeRow!(e, item._key, x) }}
+    return (<>
+      {m?.head && <h2 data-row-heading {...(!typingHead && press(null))} style={spot(at, m.head, {font: `700 16px/19.2px ${HEADING_FACE}`, letterSpacing: '-0.02em', color: typingHead ? NAVY : 'transparent', cursor: over.typeRow ? 'text' : undefined, textWrap: 'balance', zIndex: 1})}>{typingHead ? <RowWordsTyping value={item.heading} onStop={over.stopRow} onDone={(next) => over.setRow(item._key, null, next)} /> : item.heading}</h2>}
+      {parts.map((x) => {
+        const box = m?.items.get(x._key)
+        if (!box) return null
+        const typingCaption = !!rowTyping && rowTyping.row === item._key && rowTyping.item === x._key
+        const text = itemKind(x) === 'text'
+        const there = text || !!(x.image?.asset || (itemKind(x) === 'video' && (x.videoPoster?.asset || x.videoSrc || x.url)))
+        return (<Fragment key={x._key}>
+          <div data-row-item={text ? undefined : x._key} style={spot(at, box, there ? undefined : {background: COLOR.gray, font: `12px/18px ${BODY_FACE}`, padding: 8, boxSizing: 'border-box'})}>{!there && itemKind(x) === 'video' ? 'Video' : null}</div>
+          {box.capAt !== undefined && <div data-caption={x._key} {...(!typingCaption && press(x._key))} style={spot(at, {x: box.x, y: box.capAt, w: box.w, h: Math.max(24, box.y + box.h + box.cap - box.capAt)}, {cursor: over.typeRow ? 'text' : undefined, ...(typingCaption ? {height: undefined} : unseen)})}>{typingCaption ? <RowWordsTyping caption value={x.caption} look={said} onStop={over.stopRow} onDone={(next) => over.setRow(item._key, x._key, next)} /> : <p style={said}>{captionWords(x.caption)}</p>}</div>}
+        </Fragment>)
+      })}
+    </>)
   }
-  if (hasFields(item._type)) return <BlockFace item={item} s="var(--s, 1)" />
-  if (item._type === 'gridSection') {
-    const tiles: any[] = (Array.isArray(item.tiles) ? item.tiles : []).filter((t: any) => src(t?.image))
-    return (
-      <div style={{...frame, justifyContent: 'flex-start', padding: 0}}>
-        {tiles.length > 0 && <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, width: '100%', height: '100%', overflow: 'hidden'}}>{tiles.map((t) => <img key={t._key} src={src(t.image)!} alt="" style={{height: '45%', minWidth: 0, flex: '1 1 20%', objectFit: 'cover'}} />)}</div>}
-        {!tiles.length && <div style={boxLabel}>Mosaic</div>}
-      </div>
-    )
-  }
-  return <div style={boxLabel}>{ADD_CHOICES.find((b) => b.type === item._type)?.label ?? 'Block'}</div>
+  /* what the site draws nothing for (a Button with no words, an Embed with no code) keeps a face to be picked by */
+  if (m && !m.nothing) return null
+  if (hasFields(item._type)) return <BlockFace item={item} />
+  return empty(ADD_CHOICES.find((b) => b.type === item._type)?.label ?? 'Block')
 }
-
 
 /* The one picture a box holds (an image in the text, or a media row of one, which is what Place here makes), if it holds one. */
 const NEW_ITEM = '+' // a row with nothing in it: the picture picked becomes its first
@@ -253,12 +204,20 @@ const pictureIn = (i: any): {key: string; item?: string; asset?: unknown} | null
   return only?._type === 'mediaImage' ? {key: i._key, item: only._key, asset: only.image?.asset} : null
 }
 
-export function Content({piece, opening, src, inline = false, set}: {piece: Piece; opening: boolean; src: (i: any) => string | null; inline?: boolean; set?: Cell['set']}) {
+function Content({piece, over}: {piece: Piece; over: Over}) {
   const first = piece.items[0]
-  if (piece.kind === 'set' && set) return <SetTiles piece={piece} set={set} src={src} />
-  if (first?._type === 'image') return <Picture item={first} src={src(first)} inline={inline} />
-  if (piece.items.every((i) => i?._type === 'block')) return <Words items={piece.items} />
-  return <Block item={first} src={src} />
+  /* a picture in the words, or a set of sketches: the site's drawing is all there is to see */
+  if (first?._type === 'image') return first.asset ? null : <div style={{position: 'absolute', inset: 0, background: COLOR.gray}} />
+  if (allWords(piece.items)) return <Words items={piece.items} over={over} />
+  return piece.kind === 'set' ? null : <Block item={first} over={over} />
+}
+
+/* The box round what the site drew for a piece: its box on the layout, else its words and pictures together. */
+function around(boxes: (Box | undefined)[]): Box | undefined {
+  const all = boxes.filter((b): b is Box => !!b)
+  if (!all.length) return undefined
+  const x = Math.min(...all.map((b) => b.x)), y = Math.min(...all.map((b) => b.y))
+  return {x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y}
 }
 
 export interface PostState {hasContent: boolean; picked: number}
@@ -301,15 +260,16 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
 
   const docId = String(doc._id ?? '').replace(/^drafts\./, '')
   const {scroller, area, asked, setAsked, fresh, setFresh, typingField, setTypingField, rowTyping, setRowTyping, lastTap, hold, carried} = useCanvas<{key: string; item?: string; poster?: boolean; video?: boolean}>(docId)
-  /* how wide the area is, and the page in it (the width a case study has) */
-  const full = pageSize(area.w).width
-  const [ratio, setRatio] = useState(0) // grid height / drawn width, measured
-  const sized = useRef<{model: unknown; area: unknown; out: boolean} | null>(null) // what `ratio` was last measured for
-  const dw = phone === 'phone' ? area.w : phone === 'wide' ? (zoomedIn ? 1200 : area.w) : zoomOut && ratio > 0 ? Math.max(240, Math.min(full, (area.h - 48) / ratio)) : full
+  /* The page as the site has it: at the width a case study has, a phone's, or a computer's seen on a phone */
+  const {width, viewport} = phone === 'phone' ? {width: area.w, viewport: {height: 844}} : phone === 'wide' ? {width: 1200, viewport: {height: 750}} : pageSize(area.w + (beside ? BESIDE_W : 0))
+  const [sizes, setSizes] = useState<Sizes | null>(null)
+  const site = sizes?.post
+  const pageH = Math.max(site ? site.end + 240 : 0, phone ? 0 : area.h - 24)
+  const scale = phone === 'phone' ? 1 : phone === 'wide' ? (zoomedIn ? 1 : Math.min(1, area.w / width)) : Math.min(1, beside ? (area.w - 48) / width : 1, zoomOut && pageH ? (area.h - 48) / pageH : 1)
   const out = zoomOut && !phone
 
   /* Which pictures have transparency, so the page crops and shows whole as the site does (pictureFit) */
-  const refs = useMemo(() => (Array.isArray(body) ? [...new Set(body.flatMap((i: any) => (i?._type === 'image' && typeof i.asset?._ref === 'string' ? [i.asset._ref as string] : [])))].sort() : []), [body])
+  const refs = useMemo(() => (Array.isArray(body) ? [...new Set([...body, doc.mainImage].flatMap((i: any) => (i?._type === 'image' && typeof i.asset?._ref === 'string' ? [i.asset._ref as string] : [])))].sort() : []), [body])
   const refKey = refs.join('|')
   const [alpha, setAlpha] = useState<Record<string, boolean>>({})
   useEffect(() => {
@@ -322,6 +282,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   }, [refKey, client])
 
   const [editing, setEditing] = useState<string | null>(null) // the paragraph being typed in
+  const [typed_, setTypedBody] = useState<any[] | null>(null) // the words so far, so the site makes room as they are typed
   const [fieldsAt, setFieldsAt] = useState<{x: number; y: number; width: number} | null>(null) // under a picked Button or Embed
   /* What is dragged or resized is the page itself: its real words and pictures on the layout so far. A drop stays until the
      document says the same, so nothing jumps back meanwhile. */
@@ -334,41 +295,21 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const withAlpha = Array.isArray(body) ? body.map((i: any) => (i?._type === 'image' ? {...i, hasAlpha: alpha[i.asset?._ref] === true} : editing && i?._key === editing ? {...i, typing: true} : i)) : body
     return postCells(held ?? layout, withAlpha)
   }, [layout, held, body, alpha, editing])
+  /* the post as the site is to draw it: with what is being typed, a heading or caption that has only just begun, and the
+     layout in the hand. With no layout saved it is the one column a visitor gets. */
+  const shown = useMemo(() => {
+    let all: any[] = typed_ ?? list
+    const t = rowTyping
+    if (t) all = all.map((b: any) => (b?._key !== t.row ? b : t.item === null ? {...b, heading: b.heading || 'x'}
+      : {...b, items: (b.items ?? []).map((i: any) => (i._key === t.item && !captionWords(i.caption) ? {...i, caption: 'x'} : i))}))
+    const withAlpha = all.map((i: any) => (i?._type === 'image' ? {...i, hasAlpha: alpha[i.asset?._ref] === true} : i))
+    return {...doc, body: withAlpha, layoutSpec: held ? serializeLayout(held) : spec, ...(doc.mainImage && {mainImage: {...doc.mainImage, hasAlpha: alpha[doc.mainImage.asset?._ref] === true}})}
+  }, [doc, typed_, rowTyping, alpha, held, spec])
   useEffect(() => { if (!live || !('dropped' in live)) return; const t = setTimeout(() => setLive(null), 3000); return () => clearTimeout(t) }, [live])
   /* a box keeps its place in the list while it is moved past others: the finger or the mouse is on it */
   const order = useRef<number[]>([])
   if (!moving) order.current = model?.cells.map((c) => c.index) ?? []
   const drawnCells = moving && model ? [...model.cells].sort((a, b) => order.current.indexOf(a.index) - order.current.indexOf(b.index)) : model?.cells
-  useSlide(scroller, model, `${doc._id.replace(/^drafts\./, '')} ${dw} ${phone ?? ''}`)
-  useLayoutEffect(() => {
-    const g = scroller.current?.querySelector('[data-grid]') as HTMLElement | null
-    if (!g) return
-    const r = g.getBoundingClientRect()
-    if (!(r.width > 0)) return
-    const q = r.height / r.width
-    /* Zoomed out, the size follows the ratio and, as lines round to a third of a pixel, the ratio follows the size: two
-       sizes could ask for each other for ever. So for one post in one window it only ever gets smaller. */
-    const same = sized.current
-    const settled = out && same?.model === model && same.area === area && same.out === out
-    if (settled ? q > ratio * 1.01 : Math.abs(q - ratio) > 0.01 * Math.max(q, 0.01)) setRatio(q)
-    sized.current = {model, area, out}
-  })
-
-  /* where the fonts' baselines fall in their lines, as the site measures it, at the size drawn */
-  const type = useRef<HTMLDivElement>(null)
-  const [fontsIn, setFontsIn] = useState(0)
-  useEffect(() => { let on = true; document.fonts?.ready.then(() => { if (on) setFontsIn((n) => n + 1) }); return () => { on = false } }, [])
-  useLayoutEffect(() => {
-    const wrap = type.current
-    const host = wrap?.querySelector<HTMLElement>('[data-prose]')
-    if (!wrap || !host) return
-    fitPostBaselines(wrap, host, (kind) => {
-      const e = document.createElement('p')
-      if (kind === 'head') Object.assign(e.style, {fontFamily: HEADING_FACE, fontWeight: '700', lineHeight: 'calc(3 * var(--b))'})
-      return e
-    })
-  }, [model, dw, fontsIn])
-
   /* ---- picks, deals, saving ---- */
   /* a pick is of the piece, not of its place in the list (the keys of what it held): Undo, a deal or a move leaves it on it */
   const [pickKeys, setPickKeys] = useState<string[][]>([])
@@ -569,8 +510,10 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = item === null ? setHeading(all, row, value ?? '') : setItemField(all, row, item, field, value)
     return next === all ? null : {body: next}
   })
-  const edit: EditApi = {editing, setEditing, commit: (was, next) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) },
-    row: rowTyping, typeRow: out || quiet ? null : typeRow, stopRow: () => setRowTyping(null), setRow}
+  const edit = {editing, setEditing: (key: string | null) => { if (key === null) setTypedBody(null); setEditing(key) },
+    onType: (was: any[], next: any[]) => setTypedBody(putWords(list, was, next)),
+    commit: (was: any[], next: any[]) => { typed.current = next; write({body: putWords(list, was, next)}, {body: list}) },
+    rowTyping, typeRow: out || quiet ? null : typeRow, stopRow: () => setRowTyping(null), setRow, quiet: out}
   /* the plus while words are typed: the typing ends, and what is chosen goes behind the paragraph the cursor was in */
   const plusInWords = () => {
     const box = scroller.current?.querySelector<HTMLElement>('[data-typing]')
@@ -679,6 +622,9 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   /* an empty picture shows the pictures at once */
   const askEmpty = (c: Cell) => { const at = pictureIn(c.piece.items[0]); if (at && !at.asset) setAsked(at) }
 
+  const gridW = site?.grid?.w ?? site?.frame.w ?? width
+  const baseline_ = (units: number) => Math.round((gridW * 3) / units / 2) / 3 // the site's --b (03-blog.css)
+
   /* ---- hand editing ---- */
   /* Steps, as on every page (feel.ts): a box is always at a place on the grid, leans toward the hand, and what it lands on
      makes room. An edge or a corner resizes it the same way, on the real page. */
@@ -694,8 +640,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const base = drawnAt(ensureIds(bakeView(held ?? layout)), model.cells)
     const id = base.boxes[index].id!
     const key = keyOf(cell)
-    const unit = dw / model.units
-    const line = (2 * Math.round((dw * 3) / model.units / 2)) / 3 // a unit down the page: two baselines (--b)
+    const unit = gridW / model.units
+    const line = 2 * baseline_(model.units) // a unit down the page: two baselines (--b)
     const tops = topsOf(model.cells, base)
     const laid = (lay: Layout): Laid => { const b = lay.boxes[index]; return {x: b.x * unit, y: tops(lay, id) * line, w: b.w * unit, pushed: lay.boxes.filter((o, i) => i !== index && o.y > base.boxes[i].y).map((o) => o.id!), lay} }
     const aim = (x: number, y: number) => laid({...moveLoose({...base, pins: {[key]: id}}, key, {x: x / unit, y: y / line}, {free, top: (l) => tops(l, id)}), pins: base.pins})
@@ -713,8 +659,8 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       return true
     }
     const place = () => {
-      const dx = now.x - from.x + sc.scrollLeft - from.left
-      const dy = now.y - from.y + sc.scrollTop - from.top
+      const dx = (now.x - from.x + sc.scrollLeft - from.left) / scale
+      const dy = (now.y - from.y + sc.scrollTop - from.top) / scale
       if (mode === 'move') {
         hold = step(hold, start, {dx, dy}, aim, 1, last)
         last = {dx, dy}
@@ -746,7 +692,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     if (!hand || !moving) return null
     if (hand.index === c.index) {
       const by = lean(hand.hold.now, hand.start, hand)
-      const line = Math.round((dw * 3) / (model?.units ?? 52) / 2)
+      const line = 3 * baseline_(model?.units ?? 52)
       return allWords(c.piece.items) ? {x: by.x, y: Math.round(by.y / line) * line} : by
     }
     return hand.hold.held?.ids.includes((held ?? layout)?.boxes[c.index]?.id ?? '') ? give(hand.hold.held, hand) : null
@@ -870,90 +816,123 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
     const next = {...at, x: Math.round(at.x)}
     if (JSON.stringify(next) !== JSON.stringify(fieldsAt)) setFieldsAt(next)
   })
-  const src = (i: any) => cdnSrc(i?.asset?._ref, projectId, dataset)
+  /* what the site drew for a piece: its box on the layout, else its words, pictures and blocks */
+  const keysIn = (p: Piece) => p.items.map((i: any) => String(i?._key))
+  const boxOfPiece = (p: Piece): Box | undefined => site && (site.cells.get(keysIn(p)[0]) ?? around(keysIn(p).map((k) => site.paras.get(k) ?? sizes!.blocks.get(k)?.box ?? (k === 'header' ? site.hero : undefined))))
+  const elsOf = (p: Piece): HTMLElement[] => {
+    if (!site) return []
+    const cell = site.cells.get(keysIn(p)[0])
+    return cell ? [cell.el] : keysIn(p).flatMap((k) => { const e = site.paras.get(k)?.el ?? site.blocks.get(k); return e ? [e] : [] })
+  }
+  /* the site's drawing goes with the piece in the hand, and stands aside where something is typed over it */
+  useLayoutEffect(() => {
+    if (!site) return
+    for (const c of model?.cells ?? []) {
+      const off = offOf(c), lifted = lift?.index === c.index
+      const typing = editing !== null && keysIn(c.piece).includes(editing) && canType(c.piece.items)
+      for (const e of elsOf(c.piece)) {
+        e.style.translate = off && (off.x || off.y) ? `${off.x}px ${off.y}px` : ''
+        e.style.transform = lifted ? `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})` : ''
+        e.style.transformOrigin = lifted ? lift.at : ''
+        e.style.zIndex = lifted || hand?.index === c.index ? '2' : ''
+        if (e.style.zIndex && !e.style.position) e.style.position = 'relative'
+        e.style.visibility = typing ? 'hidden' : ''
+      }
+    }
+    for (const p of model?.rest ?? []) for (const e of elsOf(p)) e.style.visibility = editing !== null && keysIn(p).includes(editing) ? 'hidden' : ''
+    for (const [key, e] of site.blocks) {
+      const heading = e.querySelector<HTMLElement>(':scope > .media-row__heading')
+      if (heading) heading.style.visibility = rowTyping?.row === key && rowTyping.item === null ? 'hidden' : ''
+      for (const figure of Array.from(e.querySelectorAll<HTMLElement>('[data-i]'))) {
+        const caption = figure.querySelector<HTMLElement>(':scope > figcaption')
+        if (caption) caption.style.visibility = rowTyping?.row === key && rowTyping.item === figure.dataset.i ? 'hidden' : ''
+      }
+    }
+  })
+  const over = (at: Box): Over => ({...edit, site: site!, blocks: sizes!.blocks, at})
   const thumbs = <DealsStrip bar={!!phone} readable={!!saved} rows={{sections: Array.isArray(body) ? body : [], layout: column}} rowsOn={!spec} onRows={() => { if (spec) { setPicked([]); save(undefined) } }} deals={deals.map((d) => ({sections: Array.isArray(body) ? body : [], layout: d}))} current={!spec || current < 0 ? -1 : current} onPick={(i) => { setPicked([]); save(ensureIds(deals[i]), true); onLaid?.() }} latticeId={layout?.latticeId ?? gridId} />
-  const firstText = model?.cells.find((c) => c.piece.items.some((i: any) => i?._type === 'block'))
   const baseline = gridOn && moving // the text lines are there only while a box moves, as on every page
+  const units = model?.units ?? 52
+  /* the grid's lines and, while a box moves, its text lines, behind the site's drawing */
+  const columns = site && layout && (() => {
+    const g = site.grid ?? {...site.frame, y: (site.title?.y ?? 0), h: site.end - (site.title?.y ?? 0)}
+    const xs = phone === 'phone' ? columnLines(grid, area.w, site.frame.w) : (() => { const lat = layoutLattice(layout); return [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b).map((e) => (e / lat.widthUnits) * g.w) })()
+    const left = phone === 'phone' ? 0 : g.x
+    return (<>
+      {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', left, top: g.y, width: g.w, height: g.h, pointerEvents: 'none'}}>{xs.map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: FAINT}} />)}</div>}
+      {baseline && phone !== 'phone' && <div aria-hidden="true" style={{position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, pointerEvents: 'none', background: `repeating-linear-gradient(to bottom, transparent 0 ${baseline_(units) - 1}px, ${GUIDE} ${baseline_(units) - 1}px ${baseline_(units)}px)`}} />}
+    </>)
+  })()
   return (
-    <EditContext.Provider value={edit}>
+    <>
     <CanvasFrame post scroller={scroller} phone={phone} zoomedIn={zoomedIn} beside={beside} choosing={!!chooser} actions={actions} slot={slot}
       typing={!!editing || !!rowTyping || typingField} typingAt={[editing, rowTyping, typingField]}
-      onPointerDownCapture={closePictures} onEmpty={() => setPicked([])} wrap={{width: dw}}
+      onPointerDownCapture={closePictures} onEmpty={() => setPicked([])} wrap={{width: width * scale, height: pageH * scale}}
       under={(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}>
-          <div data-page data-hover={!phone && !out && !moving && editing === null ? '' : undefined} ref={type} onPointerDown={() => setPicked([])} style={{position: 'relative', containerType: 'inline-size', width: dw, ['--s' as any]: phone === 'phone' ? 1 : dw / LAYOUT_PX, ['--b' as any]: phone === 'phone' ? '8px' : `${Math.round(dw * 3 / (model?.units ?? 52) / 2) / 3}px`, padding: '24px 0'}}>
+          <div data-page data-drawn={site ? '' : undefined} data-hover={!phone && !out && !moving && editing === null ? '' : undefined} onPointerDown={() => setPicked([])} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', background: COLOR.white, ['--s' as any]: gridW / LAYOUT_PX, ['--grid-b' as any]: `${baseline_(units)}px`}}>
             <style>{FEEL_CSS + TYPE_CSS}</style>
-            <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{cursor: out ? undefined : 'pointer', font: phone === 'phone' ? `700 28px / 1.1 ${HEADING_FACE}` : `700 calc(36px * var(--s)) / 1.1 ${HEADING_FACE}`, color: INK, padding: phone === 'phone' ? '0 16px 24px' : '0 0 calc(24px * var(--s))', margin: 0}}>{doc.title || 'Untitled'}</div>
-            <div style={{position: 'relative'}}>
-              {gridOn && layout && phone !== 'phone' && (() => {
-                const lat = layoutLattice(layout)
-                const u = lat.widthUnits
-                const edges = [...new Set([...lat.starts, ...lat.ends])].sort((a, b) => a - b)
-                return (
-                  <div data-columns aria-hidden="true" style={{position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 0}}>
-                    {edges.map((e) => <div key={e} style={{position: 'absolute', top: 0, bottom: 0, left: `${(e / u) * 100}%`, width: 1, background: FAINT}} />)}
-                  </div>
-                )
-              })()}
-              {!layout ? <div style={{font: '14px/20px "Gothic A1", sans-serif', color: INK}}>This layout could not be read.</div> : phone === 'phone' ? (
-                /* the boxes as a phone stacks them, in reading order, a column wide; a tap picks, or types in words */
-                <div data-phone-post style={{position: 'relative', display: 'grid', gap: 24, padding: '0 16px', fontSize: 16, color: INK, fontFamily: BODY_FACE}}>
-                  {gridOn && <div data-columns aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>{columnLines(grid, area.w, area.w - 32).map((x) => <div key={x} style={{position: 'absolute', top: 0, bottom: 0, left: x, width: 1, background: FAINT}} />)}</div>}
-                  {model?.cells.map((c: Cell, i: number) => (
-                    <div key={c.index} data-cell data-index={c.index} data-selected={picked.includes(c.index) ? '' : undefined} data-words={allWords(c.piece.items) ? '' : undefined} onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
-                      style={{position: 'relative', minWidth: 0, background: COLOR.white, userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y', ...(lift?.index === c.index ? {zIndex: 60, transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, transformOrigin: lift.at} : {}), ...(c.set ? {aspectRatio: `${c.set.w} / ${c.set.h}`} : {})}}>
-                      <Content piece={c.piece} opening={false} src={src} set={c.set} inline={!c.set} />
-                      {picked.includes(c.index) && !editing && <span data-pick={allWords(c.piece.items) ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
+            {columns}
+            <SiteFrame sections={shown.body} post={shown} wrap={{kind: 'post'}} width={width} screen={viewport.height} onSizes={setSizes} />
+            {site && <>
+            {site.title && <div data-post-title onPointerDown={() => { titleDown.current = editing === null }} onClick={() => { if (titleDown.current && !out) onTitle() }} style={{...spot({x: 0, y: 0, w: 0, h: 0}, {...site.title, h: Math.max(32, site.title.h), w: Math.max(120, site.title.w)}), zIndex: 2, cursor: out ? undefined : 'pointer', font: `700 28px/32px ${HEADING_FACE}`, color: doc.title ? 'transparent' : INK, overflow: 'hidden'}}>{doc.title || 'Untitled'}</div>}
+            {!layout ? <div style={{position: 'absolute', left: site.frame.x, top: site.end, font: `14px/20px ${BODY_FACE}`, color: INK}}>This layout could not be read.</div> : (
+              <div {...(phone === 'phone' ? {'data-phone-post': ''} : {'data-grid': '', ...(baseline ? {'data-baseline': ''} : {})})} style={{position: 'absolute', left: 0, top: 0, width: 0, height: 0, zIndex: 1}}>
+                {drawnCells?.map((c: Cell, i: number) => {
+                  const at = boxOfPiece(c.piece)
+                  if (!at) return null
+                  const words = allWords(c.piece.items), on = picked.includes(c.index), off = offOf(c), lifted = lift?.index === c.index
+                  const first = c.piece.items[0]
+                  /* the room above, which is as much as the site leaves: the plus there never reaches over the piece before */
+                  const prev = i > 0 ? boxOfPiece(drawnCells[i - 1].piece) : undefined, gap = prev ? Math.max(0, at.y - prev.y - prev.h) : 0
+                  return (
+                    <div key={c.index} data-cell data-piece={keyOf(c)} data-index={c.index} data-style={c.style} data-kind={words ? 'words' : pictureIn(first) ? 'picture' : 'block'} data-words={words ? '' : undefined}
+                      data-grab={selected === c.index && editing !== null ? undefined : ''} data-selected={on ? '' : undefined}
+                      onPointerDown={(e) => cellDown(e, c)} onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
+                      style={{...spot({x: 0, y: 0, w: 0, h: 0}, at), zIndex: hand?.index === c.index || lifted ? 60 : selected === c.index && editing !== null ? 2 : 1,
+                        transform: lifted ? `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})` : off ? `translate(${off.x}px, ${off.y}px)` : undefined, transformOrigin: lifted ? lift.at : undefined, transition: 'none',
+                        cursor: phone ? undefined : 'grab', userSelect: 'none', WebkitUserSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone === 'phone' ? 'pan-y' : phone || touchScreen() ? 'pan-x pan-y' : on ? 'none' : undefined,
+                        ...(on && phone !== 'phone' ? (words ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}>
+                      <Content piece={c.piece} over={over(at)} />
+                      {phone === 'phone' && on && !editing && <span data-pick={words ? 'words' : ''} style={{position: 'absolute', inset: 0, border: `1.5px solid ${NAVY}`, boxSizing: 'border-box', pointerEvents: 'none'}} />}
                       {/* the plus between this piece and the one before it */}
-                      {i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof c.piece.items[0]?._key === 'string' && list.some((b) => b?._key === c.piece.items[0]._key) && (
-                        <PlusButton kind="gap" open={chooser?.before === c.piece.items[0]._key} onPress={(e) => { const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: c.piece.items[0]._key}) }}
-                          style={{left: 'calc(50% - 28px)', top: -34, width: 56, height: 44, zIndex: 5}} hole={{width: 32, height: 20}} />
+                      {phone === 'phone' && i > 0 && !lift && !editing && (!saved || inReadingOrder(saved)) && typeof first?._key === 'string' && list.some((b) => b?._key === first._key) && (
+                        <PlusButton kind="gap" open={chooser?.before === first._key} onPress={(e) => { const r = scroller.current!.getBoundingClientRect(); setPicked([]); setChooser({x: 8, y: Math.max(8, e.currentTarget.getBoundingClientRect().bottom - r.top), before: first._key}) }}
+                          style={{left: 'calc(50% - 28px)', top: -Math.min(gap, gap / 2 + 22), width: 56, height: 44, zIndex: 5}} hole={{width: 32, height: 20}} />
                       )}
-                    </div>
-                  ))}
-                  {lift && lift.line !== null && <div data-drop-line style={{position: 'absolute', left: 16, right: 16, top: lift.line, height: 2, background: NAVY, zIndex: 61, pointerEvents: 'none'}} />}
-                </div>
-              ) : (
-                <div data-grid lang="en" {...(baseline ? {'data-baseline': ''} : {})}
-                  style={{position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: `repeat(${model?.units ?? 52}, 1fr)`, gridAutoRows: 'minmax(calc(2 * var(--b)), auto)', fontSize: `calc(${LAYOUT_TEXT_PX}px * var(--s))`, color: INK, columnGap: 0, background: baseline ? `repeating-linear-gradient(to bottom, transparent 0 calc(var(--b) - 1px), ${GUIDE} calc(var(--b) - 1px) var(--b))` : undefined, fontFamily: BODY_FACE, fontVariantLigatures: 'common-ligatures contextual', fontVariantNumeric: 'oldstyle-nums', fontKerning: 'normal'}}>
-                  {drawnCells?.map((c: Cell) => {
-                    const off = offOf(c)
-                    return (
-                    <div key={c.index} data-cell data-piece={keyOf(c)} data-grab={selected === c.index && editing !== null ? undefined : ''} data-index={c.index} data-style={c.style} data-selected={picked.includes(c.index) ? '' : undefined}
-                      onPointerDown={(e) => cellDown(e, c)}
-                      onClick={(e) => tapCell(e, c)} onDoubleClick={(e) => openOdd(e, c)} {...dropOn(c)}
-                                            style={{...css(c.style), position: 'relative', minWidth: 0, zIndex: hand?.index === c.index ? 60 : selected === c.index && editing !== null ? 1 : undefined, transform: off ? `translate(${off.x}px, ${off.y}px)` : undefined, transition: hand?.index === c.index ? 'none' : undefined, background: allWords(c.piece.items) ? COLOR.white : undefined, cursor: 'grab', userSelect: 'none', pointerEvents: out ? 'none' : undefined, WebkitTouchCallout: 'none', touchAction: phone || touchScreen() ? 'pan-x pan-y' : picked.includes(c.index) ? 'none' : undefined, ...(picked.includes(c.index) ? (allWords(c.piece.items) ? {boxShadow: `0 -1.5px 0 ${NAVY}, 0 1.5px 0 ${NAVY}`} : {outline: `1.5px solid ${NAVY}`}) : {})}}
-                      data-words={allWords(c.piece.items) ? '' : undefined}>
-                      <Content piece={c.piece} opening={c === firstText} src={src} set={c.set} />
                       {/* while its words are typed in, a box moves by its edge, as on every page */}
-                      {selected === c.index && !phone && editing !== null && allWords(c.piece.items) && <div data-pad style={{position: 'absolute', inset: -12, zIndex: -1, cursor: 'grab'}} />}
+                      {selected === c.index && !phone && editing !== null && words && <div data-pad style={{position: 'absolute', inset: -12, zIndex: -1, cursor: 'grab'}} />}
                       {selected === c.index && !phone && !moving && EDGES.map((h) => (
-                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? COLOR.white : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style), ...(editing !== null && allWords(c.piece.items) && (h.mode === 'left' || h.mode === 'right') && {[h.mode]: -6} /* clear of the words, so a line can be chosen from its first letter */)}} />
+                        <div key={h.mode} data-handle={h.mode} onPointerDown={(e) => begin(e, c.index, h.mode)} style={{position: 'absolute', cursor: h.cursor, touchAction: 'none', zIndex: 2, background: h.mode.length === 2 ? COLOR.white : undefined /* a side is only taken hold of, never drawn over what is in the box */, border: h.mode.length === 2 ? `1px solid ${INK}` : undefined, boxSizing: 'border-box', ...(fingers ? fat(h.style) : h.style), ...(editing !== null && words && (h.mode === 'left' || h.mode === 'right') && {[h.mode]: -6} /* clear of the words, so a line can be chosen from its first letter */)}} />
                       ))}
                       {/* a phone: the two sides, at finger size, for how wide the box is */}
-                      {selected === c.index && phone && !editing && (['left', 'right'] as const).map((side) => (
+                      {selected === c.index && phone === 'wide' && !editing && (['left', 'right'] as const).map((side) => (
                         <div key={side} data-handle={side} onPointerDown={(e) => begin(e, c.index, side)} style={{position: 'absolute', [side]: 0, top: 0, bottom: 0, width: 28, zIndex: 3, touchAction: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end'}}><span style={{width: 8, height: 32, background: NAVY}} /></div>
                       ))}
-                      {actions && picked[picked.length - 1] === c.index && !moving && !phone && <OnPiece x={0} place={barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}
+                      {actions && picked[picked.length - 1] === c.index && !moving && !phone && <OnPiece x={0} place={{...(barBelow ? {top: 'calc(100% + 4px)'} : {bottom: 'calc(100% + 4px)'}), transform: scale < 1 ? `scale(${1 / scale})` : undefined, transformOrigin: barBelow ? 'left top' : 'left bottom'}} room="[data-page]">{actions}</OnPiece>}
                     </div>
-                    )
-                  })}
-                </div>
-              )}
-              {(saved || !spec) && !out && (
-                <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{margin: phone === 'phone' ? '16px 16px 0' : '16px 0 0', height: 48, border: dashed(), color: NAVY, font: '700 13px "Inter Tight", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: COLOR.white}} aria-label="Place here"><Plus /></div>
-              )}
-              {model && model.rest.length > 0 && (
-                <div data-rest style={{marginTop: 24, borderTop: newWords ? undefined : `1px solid ${INK}`, padding: phone === 'phone' ? '12px 16px 0' : '12px 0 0', color: INK, fontFamily: BODY_FACE, fontSize: phone === 'phone' ? 16 : `calc(${LAYOUT_TEXT_PX}px * var(--s))`}}>
-                  {model.rest.map((p, i) => <div key={i} data-piece onClick={(e) => typeAt(e, p)} style={{position: 'relative', background: COLOR.white}}>{newWords && !phone && p.items.some((x) => x?._key === editing) && <OnPiece x={0} place={{bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}<Content piece={p} opening={false} src={src} inline /></div>)}
-                </div>
-              )}
-            </div>
+                  )
+                })}
+                {lift && lift.line !== null && <div data-drop-line style={{position: 'absolute', left: site.frame.x, width: site.frame.w, top: lift.line, height: 2, background: NAVY, zIndex: 61, pointerEvents: 'none'}} />}
+              </div>
+            )}
+            {(saved || !spec) && !out && (
+              <div data-add-zone onPointerDown={(e) => e.stopPropagation()} {...afterPress((e) => { const r = e.currentTarget.closest('[data-page-wrap]')!.getBoundingClientRect(); setPicked([]); setChooser({x: r.width / 2, y: Math.round(e.currentTarget.getBoundingClientRect().bottom - r.top) + 4}) })} style={{position: 'absolute', left: site.frame.x, width: site.frame.w, top: site.end + 16, height: 48, boxSizing: 'border-box', border: dashed(), color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: COLOR.white, zIndex: 1}} aria-label="Place here"><Plus /></div>
+            )}
+            {model && model.rest.length > 0 && (
+              <div data-rest style={{position: 'absolute', left: 0, top: 0, width: 0, height: 0, zIndex: 2}}>
+                {model.rest.map((p, i) => {
+                  const at = boxOfPiece(p)
+                  return at && <div key={i} data-piece onClick={(e) => typeAt(e, p)} style={spot({x: 0, y: 0, w: 0, h: 0}, {...at, h: Math.max(24, at.h)})}>{newWords && !phone && p.items.some((x) => x?._key === editing) && <OnPiece x={0} place={{bottom: 'calc(100% + 4px)'}} room="[data-page]">{actions}</OnPiece>}<Content piece={p} over={over(at)} /></div>
+                })}
+              </div>
+            )}
+            </>}
           </div>
           {chooser && <Chooser reveal={!!phone} x={chooser.x} y={chooser.y} only={chooser.after ? ['image', 'button', 'embed'] : ['image', 'text', 'button', 'embed']} onCancel={() => setChooser(null)} onChoose={(k) => addBox(k as NewKind)} />}
           {fieldsAt && pickedFields && pickedFirst && <PieceFields key={pickedVideo?._key ?? pickedFirst._key} piece={list.find((b) => b?._key === pickedFirst._key) ?? pickedFirst} video={pickedVideo} src={(ref, w) => cdnSrc(ref, projectId, dataset, w)} {...fieldsAt} focus={fresh === pickedFirst._key} onPiece={setBlock} onTyping={setTypingField} />}
     </CanvasFrame>
       {asked && <Pictures now={assetOf(asked.poster ? pickedVideo?.videoPoster?.asset : asked.key === 'header' ? doc.mainImage?.asset : asked.item ? list.find((b) => b?._key === asked.key)?.items?.find((i: any) => i._key === asked.item)?.image?.asset : pictureIn(list.find((b) => b?._key === asked.key))?.asset)} phone={!!phone} videoOnly={asked.video} onClose={closePictures} onVideo={!asked.poster && asked.item ? (address) => changeToVideo(address, asked.key, asked.item!) : undefined} onPick={(id) => changeImage(id, asked.key, asked.item, asked.poster ? 'videoPoster' : 'image')} />}
-    </EditContext.Provider>
+    </>
   )
 }
 

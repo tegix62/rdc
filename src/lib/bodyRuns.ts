@@ -15,6 +15,8 @@
 // An embed is a player in the reading column, so it travels with the prose.
 const PROSE = new Set(['block', 'image', 'embed']);
 
+import { parseEmbed } from './embed';
+
 export type BodyRun =
   | { kind: 'prose'; items: any[] }
   | { kind: 'blocks'; items: any[] };
@@ -32,4 +34,11 @@ export function bodyRuns(body: unknown): BodyRun[] {
     else runs.push({ kind, items: [item] } as BodyRun);
   }
   return runs;
+}
+
+/** For the Pages tool, before a run of prose: which pieces the site draws in it, in order (studio/tools/pages/site). */
+export function proseMark(items: any[]): string {
+  // a picture with no file, or an embed that is no player, draws nothing (portableText.ts)
+  const drawn = items.filter((i) => (i._type === 'image' ? !!i.asset : i._type === 'embed' ? !!parseEmbed(i.code) : true));
+  return `<!--p:${drawn.map((i) => i._key).join(',')}-->`;
 }

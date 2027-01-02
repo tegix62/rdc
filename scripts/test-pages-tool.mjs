@@ -1673,8 +1673,8 @@ for (const size of SIZES) {
   check(`${name}: words typed on Privacy are saved in its piece, the old field emptied, one patch`, (await t.tx()) === 1 && !!d && !('body' in d) && JSON.stringify(d.sections[0].body).includes('Really.') && d.sections[0].heading === 'Privacy Policy' && d.sections[0].body.length === 5 && d.sections[0].body.filter((x) => x.listItem === 'bullet').length === 2, JSON.stringify(d)?.slice(0, 300))
   /* Blog: the list of posts stays, and there is nothing to shuffle */
   await t.openPage(blog); await t.wait(200)
-  check(`${name}: Blog shows its posts and no grids`, (await p.locator('[data-posts-face] [data-post]').count()) >= 1 && (await p.locator('[data-shuffle], [data-grid-choice]').count()) === 0)
-  await t.tap('[data-posts-face]'); await t.wait(100)
+  check(`${name}: Blog shows its posts and no grids`, (await p.frameLocator('iframe[data-site]').locator('.post-card').count()) >= 1 && (await p.locator('[data-shuffle], [data-grid-choice]').count()) === 0)
+  await t.tap('[data-row="blog-posts"] [data-item]'); await t.wait(100)
   check(`${name}: the list of posts cannot be taken off`, (await p.locator('[data-bar-remove]').count()) === 0)
   await p.keyboard.press('Delete'); await t.wait(100)
   check(`${name}: nor by the Delete key`, (await kinds()) === 'page-words,blog-posts' && (await draft(blog)) === null)

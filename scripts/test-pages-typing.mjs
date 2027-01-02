@@ -57,7 +57,7 @@ const paste = (p, html, text = 'plain') => p.evaluate(([html, text]) => {
   document.querySelector('[data-typing]').dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}))
 }, [html, text])
 /* The words as the site draws them in Pages' frame: what each line is (heading, list, quote), and its weight. */
-const SITE_WORDS = () => [...document.querySelector('iframe[data-site]').contentDocument.querySelectorAll(':is(.work-section--text, .media-row__text) :is(p, h1, h2, h3, h4, li, blockquote)')]
+const SITE_WORDS = () => [...document.querySelector('iframe[data-site]').contentDocument.querySelectorAll(':is(.work-section--text, .media-row__text, .blog-article .prose) :is(p, h1, h2, h3, h4, li, blockquote)')]
   .filter((e) => !e.parentElement.closest('li, blockquote'))
   .map((e) => ({tag: /^H/.test(e.tagName) ? 'h' : e.tagName === 'LI' ? (e.parentElement.tagName === 'OL' ? 'number' : 'bullet') : e.tagName === 'BLOCKQUOTE' ? 'q' : 'p', el: e}))
 const site = async (p) => { await p.waitForTimeout(700); return p.evaluate(`(${SITE_WORDS})().map((w) => { const s = w.el.ownerDocument.defaultView.getComputedStyle(w.el), r = w.el.getBoundingClientRect(); return {tag: w.tag, weight: s.fontWeight, look: [s.fontWeight, s.fontStyle, s.borderLeftWidth].join("/"), font: s.fontSize + '/' + s.lineHeight, top: r.top, bottom: r.bottom} })`) }
@@ -104,7 +104,7 @@ for (const size of SIZES) for (const id of ['bp1', 'pg1']) {
     check(`${name}: ${btn.slice(5)} makes the line ${want}`, got === `${want}:First`, got)
   }
   /* how it is drawn when not typed in */
-  const drawn = id !== 'bp1' ? (await site(p)).map((w) => w.tag + w.weight).join() : await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((x) => !x.closest('[data-typing]')).map((x) => `${x.hasAttribute('data-h') ? 'h' : x.hasAttribute('data-list') ? (x.dataset.list || 'bullet') : x.hasAttribute('data-q') ? 'q' : 'p'}${getComputedStyle(x).fontWeight}`).join(), '[data-prose] > p')
+  const drawn = (await site(p)).map((w) => w.tag + w.weight).join()
   check(`${name}: drawn: headings bold, lists as lists`, drawn === 'p400,h700,p400,h700,h700,bullet400,bullet400,number400,number400,p400', drawn)
   await t.ctx.close()
 
@@ -226,7 +226,7 @@ for (const size of SIZES) for (const id of ['pf1', 'bf1']) {
     check(`${name}: the heading is over the picture and the caption under it`, under)
     await t.tap('[data-item="one"]')
     if (!t.phone) check(`${name}: the buttons of the picked picture leave the row's heading clear`, await p.evaluate(() => document.querySelector('[data-bar]').getBoundingClientRect().bottom <= document.querySelector('[data-row-heading]').getBoundingClientRect().top))
-  } else await t.tap('[data-block-pictures] img')
+  } else await t.tap('[data-row-item="one"]')
   /* nothing on a picture in a row still needs the form (test-pages-captions, test-pages-picture-link) */
   check(`${name}: a picked picture has its link button and no pencil`, (await p.locator('[data-bar-link]:visible').count()) === 1 && (await p.locator('[data-bar-edit]:visible').count()) === 0)
   await t.ctx.close()

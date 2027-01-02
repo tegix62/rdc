@@ -6,11 +6,12 @@
 import {useEffect, useRef, useState} from 'react'
 import {useClient} from 'sanity'
 import {setSiteClient} from './client'
-import {drawSections, follow} from './draw'
+import {drawPost, drawSections, follow} from './draw'
 import {align, hydrate, measure, prepare, put} from './frame'
 import type {Sizes, Wrap} from './frame'
 
-export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: {sections: any[]; layoutSpec?: string; wrap: Wrap; width: number; screen: number; onSizes: (s: Sizes, doc: Document) => void}) {
+/** `post`: a blog post, drawn whole by the site's own post drawing; `sections` is then its body. */
+export function SiteFrame({sections, post, layoutSpec, wrap, width, screen, onSizes}: {sections: any[]; post?: any; layoutSpec?: string; wrap: Wrap; width: number; screen: number; onSizes: (s: Sizes, doc: Document) => void}) {
   const frame = useRef<HTMLIFrameElement>(null)
   const client = useClient({apiVersion: '2024-01-01'})
   setSiteClient(client)
@@ -25,13 +26,13 @@ export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: 
     if (!doc?.getElementById('main-content')) return
     align(doc)
     const sizes = measure(doc)
-    const now = JSON.stringify([sizes.height, [...sizes.blocks].map(([k, b]) => [k, b.box, b.head, [...b.items], b.strip, b.paras, b.nothing])])
+    const now = JSON.stringify([sizes.height, [...sizes.blocks].map(([k, b]) => [k, b.box, b.head, [...b.items], b.strip, b.paras, b.nothing]), sizes.post && [[...sizes.post.paras], [...sizes.post.cells], sizes.post.title, sizes.post.hero, sizes.post.grid, sizes.post.frame, sizes.post.end]])
     if (now === last.current) return
     last.current = now
     setHeight(sizes.height)
     told.current(sizes, doc)
   }
-  const source = JSON.stringify([sections, layoutSpec ?? null, wrap, width, screen])
+  const source = JSON.stringify([sections, post ?? null, layoutSpec ?? null, wrap, width, screen])
   useEffect(() => {
     const mine = ++turn.current
     const go = async () => {
@@ -39,7 +40,7 @@ export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: 
       if (!doc) return
       prepare(doc)
       const followed = await follow(client, sections)
-      const html = await drawSections({sections: followed, layoutSpec, where: 'Pages'})
+      const html = post ? await drawPost({...post, body: followed}) : await drawSections({sections: followed, layoutSpec, where: 'Pages'})
       if (turn.current !== mine || frame.current?.contentDocument !== doc) return // the page changed or the frame went while it drew
       put(doc, html, wrap, screen)
       hydrate(doc)

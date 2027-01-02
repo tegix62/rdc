@@ -1,0 +1,74 @@
+---
+/*
+  A blog post itself: its title and byline, the narration, the picture at the top and the words, as they are drawn on
+  its own page (pages/blog/[slug].astro) and in the Pages tool (studio/tools/pages/site), which asks with `edit`.
+*/
+import Img from './Img.astro';
+import Sections from './Sections.astro';
+import LayoutPost from './LayoutPost.astro';
+import { parsePostLayout, headerInGrid, withHeader } from '../lib/layout/postFlow';
+import { fileUrl } from '../lib/image';
+import { renderPortableText } from '../lib/portableText';
+import { bodyRuns, proseMark } from '../lib/bodyRuns';
+import { dateAttr, formatDate } from '../lib/date';
+import { readingTime } from '../lib/readingTime';
+import { SEP } from '../lib/plain';
+
+interface Props { post: any; where: string; /* the Pages tool only: marks what is what */ edit?: boolean }
+const { post, where, edit = false } = Astro.props;
+const audioUrl = fileUrl(post.audioNarration);
+const time = readingTime(post.body);
+/*
+  The body in the order it was written: runs of prose as HTML, page builder
+  blocks through Sections, wherever they sit. Replaces the trial that put
+  blocks in a separate field under the last paragraph. See lib/bodyRuns.ts.
+*/
+const runs = bodyRuns(post.body);
+// Set by "Make post draft" in the Layouts tool; a missing or broken one is an ordinary post.
+const postLayout = parsePostLayout(post.layoutSpec);
+---
+
+<article class:list={['blog-article', postLayout && 'blog-article--layout']}>
+  <header class="blog-header">
+    {/* The category in the byline, after the title - not an eyebrow above it. */}
+    <h1>{post.title}</h1>
+    <p class="blog-byline">
+      {post.category && <span class="blog-category">{post.category}</span>}
+      {post.category && (post.author || formatDate(post.publishedAt) || time) && SEP}
+      {post.author}
+      {post.author && formatDate(post.publishedAt) && SEP}
+      {formatDate(post.publishedAt) && (
+        <time datetime={dateAttr(post.publishedAt)}>{formatDate(post.publishedAt)}</time>
+      )}
+      {(post.author || formatDate(post.publishedAt)) && time && SEP}
+      {time}
+    </p>
+  </header>
+
+  {audioUrl && (
+    <div class="blog-audio">
+      <p class="blog-audio__label">Listen to this post</p>
+      <audio controls preload="metadata" src={audioUrl}>
+        Your browser does not support the audio element.
+      </audio>
+    </div>
+  )}
+
+  {post.mainImage && !headerInGrid(postLayout, post.body, post.mainImage) && (
+    <Img class="blog-hero-img" image={post.mainImage} alt={post.title} field="mainImage" width={1600} sizes="100vw" loading="eager" fetchpriority="high" />
+  )}
+
+  {postLayout ? (
+    <LayoutPost layout={postLayout} body={withHeader(post.body, post.mainImage, post.title, postLayout)} where={where} edit={edit} />
+  ) : runs.map((run) =>
+    run.kind === 'prose' ? ([
+      edit && <Fragment set:html={proseMark(run.items)} />,
+      <div class="prose" set:html={renderPortableText(run.items)} />,
+    ]) : (
+      <div class="blog-blocks">
+        <Sections sections={run.items} where={where} edit={edit} />
+      </div>
+    ),
+  )}
+  <slot />
+</article>

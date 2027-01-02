@@ -7,6 +7,9 @@ import {alignTops} from '../../../../src/lib/layout/tops'
 import {setUp as mosaic} from '../../../../src/scripts/mosaic'
 import {setUp as gather} from '../../../../src/scripts/gather-block'
 import {wireStrips} from '../../../../src/scripts/strips'
+import {fitPostPage} from '../../../../src/lib/layout/postBaseline'
+import {startComposer} from '../../../../src/lib/compose/run'
+import {hyphenateSync} from 'hyphen/en-us'
 import {initContactForm} from '../../../../src/lib/contactForm'
 import {PLAIN} from '../../../../src/lib/plain'
 import {readableOn} from '../../../../src/lib/color'
@@ -19,12 +22,13 @@ import interCss from '../../../node_modules/@fontsource-variable/inter-tight/ind
 const screens = (css: string) => css.replace(/url\([^)]*\)|(\d*\.?\d+)(?:s|d|l)?vh\b/g, (all, n) => (n === undefined ? all : `calc(${n} * var(--screen, 1vh))`))
 
 /** How the site wraps a page's blocks, by what the page is. */
-export interface Wrap {kind: 'caseStudy' | 'whole' | 'video' | 'own'; color?: string; title?: string; /** no block has a heading: the name is there for a screen reader */ hidden?: boolean}
+export interface Wrap {kind: 'caseStudy' | 'whole' | 'video' | 'own' | 'post'; color?: string; title?: string; /** no block has a heading: the name is there for a screen reader */ hidden?: boolean}
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 function wrapped(wrap: Wrap, html: string): string {
   const name = esc(wrap.title ?? '')
+  if (wrap.kind === 'post') return html
   if (wrap.kind === 'caseStudy') {
     const fg = wrap.color ? readableOn(wrap.color) : null
     const style = wrap.color ? `--work-accent: ${esc(wrap.color)};${fg ? `--work-accent-fg: ${fg}` : ''}` : ''
@@ -41,7 +45,12 @@ main.wrap{background:transparent}
 .work-band{background:transparent!important}
 [data-nothing]{height:160px}
 @media (max-width:40rem){.is-strip [data-empty]{height:min(var(--strip-h),calc(88vw / var(--ar,1)));aspect-ratio:var(--ar)}}
-.strip-rule{pointer-events:none}`
+.strip-rule{pointer-events:none}
+/* a post: its words hide the grid lines behind them, and a paragraph with none keeps its line */
+.layout-post__cell>.prose{background:#fff}
+.blog-article .prose p:empty{min-height:1.5em}
+/* the frame never scrolls: nothing waits to be scrolled to */
+.card,.blog-article .prose{animation:none!important}`
 
 /** Makes the frame's document ready; `screen`: the height of the window it stands for. */
 export function prepare(doc: Document): void {
@@ -77,7 +86,7 @@ export function put(doc: Document, html: string, wrap: Wrap, screen: number): vo
 }
 
 /* The element each comment names: the one after it, or a place kept for a block that draws nothing. */
-function marked(root: Node, what: 'k' | 'i'): [string, HTMLElement][] {
+function marked(root: Node, what: 'k' | 'i' | 'c' | 'p'): [string, HTMLElement][] {
   const doc = root.ownerDocument ?? (root as Document)
   const walker = doc.createTreeWalker(root, 128 /* comments */)
   const marks: Comment[] = []
@@ -104,6 +113,16 @@ export function hydrate(doc: Document): void {
   for (const [selector, setUp] of [['[data-mosaic]', mosaic], ['[data-gather]', gather]] as const)
     for (const block of Array.from(doc.querySelectorAll<HTMLElement>(selector))) if (block.dataset.ready === undefined) { block.dataset.ready = ''; setUp(block) }
   wireStrips(doc)
+  /* a post's paragraphs broken into lines as the post page breaks them (ParagraphComposer), once the fonts are in */
+  const article = doc.querySelector<HTMLElement>('.blog-article')
+  if (article && article.dataset.composed === undefined) {
+    article.dataset.composed = ''
+    const compose = () => startComposer('.prose p', hyphenateSync, article)
+    if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(compose)
+    else compose()
+  }
+  const grid = doc.querySelector<HTMLElement>('.layout-post__grid')
+  if (grid && grid.dataset.fit === undefined) { grid.dataset.fit = ''; fitPostPage(doc) }
   const form = doc.getElementById('contact-form')
   if (form && form.dataset.ready === undefined) { form.dataset.ready = ''; initContactForm(doc) }
   /* a block the site draws with no height (Work with nothing featured) still needs a place to be picked */
@@ -114,7 +133,7 @@ export function hydrate(doc: Document): void {
 /* A piece being carried is read where it belongs (putting it back changes no size, so nothing would read it again).
    Returns what picks it up again. */
 function putDown(doc: Document): () => void {
-  const carried = Array.from(doc.querySelectorAll<HTMLElement>('[data-k], [data-i]')).filter((e) => e.style.translate).map((e) => [e, e.style.translate] as const)
+  const carried = Array.from(doc.querySelectorAll<HTMLElement>('[data-k], [data-i], .layout-post__cell, .prose > *, .blog-hero-img')).filter((e) => e.style.translate).map((e) => [e, e.style.translate] as const)
   for (const [e] of carried) e.style.translate = ''
   return () => { for (const [e, to] of carried) e.style.translate = to }
 }
@@ -132,7 +151,41 @@ export function align(doc: Document): void {
 export interface Box {x: number; y: number; w: number; h: number}
 export interface ItemBox extends Box {cap: number; capAt?: number}
 export interface Measured {box: Box; /** drawn nothing: the tool draws what stands for it */ nothing: boolean; /** how far onto its line it was moved */ nudge: number; /** the paragraphs of its words */ paras: Box[]; /** the colours the site gives its words and its heading, for typing over them */ ink: string; headInk?: string; /** where the first line of its words sits */ base?: number; /** a row's heading */ head?: Box; items: Map<string, ItemBox & {paras: Box[]}>; strip?: number}
-export interface Sizes {height: number; blocks: Map<string, Measured>}
+export interface Sizes {height: number; blocks: Map<string, Measured>; post?: PostSizes}
+
+/** A piece of a post's words, picture or player, as the site drew it. */
+export interface Para extends Box {size: number; line: number; after: number; ink: string; el: HTMLElement}
+export interface PostSizes {
+  /** by the key of the body item */ paras: Map<string, Para>
+  /** on a layout: each box, by the key of the first item in it */ cells: Map<string, Box & {el: HTMLElement}>
+  title?: Box; hero?: Box
+  /** the layout's grid */ grid?: Box
+  /** the room between the page's margins */ frame: Box
+  /** where the post ends */ end: number
+  /** the elements of the body items that are blocks, to move or hide */ blocks: Map<string, HTMLElement>
+}
+
+function postSizes(doc: Document): PostSizes | undefined {
+  const article = doc.querySelector<HTMLElement>('.blog-article')
+  if (!article) return undefined
+  const view = doc.defaultView!
+  const paras = new Map<string, Para>()
+  for (const [keys, prose] of marked(article, 'p')) {
+    const parts = Array.from(prose.querySelectorAll<HTMLElement>(':scope > :not(ul, ol), li'))
+    keys.split(',').forEach((key, i) => {
+      const el = parts[i]
+      if (!el) return
+      const s = view.getComputedStyle(el)
+      paras.set(key, {...boxOf(el), el, size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5, after: parseFloat(s.marginBottom) || parseFloat(view.getComputedStyle(el.parentElement!).marginBottom) || 0, ink: s.color})
+    })
+  }
+  const cells = new Map(marked(article, 'c').map(([k, el]) => [k, {...boxOf(el), el}]))
+  const one = (sel: string) => { const e = article.querySelector(sel); return e ? boxOf(e) : undefined }
+  const main = doc.getElementById('main-content')!, pad = view.getComputedStyle(main), outer = boxOf(main)
+  const x = outer.x + parseFloat(pad.paddingLeft), w = outer.w - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight)
+  return {paras, cells, title: one('.blog-header h1'), hero: one('.blog-hero-img'), grid: one('.layout-post__grid'), frame: {x, y: outer.y, w, h: outer.h}, end: boxOf(article).y + boxOf(article).h,
+    blocks: new Map(Array.from(article.querySelectorAll<HTMLElement>('[data-k]')).map((e) => [e.dataset.k!, e]))}
+}
 
 const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height} }
 
@@ -170,6 +223,7 @@ export function measure(doc: Document): Sizes {
     blocks.set(e.dataset.k!, {base: words ? baseOf(words) : undefined, ink: colour(words?.querySelector('p') ?? e), headInk: head ? colour(head) : undefined, box: boxOf(e), nothing: e.hasAttribute('data-nothing'), nudge: parseFloat(e.style.top) || 0, paras: words ? parasOf(words) : [], head: head ? boxOf(head) : undefined, items, strip})
   }
   const height = Math.ceil(doc.getElementById('main-content')!.getBoundingClientRect().bottom)
+  const post = postSizes(doc)
   carry()
-  return {height, blocks}
+  return {height, blocks, post}
 }

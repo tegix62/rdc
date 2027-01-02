@@ -5,16 +5,21 @@
 */
 import {experimental_AstroContainer as Container} from 'astro/container'
 import SectionsOrLayout from '../../../../src/components/SectionsOrLayout.astro'
+import PostArticle from '../../../../src/components/PostArticle.astro'
 import {GATHER_PIECE} from '../../../../src/lib/queries'
 
 let made: Promise<any> | null = null
 
-/** The sections as HTML, as the site would build them; no scripts (the frame runs what lays a page out). */
-export async function drawSections(props: {sections: any[]; layoutSpec?: unknown; where: string}): Promise<string> {
+/* as the site would build it; no scripts (the frame runs what lays a page out) */
+async function draw(component: any, props: Record<string, unknown>): Promise<string> {
   made ??= Container.create()
-  const html: string = await (await made).renderToString(SectionsOrLayout, {props: {...props, edit: true}})
+  const html: string = await (await made).renderToString(component, {props: {...props, edit: true}})
   return html.replace(/<script\b[\s\S]*?<\/script>/g, '')
 }
+/** A page's or case study's sections as HTML. */
+export const drawSections = (props: {sections: any[]; layoutSpec?: unknown; where: string}): Promise<string> => draw(SectionsOrLayout, props)
+/** A blog post itself, from its title to its last word. */
+export const drawPost = (post: any): Promise<string> => draw(PostArticle, {post, where: 'Pages'})
 
 /* What the site's query follows before it draws (queries.ts, SECTIONS): a picture's case study link, a Gather's pieces
    and a saved grid. Each thing pointed at is read once. */

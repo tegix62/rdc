@@ -193,6 +193,7 @@ function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string, cap = '') {
   // no number where the Media says so, except on a picked one: the number is its mark
   const name = t.bare && !picked ? cap.replace(/^ · /, '') : esc(t.label) + cap;
   const b = name ? `<b>${name}</b>` : '';
+  if (t.bare) cls = `bare ${cls}`;
   if (t.source === 'project') return `<a class="${cls}" href="${esc(t.href)}" style="${style}">${inner}${b}</a>`;
   return `<button class="${cls}${picked ? ' pick' : ''}" data-tile="${esc(t.key)}" style="${style}" aria-label="${word} ${esc(t.label)}${picked ? `, ${L(ctx, 'picked')}` : ''}">${inner}${b}</button>`;
 }

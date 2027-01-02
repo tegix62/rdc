@@ -38,6 +38,7 @@ await chooser.locator('[data-pictures-add]').click()
 await page.locator('[data-upload="done"]').waitFor()
 eq('both are in the Media', await page.locator('[data-sketch]').count(), 2)
 const copy = () => page.locator('[data-sketch] img').last().evaluate((i) => [i.naturalWidth, i.naturalHeight])
+await page.locator('[data-sketch]').last().scrollIntoViewIfNeeded() // a thumbnail loads when it nears the screen
 await page.locator('[data-sketch] img').nth(1).waitFor()
 eq('no watermark: the copy is the picture, no strip under it', await copy(), [800, 600])
 const corner = () => page.locator('[data-sketch] img').last().evaluate((i) => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, 1, 1).data[3] })

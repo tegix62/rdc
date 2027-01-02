@@ -118,7 +118,7 @@ for (const phone of [false, true]) {
   /* and the page itself, opened from the link */
   await page.evaluate((l) => window.__openAsClient(l), link)
   await page.waitForTimeout(2500)
-  const page1 = await page.evaluate(() => ({text: document.querySelector('#client').innerText, pics: [...document.querySelectorAll('#client img[data-demo-src*="/files/"]')].filter((i) => i.naturalWidth > 0).length, wide: document.documentElement.scrollWidth - innerWidth}))
+  const page1 = await page.evaluate(() => ({text: document.querySelector('#client').innerText.replace(/\u00a0/g, ' ').replace(/\u00ad/g, ''), /* as read, not as set (the composer) */ pics: [...document.querySelectorAll('#client img[data-demo-src*="/files/"]')].filter((i) => i.naturalWidth > 0).length, wide: document.documentElement.scrollWidth - innerWidth}))
   await shot('client')
   check(`${at}: the page opens with the name, the words and every sketch drawn`, page1.text.includes('Maple Harbor Dental') && page1.text.includes('second look') && page1.pics >= 3, `${page1.pics} pictures; ${page1.text.slice(0, 200)}`)
   check(`${at}: nothing off the side`, page1.wide <= 0, String(page1.wide))

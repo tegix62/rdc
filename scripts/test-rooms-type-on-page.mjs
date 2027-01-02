@@ -10,6 +10,9 @@
 import {createRequire} from 'node:module'
 import {checker} from './lib/fake-d1.mjs'
 import {A as ADMIN, contentsOpen, DEMO, roomsCall, seededRooms, phoneView} from './lib/rooms-demo.mjs'
+
+/** The words as read, not as set: the composer ties and hyphenates them on the page. */
+const read = (t) => t.replace(/\u00a0/g, ' ').replace(/\u00ad/g, '')
 const {chromium} = createRequire(import.meta.url)('playwright')
 const {check, done} = checker()
 const browser = await chromium.launch()
@@ -84,7 +87,7 @@ async function start(phone) {
   await leave()
   check('Escape leaves and the draft saves the plain string', (await typing.count()) === 0 && (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one. Then call me. Plain.', JSON.stringify((await stored()).words))
   await undo.click(); await wait()
-  check('one Undo takes back the whole stretch of typing', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one.' && (await words.innerText()).includes('second one.') && !(await words.innerText()).includes('call me'))
+  check('one Undo takes back the whole stretch of typing', (await stored()).words === 'Round two: three of your picks.\n\nLook at the second one.' && (await words.innerText().then(read)).includes('second one.') && !(await words.innerText().then(read)).includes('call me'))
   await redo.click(); await wait()
   check('and Redo brings it back', (await stored()).words.endsWith('Then call me. Plain.'))
 
@@ -203,9 +206,9 @@ async function start(phone) {
   await page.mouse.click(box.x + 3, box.y + 3); await wait(300)
   await page.keyboard.press('Control+End'); await page.keyboard.type(' Sent words.'); await page.keyboard.press('Escape'); await wait()
   const send = page.locator('[data-send]').first()
-  check('a sent update: typing waits for Send changes', (await stored()).next === 'Tell me your three by Friday.' && (await send.innerText()).includes('Send changes') && (await prev.locator('section.fr:visible .pz-next').innerText()).includes('Sent words.'))
+  check('a sent update: typing waits for Send changes', (await stored()).next === 'Tell me your three by Friday.' && (await send.innerText().then(read)).includes('Send changes') && (await prev.locator('section.fr:visible .pz-next').innerText().then(read)).includes('Sent words.'))
   await page.locator('[data-undo]').first().click(); await wait()
-  check('Undo leaves nothing to send', !(await send.innerText()).includes('Send changes') && !(await prev.locator('section.fr:visible .pz-next').innerText()).includes('Sent words.'))
+  check('Undo leaves nothing to send', !(await send.innerText().then(read)).includes('Send changes') && !(await prev.locator('section.fr:visible .pz-next').innerText().then(read)).includes('Sent words.'))
   await page.locator('[data-redo]').first().click(); await wait()
   await send.getByRole('button', {name: 'Send changes'}).click(); await wait(900)
   check('Send changes sends the typed words', (await stored()).next === 'Tell me your three by Friday. Sent words.', (await stored()).next)
@@ -262,7 +265,7 @@ for (const phone of [false, true]) {
   await page.locator('[data-list-away], [data-rooms-root]').getByRole('button', {name: /Halfmoon Coffee/}).first().click(); await wait(800); await page.getByRole('button', {name: `Open update ${draft.number}`}).click(); await wait(1500)
   if (phone) { await phoneView(page, 'pages'); await wait(1500) }
   const at = prev.locator('[data-words-at="words"]').first()
-  check(`${how}: the room's note on the cover can be typed over`, !!intro && (await at.innerText()).includes(intro))
+  check(`${how}: the room's note on the cover can be typed over`, !!intro && (await at.innerText().then(read)).includes(intro))
   const press = async () => { const b = await at.boundingBox(); if (phone) await page.touchscreen.tap(b.x + 20, b.y + 6); else await page.mouse.click(b.x + 20, b.y + 6); await wait(500) }
   await press(); await page.keyboard.press('Escape'); await wait()
   check(`${how}: looking changes nothing`, !(await stored()).words && (await call(`/rooms/${hm.id}`)).room.intro === intro)
@@ -312,7 +315,7 @@ for (const phone of [false, true]) {
   }
   const coverSel = phone ? '.pcover' : '.cv-t'
   check(`${on}: the cover title is typed on the page`, (await retype('title:b1', coverSel, 'A new mark')) && (await block('b1')).heading === 'A new mark', JSON.stringify(await block('b1')))
-  check(`${on}: and drawn there`, (await prev.locator(`${coverSel} h2:visible`).first().innerText()).includes('A new mark'))
+  check(`${on}: and drawn there`, (await prev.locator(`${coverSel} h2:visible`).first().innerText().then(read)).includes('A new mark'))
   await retype('title:b1', coverSel, '')
   if ((await typing.count()) === 1) { await page.keyboard.press('Escape'); await wait(900) }
   check(`${on}: emptied, nothing of his own is stored`, !(await block('b1')).heading)

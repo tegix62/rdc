@@ -57,6 +57,17 @@ jobs:
         env:
           BROWSER: webkit
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - name: The same on the code before this branch (temporary)
+        if: matrix.run == 'checks' && !cancelled()
+        run: |
+          git fetch --depth 1 origin main && git worktree add "$RUNNER_TEMP/before" FETCH_HEAD
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/before/node_modules"
+          ln -s "$PWD/studio/node_modules" "$RUNNER_TEMP/before/studio/node_modules"
+          cp scripts/test-pages-behaviour.mjs "$RUNNER_TEMP/before/scripts/"
+          cd "$RUNNER_TEMP/before" && node scripts/test-pages-behaviour.mjs
+        env:
+          BROWSER: webkit
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - name: Random use
         if: matrix.run != 'checks'
         run: |

@@ -40,13 +40,15 @@ export function SiteFrame({sections, layoutSpec, wrap, width, screen, onSizes}: 
       prepare(doc)
       const followed = await follow(client, sections)
       const html = await drawSections({sections: followed, layoutSpec, where: 'Pages'})
-      if (turn.current !== mine) return
+      /* the drawing took a moment: by now the page may have changed, or the frame be gone */
+      if (turn.current !== mine || frame.current?.contentDocument !== doc) return
       put(doc, html, wrap, screen)
       hydrate(doc)
       last.current = ''
       again.current()
     }
     void go().catch((e) => console.error('[pages] the page could not be drawn', e))
+    return () => { turn.current++ }
   }, [source])
   useEffect(() => {
     const doc = frame.current?.contentDocument

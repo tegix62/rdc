@@ -28,6 +28,8 @@ export type BlockSpec = {
   pick?: false;
   /** Media: false when its pictures show no numbers */
   numbers?: false;
+  /** Media, in a deck: true when its pictures are cropped to fill the page */
+  crop?: true;
 };
 
 /** The label keys a block of each type can reword. */
@@ -126,6 +128,7 @@ export function validateBlocks(json: string): string {
       }
       if (raw.pick === false) b.pick = false;
       if (raw.numbers === false) b.numbers = false;
+      if (raw.crop === true) b.crop = true;
     }
     if (b.type === 'cover' && raw.heading !== undefined) {
       if (typeof raw.heading !== 'string') throw new Error('A cover title must be text.');
@@ -164,6 +167,7 @@ export function parseBlocks(json: string | null | undefined): BlockSpec[] | null
       if (Array.isArray(raw.items)) b.items = [...new Set(raw.items.filter(isNumber))].filter((n) => !out.some((x) => x.items?.includes(n)));
       if (raw.pick === false) b.pick = false;
       if (raw.numbers === false) b.numbers = false;
+      if (raw.crop === true) b.crop = true;
     }
     if (b.type === 'cover' && typeof raw.heading === 'string' && raw.heading.trim()) b.heading = raw.heading.trim().slice(0, TITLE_MAX);
     if (b.type === 'note') {
@@ -228,7 +232,7 @@ export function validateSetups(input: unknown): string {
 export function stripCoverTitle(blocks: BlockSpec[]): BlockSpec[] {
   return blocks.filter((b) => !b.items).map((b) => {
     if (b.type !== 'cover' && b.type !== 'set') return b;
-    const {heading: _h, pick: _p, numbers: _n, ...rest} = b;
+    const {heading: _h, pick: _p, numbers: _n, crop: _c, ...rest} = b;
     return rest;
   });
 }

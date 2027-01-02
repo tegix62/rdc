@@ -100,3 +100,5 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - Its pages have no top line, update number or date: the cover reads the deck's name and "Selected work".
 - Its pictures are not watermarked or numbered unless asked. Manage is its name, and Close deck / Reopen deck.
 - The unused pitch storage is gone from the code (`pitch_refs_json`, item kind `portfolio`); the database columns stay.
+- A deck's Media has "Crop to fill" (off to begin with): the same arrangement stretched to the page, pictures cropped.
+  Client rooms never crop, and a deck's phone view stays whole.

@@ -1,6 +1,7 @@
 /*
   THE MIX: a set of pictures laid over pages, a different way for every seed (spec 2027-01-01-rooms-play-present).
-  Every picture whole and at its own shape, in order, filling the page. One engine for a room's sketches, its mood
+  Every picture whole and at its own shape, in order, filling the page (unless a deck asks to crop to fill: then the
+  same arrangement is stretched to the page, and the drawing crops each picture to its place). One engine for a room's sketches, its mood
   boards and a box placed by hand.
 
   An arrangement is a tree of rows and columns. With the pictures' shapes fixed, a tree has one exact size for a given
@@ -73,12 +74,14 @@ function grow(rng: () => number, from: number, to: number, row: boolean): Tree {
   return {row, kids: at.slice(1).map((z, k) => grow(rng, at[k], z, !row))}
 }
 
-function place(t: Tree, ratios: number[], gap: number, x: number, y: number, w: number, h: number, out: Spot[]): void {
+/** `stretch`: the parts share the whole of w x h in proportion, whatever their shapes. */
+function place(t: Tree, ratios: number[], gap: number, x: number, y: number, w: number, h: number, out: Spot[], stretch = false): void {
   if ('i' in t) { out.push({i: t.i, x, y, w, h}); return }
-  for (const k of t.kids) {
-    const l = line(k, ratios, gap)
-    const kw = t.row ? l.a * h + l.b : w, kh = t.row ? h : (w - l.b) / l.a
-    place(k, ratios, gap, x, y, kw, kh, out)
+  const sizes = t.kids.map((k) => { const l = line(k, ratios, gap); return t.row ? l.a * h + l.b : (w - l.b) / l.a })
+  const by = stretch ? ((t.row ? w : h) - gap * (t.kids.length - 1)) / sizes.reduce((s, v) => s + v, 0) : 1
+  for (const [at, k] of t.kids.entries()) {
+    const kw = t.row ? sizes[at] * by : w, kh = t.row ? h : sizes[at] * by
+    place(k, ratios, gap, x, y, kw, kh, out, stretch)
     if (t.row) x += kw + gap
     else y += kh + gap
   }
@@ -98,7 +101,7 @@ function sized(t: Tree, ratios: number[], w: number, h: number, gap: number): {s
   Every picture of `tiles` in a w x h box, `gap` apart. `as`: the box the way is chosen for, when the same page is also
   drawn in another shape (3:2 takes the way chosen for 16:9).
 */
-export function mixFit(tiles: {ratio: number}[], w: number, h: number, gap: number, seed: number, as: {w: number; h: number} = {w, h}): Spot[] {
+export function mixFit(tiles: {ratio: number; crop?: true}[], w: number, h: number, gap: number, seed: number, as: {w: number; h: number} = {w, h}): Spot[] {
   if (!tiles.length || w <= 0 || h <= 0) return []
   const ratios = tiles.map(shape)
   const rng = mulberry32(seed)
@@ -118,7 +121,13 @@ export function mixFit(tiles: {ratio: number}[], w: number, h: number, gap: numb
   const clear = all.filter((c) => c.least >= Math.min(most, Math.max(MIN_SIDE, most * 0.58)))
   const best = Math.max(...clear.map((c) => c.fill))
   const good = clear.filter((c) => c.fill >= best * 0.72)
-  const s = sized(good[Math.floor(rng() * good.length)].tree, ratios, w, h, gap) ?? sized(good[0].tree, ratios, w, h, gap)
+  const {tree} = good[Math.floor(rng() * good.length)]
+  if (tiles[0].crop) {
+    const spots: Spot[] = []
+    place(tree, ratios, gap, 0, 0, w, h, spots, true)
+    if (spots.every((q) => q.w > 0 && q.h > 0)) return spots.sort((a, b) => a.i - b.i)
+  }
+  const s = sized(tree, ratios, w, h, gap) ?? sized(good[0].tree, ratios, w, h, gap)
   if (!s) return []
   // narrower than the page: on the left edge, the right edge or in the middle; lower than it: from the top
   const dx = side < 0.5 ? 0 : side < 0.8 ? w - s.w : (w - s.w) / 2

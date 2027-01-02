@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 103453,
-    "why": "2 Jan 2027: decks (the Presentation tab) are new: a room with no client, its database step and its test; the unused pitch storage left."
+    "max": 103483,
+    "why": "2 Jan 2027: decks (the Presentation tab) and their crop to fill are new, with their tests; the unused pitch storage left."
   },
   "onePlace": {
     "field": {

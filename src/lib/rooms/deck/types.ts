@@ -19,6 +19,8 @@ export type Tile = {
   look?: true;
   /** shown without its number */
   bare?: true;
+  /** a deck's Media set to crop to fill: the picture covers its place */
+  crop?: true;
   href?: string;
 };
 

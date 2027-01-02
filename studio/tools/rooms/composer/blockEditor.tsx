@@ -66,6 +66,7 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
               onAdding={mediaOf(b).length ? undefined : () => setBlock(b.id, {numbers: false})} />
             {!deck && mediaOf(b).length > 0 && <Tick data-can-pick="" label={COPY.blocks.canPick} on={b.pick !== false} onChange={(on) => setBlock(b.id, {pick: on ? undefined : false})} />}
             {mediaOf(b).length > 0 && <Tick data-numbers="" label={COPY.blocks.numbers} on={b.numbers !== false} onChange={(on) => setBlock(b.id, {numbers: on ? undefined : false})} />}
+            {deck && mediaOf(b).length > 0 && <Tick data-crop="" label={COPY.blocks.crop} on={!!b.crop} onChange={(on) => setBlock(b.id, {crop: on || undefined})} />}
             {/* empty, it can be a video or the mood board instead: an update shows one of each */}
             {!deck && !mediaOf(b).length && (b.items || u.d.setSource !== 'board') && (
               <>

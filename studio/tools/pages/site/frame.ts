@@ -47,7 +47,7 @@ main.wrap{background:transparent}
 @media (max-width:40rem){.is-strip [data-empty]{height:min(var(--strip-h),calc(88vw / var(--ar,1)));aspect-ratio:var(--ar)}}
 .strip-rule{pointer-events:none}
 /* a post: its words hide the grid lines behind them, and a paragraph with none keeps its line */
-.layout-post__cell>.prose{background:#fff}
+.layout-post__cell>.prose{background:var(--color-white)}
 .blog-article .prose p:empty{min-height:1.5em}
 .blog-article [data-hole]{height:160px;margin:2rem 0}
 /* the frame never scrolls: nothing waits to be scrolled to */
@@ -119,6 +119,7 @@ export function hydrate(doc: Document): void {
   if (article && article.dataset.composed === undefined) {
     article.dataset.composed = ''
     const compose = () => startComposer('.prose p', hyphenateSync, article)
+    void article.offsetHeight // laid out first, so the fonts it needs are asked for: lines measured without them break wrong
     if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(compose)
     else compose()
   }

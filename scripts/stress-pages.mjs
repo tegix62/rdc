@@ -125,7 +125,9 @@ async function run(seed) {
         const here = words(l.text), held = words(JSON.stringify(await now()))
         if (here !== held) wrong(`the page shows ${here || 'none'} of the words typed, the saved page has ${held || 'none'}`)
       }
-      const fresh = [...covers(l)].filter((c) => !first.has(c))
+      let fresh = [...covers(l)].filter((c) => !first.has(c))
+      /* the site's own drawing takes a few frames: what is still covered after them is what counts */
+      if (fresh.length) { await wait(1200); const still = covers(await look()); fresh = fresh.filter((c) => still.has(c)) }
       if (fresh.length && !(await p.evaluate(() => document.activeElement?.isContentEditable))) { wrong(`covered: ${fresh.slice(0, 2).join('; ')}`); fresh.forEach((c) => first.add(c)) }
       if (!failing && !(await p.evaluate(() => !!window.__fail))) {
         const after = await now()

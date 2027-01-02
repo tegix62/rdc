@@ -60,6 +60,9 @@ E2, then the old form (where the big cut is), then E8 and E10 with pictures firs
 After E3 part 1 (1 Jan): **104,072** (103,225 on main before it). Up, because the old drawing still serves Home, posts and
 the Blog page. It comes out with parts 2 and 3.
 
+After E3 part 2 (2 Jan): **104,285** (104,085 with part 1 and main together, before it). The old post drawing and the Blog
+page's list are gone; what was added is tests, about as many lines as they took away and more.
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)
@@ -184,6 +187,19 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   mouse and by finger, also in Safari's engine on GitHub. Astro calls running components in a browser experimental.
   Still the old drawing: **Home, blog posts, the Blog page** (parts 2 and 3) and the top of a case study (`CaseTop`). So
   nothing of it could be deleted yet and the twins stay listed: take each out with the part that removes its last use.
+- [ ] E3, part 2 of 3 (2 Jan): **blog posts and the Blog page** in Pages are the site's own drawing too. A post is drawn by
+  `components/PostArticle.astro`, which the post's own page uses, so there is one drawing; `PostsFace` and the post
+  canvas's own words and pictures are gone. Nothing saved changed and visitors see no change. Left, on purpose: what the
+  post page puts under a post (related work, more posts, email sign-up) is not shown; pieces on a post no longer glide to
+  their new places; the first drag on a post never laid out still puts it on the grid, as before. Only **Home** and the top
+  of a case study are still drawn by hand (part 3).
+- The site's built CSS gives `:is()` more weight than the source says (`:-webkit-any`), so a post's words on a phone had
+  space the source did not ask for. Now written out in `03-blog.css`. Anything Pages draws differently from the built
+  site with the same rules is worth checking for this first.
+- [ ] After Undo or Remove, the boxes Pages lays over the page can trail the site's redraw by a few frames.
+  `stress-pages.mjs` now looks again before calling a piece covered.
+- [ ] **Needs Chris:** the Blog page's opening line is grey on the live site and black in Pages, which draws it as an
+  ordinary text block. The live page will turn black the first time the Blog page is published from Pages.
 - [ ] **Needs Chris:** a button on a case study's navy band looks to get dark words on navy (`.work-band a` takes the
   band's color). Found while comparing; not changed, since visitors would see it.
 

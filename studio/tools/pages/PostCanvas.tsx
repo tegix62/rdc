@@ -818,7 +818,10 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
   })
   /* what the site drew for a piece: its box on the layout, else its words, pictures and blocks */
   const keysIn = (p: Piece) => p.items.map((i: any) => String(i?._key))
-  const boxOfPiece = (p: Piece): Box | undefined => site && (site.cells.get(keysIn(p)[0]) ?? around(keysIn(p).map((k) => site.paras.get(k) ?? sizes!.blocks.get(k)?.box ?? (k === 'header' ? site.hero : undefined))))
+  /* In one column the site keeps the body's order, and a box of words may go on past a block that stands beside it on a
+     layout: its box is its first unbroken run, or it would lie over the block. The rest is still pressed where it stands. */
+  const run = (keys: string[]) => { const at = keys.map((k) => list.findIndex((b) => b?._key === k)); const end = at.findIndex((n, i) => i > 0 && n > at[i - 1] + 1); return site?.grid || end < 0 ? keys : keys.slice(0, end) }
+  const boxOfPiece = (p: Piece): Box | undefined => site && (site.cells.get(keysIn(p)[0]) ?? around(run(keysIn(p)).map((k) => site.paras.get(k) ?? sizes!.blocks.get(k)?.box ?? (k === 'header' ? site.hero : undefined))))
   const elsOf = (p: Piece): HTMLElement[] => {
     if (!site) return []
     const cell = site.cells.get(keysIn(p)[0])

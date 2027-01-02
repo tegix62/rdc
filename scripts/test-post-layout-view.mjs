@@ -114,6 +114,18 @@ check('nothing was written by looking', (await page.evaluate(() => (window.__pat
   check('one box to each run of paragraphs and each picture, in the order written', kinds.join() === want.join(), `${kinds.join()} vs ${want.join()}`)
 }
 
+/* no layout, and a block between two runs of words: no box lies over another (a box of words once ran on past the block) */
+{
+  const pics = {_type: 'mediaRowSection', _key: 'mid', items: ['x', 'y'].map((k) => ({_type: 'mediaImage', _key: k, image: {_type: 'image', asset: {_type: 'reference', _ref: `image-${k}abc-800x600-jpg`}}}))}
+  await page.evaluate(() => window.__unmount()); await frame()
+  const long = Array(12).fill(SENTENCE).join('. ')
+  await render({_id: 'drafts.post1', body: [blk('m1', 'zq2x'), {...pics, items: pics.items.slice(0, 1)}, blk('m3', SENTENCE), blk('m4', long)]}); await drawn()
+  const over = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-cell]')].map((c) => c.getBoundingClientRect()); return r.flatMap((a, i) => r.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4).map((b) => [a.top, a.bottom, b.top, b.bottom].map(Math.round))) })
+  check('no box lies over another in a post read as one column', over.length === 0 && (await page.locator('[data-cell]').count()) > 1, JSON.stringify(over))
+}
+await page.evaluate(() => window.__unmount()); await frame()
+await render({_id: 'drafts.post1', body})
+
 /* a layout (Studio mounts a new view for a document; the preview above goes with the old one) */
 await page.evaluate(() => window.__unmount()); await frame()
 await render({_id: 'drafts.post1', body, layoutSpec: spec})

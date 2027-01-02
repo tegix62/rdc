@@ -6,7 +6,6 @@
 */
 import {wordsCss} from './DrawnWords'
 import {useLayoutEffect, useRef, useState} from 'react'
-import type {RefObject} from 'react'
 import {NAVY, FAINT, GUIDE} from '../look'
 
 export const PULL = 34
@@ -91,27 +90,6 @@ ${wordsCss('[data-words-lines]')}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `
-
-/**
- * Pieces placed by a CSS grid (a post's) slide to their new places as the others do by themselves: each child with a
- * `data-index` is drawn from where it was. `fresh` changing (another page, another width) places them with no slide.
- */
-export function useSlide(root: RefObject<HTMLElement | null>, moved: unknown, fresh: string): void {
-  const was = useRef<{fresh: string; at: Map<string, {x: number; y: number}>}>({fresh: '', at: new Map()})
-  useLayoutEffect(() => {
-    const at = new Map<string, {x: number; y: number}>()
-    const still = was.current.fresh !== fresh || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    root.current?.querySelectorAll<HTMLElement>('[data-grid] > [data-index]').forEach((el) => {
-      const now = {x: el.offsetLeft, y: el.offsetTop}
-      const old = was.current.at.get(el.dataset.piece ?? '')
-      at.set(el.dataset.piece ?? '', now)
-      /* added to a slide still going, so one that is overtaken goes on from where it is */
-      if (!still && old && (old.x !== now.x || old.y !== now.y)) el.animate?.([{translate: `${old.x - now.x}px ${old.y - now.y}px`}, {translate: '0px 0px'}], {duration: 120, easing: 'ease-out', composite: 'add'})
-    })
-    was.current = {fresh, at}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moved, fresh])
-}
 
 /* the scrolling area the page is drawn in, and its size as it changes */
 export function useArea() {

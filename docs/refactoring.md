@@ -198,6 +198,13 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   site with the same rules is worth checking for this first.
 - [ ] After Undo or Remove, the boxes Pages lays over the page can trail the site's redraw by a few frames.
   `stress-pages.mjs` now looks again before calling a piece covered.
+- Two things part 2 got wrong first and now has checks for: the tint of a picked box on a post covered its words (the
+  words are under everything Pages draws now, so a tint must be see-through), and controls inside a shrunk page shrink
+  with it (a phone's Computer view is about a third: size them with `--px`).
+- [ ] Random use in Safari's engine on a Mac, seen 2 Jan, not fixed: on a phone, `chateau-seven` (seed 35) can leave one
+  piece covering another after Undo, Shuffle and an add; it does the same without part 2. Seed 51 once raised the
+  browser's "ResizeObserver loop" notice on a post. Seeds 10 and 30 sometimes read a never-laid-out post's words box
+  59px narrow just after opening, and right from then on.
 - [ ] **Needs Chris:** the Blog page's opening line is grey on the live site and black in Pages, which draws it as an
   ordinary text block. The live page will turn black the first time the Blog page is published from Pages.
 - [ ] **Needs Chris:** a button on a case study's navy band looks to get dark words on navy (`.work-band a` takes the

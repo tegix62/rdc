@@ -12,7 +12,12 @@
 export const DEFAULT_DISCLAIMER =
   'Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable.'
 export const MAX_SIDE = 1600
-const PAPER = '#ffffff'
+
+const seeThrough = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+  const px = ctx.getImageData(0, 0, w, h).data
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return true
+  return false
+}
 
 function drawMark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string) {
   const size = Math.max(12, Math.round(Math.max(w, h) * 0.018))
@@ -63,13 +68,14 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
-    const plain = c.getContext('2d')!
-    plain.fillStyle = PAPER // a see-through picture would come out black as a jpg
-    plain.fillRect(0, 0, w, h)
-    plain.drawImage(bmp, 0, 0, w, h)
+    const ctx = c.getContext('2d')!
+    ctx.drawImage(bmp, 0, 0, w, h)
     bmp.close()
-    const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode'))), 'image/jpeg', 0.85))
-    return {file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '-client.jpg', {type: 'image/jpeg'}), width: w, height: h}
+    // a see-through picture stays one: never a jpg, which has no clear. A browser that cannot write webp gives a png
+    const type = file.type !== 'image/jpeg' && seeThrough(ctx, w, h) ? 'image/webp' : 'image/jpeg'
+    const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode'))), type, 0.85))
+    const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1]
+    return {file: new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-client.${ext}`, {type: blob.type}), width: w, height: h}
   }
   const measure = document.createElement('canvas').getContext('2d')!
   measure.font = `400 ${fontSize}px Arial, sans-serif`
@@ -80,7 +86,7 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
   c.width = w
   c.height = Math.round(h + strip)
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = PAPER
+  ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, c.width, c.height)
   ctx.drawImage(bmp, 0, 0, w, h)
   drawMark(ctx, w, h, opts.mark || 'RUMEAU DESIGN CO · INTERNAL')

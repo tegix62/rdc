@@ -82,6 +82,8 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - Picked pictures go up as dropped sketches do, but with no watermark unless Watermark is ticked.
 - A Media has a Numbers tick. It starts off when its first pictures come from the site; a picked one still shows its number.
   Dropped sketches stay numbered and watermarked.
+- Nothing is put behind a see-through picture (Chris, 2 Jan): an unwatermarked copy keeps its clear parts, and with Numbers off
+  it has no white box or outline on the page.
 - Studio only: the standalone Rooms page cannot read the site's work, so it has no button.
 
 ## Left

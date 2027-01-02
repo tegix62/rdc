@@ -53,7 +53,7 @@ export const DOC = `<!doctype html><html><head><meta charset="utf-8"><meta name=
 <style>${TOKENS}\n${roomCss}\n${OVERLAY}\n${WORDS_CSS}</style></head><body><div class="room" id="r"></div></body></html>`
 
 /** A page being edited by hand: its boxes get handles on the preview. A dealt page gets them too: the first drag makes it hand-made. */
-export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number; cell?: boolean}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
+export type HandEdit = {/** the frame's module row height: 8 (16:9) or 10 (3:2); boxes are kept in 16:9 units and drawn stretched */ rowH?: number; /** where the field starts: 5 under a room's top line, 2 in a deck */ top?: number; /** a drawn-out area (in 16:9 units) the page is asked to fill, and where on screen to ask what it is */ onDraw?: (rect: {x: number; y: number; w: number; h: number}, at: {left: number; top: number; cell?: boolean}) => void; key: string; hand: HandPage; blocks: BlockSpec[]; lattice: LatticeName; name: (blockId: string) => string; onChange: (h: HandPage) => void; /** the box the phone's Arrange panel has selected: drawn with its name and an outline */ selected?: number; /** a finger tapped a box that is not selected: make it the selected one (a phone) */ onSelectBox?: (i: number) => void}
 
 /** Editing the phone's own layout by touch (the Phone preview): tap a block to select it, drag the selected one to a new place in the scroll. */
 export type PhoneEdit = {
@@ -387,18 +387,19 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   ov.style.cssText = `left:${sec.offsetLeft}px;top:${sec.offsetTop}px;width:${sec.offsetWidth}px;height:${sec.offsetHeight}px`
   const unit = () => sec.clientWidth / 62
   const rowH = e.rowH ?? 8
-  const frameH = rowH === 8 ? 35 : 41
+  const top = e.top ?? 5
+  const frameH = rowH < 10 ? 35 : 41
   // heights in the frame being drawn and the 16:9 units the boxes are kept in
   const toFrame = (y: number) => stretchWith(rowH, y)
   const fromFrame = (y: number) => unstretchWith(rowH, y)
   const marked = new Set(overlaps(e.hand, e.blocks))
   e.hand.boxes.forEach((b, i) => {
     const el = doc.createElement('div')
-    const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - 5 === b.y)
+    const piece = page.lay.find((l) => l.R.x - 2 === b.x && l.R.y - top === b.y)
     const spec = e.blocks.find((x) => x.id === b.block)
     el.className = `hb${marked.has(i) ? ' ov' : ''}${e.selected === i ? ' sel' : ''}${['words', 'note', 'next'].includes(spec?.type ?? '') ? ' wd' : ''}`
     el.setAttribute('data-hbox', String(i))
-    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((toFrame(b.y) + 5) / frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((toFrame(b.y + b.h) - toFrame(b.y)) / frameH) * 100}%`
+    el.style.cssText = `left:${((b.x + 2) / 62) * 100}%;top:${((toFrame(b.y) + top) / frameH) * 100}%;width:${(b.w / 62) * 100}%;height:${((toFrame(b.y + b.h) - toFrame(b.y)) / frameH) * 100}%`
     el.innerHTML = `<span class="nm">${(e.name(b.block) || '').replace(/</g, '&lt;')}${piece?.continues ? ', continues' : ''}</span>` +
       ['left', 'right', 'top', 'bottom', 'tl', 'tr', 'bl', 'br'].map((h) => `<i class="hd" data-h="${h}"></i>`).join('')
     el.dataset.type = spec?.type ?? ''
@@ -448,7 +449,7 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
   const askAt = (clientX: number, clientY: number) => {
     const r = ov.getBoundingClientRect()
     const x = (clientX - r.left) / unit() - 2
-    const y = fromFrame((clientY - r.top) / (ov.clientHeight / frameH) - 5)
+    const y = fromFrame((clientY - r.top) / (ov.clientHeight / frameH) - top)
     const fr = doc.defaultView?.frameElement?.getBoundingClientRect()
     ref.current?.onDraw?.({x: x - 9, y: y - 4, w: 18, h: 8}, {left: (fr?.left ?? 0) + clientX, top: (fr?.top ?? 0) + clientY, cell: true})
   }
@@ -482,9 +483,9 @@ function drawHandles(doc: Document, page: Page | undefined, ref: {current: HandE
       const b = rect(u)
       const k = unit()
       const fy = ov.clientHeight / frameH
-      // from pixels to the frame's units, then the field's (2 across, 5 down), then 16:9 units
+      // from pixels to the frame's units, then the field's (2 across, `top` down), then 16:9 units
       const x = b.x / k - 2, w = b.w / k
-      const y1 = fromFrame(b.y / fy - 5), y2 = fromFrame((b.y + b.h) / fy - 5)
+      const y1 = fromFrame(b.y / fy - top), y2 = fromFrame((b.y + b.h) / fy - top)
       if (w < 3 || y2 - y1 < 3) { askAt(u.clientX, u.clientY); return } // a click, not an area: one cell where it landed
       const fr = doc.defaultView?.frameElement?.getBoundingClientRect()
       ref.current?.onDraw?.({x, y: y1, w, h: y2 - y1}, {left: (fr?.left ?? 0) + u.clientX, top: (fr?.top ?? 0) + u.clientY})

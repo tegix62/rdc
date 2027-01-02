@@ -13,7 +13,7 @@ import {isDealtKey, newHandKey, reshape, setHandPage, takeOverPage} from '../../
 import {movePage, pageBlockIds} from '../../../../src/lib/rooms/deck/movePage'
 import type {Layout} from '../../../../src/lib/rooms/deckData'
 import {addElement, addPageAfter, anchorOf, type Added, type Rect} from '../../../../src/lib/rooms/deck/elements'
-import {FORMATS} from '../../../../src/lib/rooms/deck/grid'
+import {rowsOf} from '../../../../src/lib/rooms/deck/grid'
 import type {Page} from '../../../../src/lib/rooms/deck/types'
 import type {ElementKind} from '../ElementChooser'
 import type {HandEdit} from '../Preview'
@@ -89,7 +89,7 @@ export function pageEdits({phoneSel, blocks, layout, pages, ctx, me, d, fmt, sel
     else setOpen(null)
   }
   const addPage = (i = at) => { const pg = pages[i]; if (pg) { const r = addPageAfter(pg, blocks, layout, rand); applyAdded(r); if (r) setSel(i + 1) } }
-  const rowH = FORMATS[fmt].rh
+  const {rh: rowH, top} = rowsOf(fmt, ctx.room.isDeck)
   const put = (kind: 'text' | 'sketches', rect?: Rect, part?: [number, number], cell?: boolean, on = cur) => {
     if (!on) return
     const r = addElement({kind, page: on, pages, blocks, layout, lattice, rand, rowH, rect, sketchCount, part, cell})
@@ -141,8 +141,8 @@ export function pageEdits({phoneSel, blocks, layout, pages, ctx, me, d, fmt, sel
   const arrangeOn = !armClosed && narrow && !phone && !!(curHand ?? dealtHand)
   // the box the Arrange panel has selected, kept inside the page's boxes (a block may be removed or the page may change under it)
   const armIdx = Math.min(armSel, Math.max(0, ((curHand ?? dealtHand)?.boxes.length ?? 1) - 1))
-  const edit: HandEdit | null = cur && curHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
-    : cur && dealtHand ? {rowH, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
+  const edit: HandEdit | null = cur && curHand ? {rowH, top, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: curHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => steer(setHandPage(layout, cur.hand!, h))}
+    : cur && dealtHand ? {rowH, top, onDraw: (rect, at) => setChooser({at, rect, cell: at.cell}), key: cur.key, hand: dealtHand, blocks, lattice, name, selected: arrangeOn ? armIdx : undefined, onSelectBox: arrangeOn ? setArmSel : undefined, onChange: (h) => { const key = newHandKey(layout, rand); const l = setHandPage(takeOverPage(layout, key, dealtHand), key, h); commit(listSaved ? {layout: l} : {blocks, layout: l}) }}
     : null
 
   return {steer, lattice, at, cur, name, curHand, locked, focusBlock, showBlock, selectBlock, onPiece, moveCurrentPage, canMovePage, addPage, choose, imagesUp, tryAnother, dealtHand, arrangeOn, armIdx, edit}

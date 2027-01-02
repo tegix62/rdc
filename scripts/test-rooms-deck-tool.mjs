@@ -95,6 +95,14 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
   eq(`${size}: the words stand beside the first pictures, the rest share a page`,
     hand.map((p) => p.boxes.map((b) => [b.block, b.part ?? null, b.x, b.w])), [[[written.id, null, 0, 18], [media.id, [0, 3], 20, 38]], [[media.id, [3, 5], 0, 58]]])
   if (phone) await phoneView(page, 'page')
+  else {
+    // no top line, so the pages stand as far from the top as from the sides
+    const m = await page.frameLocator('iframe').first().locator('.fr:has(.pc)').first().evaluate((fr) => {
+      const box = fr.getBoundingClientRect()
+      return Math.min(...[...fr.querySelectorAll('.pc')].map((p) => (p.getBoundingClientRect().top - box.top) / (box.width / 62)))
+    })
+    eq(`${size}: a deck's pages have no room kept for a top line`, m < 3, true)
+  }
   await page.locator('[data-manage]').click()
   const manage = page.locator('[data-deck-manage]')
   eq(`${size}: Manage is its name and closing it`, await manage.getByRole('button').allInnerTexts(), ['Close deck'])

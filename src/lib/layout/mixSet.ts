@@ -100,8 +100,9 @@ function sized(t: Tree, ratios: number[], w: number, h: number, gap: number): {s
 /**
   Every picture of `tiles` in a w x h box, `gap` apart. `as`: the box the way is chosen for, when the same page is also
   drawn in another shape (3:2 takes the way chosen for 16:9).
+  `near`: how close to the fullest way one must fill to be picked (a deck asks for nearly all of it: no holes).
 */
-export function mixFit(tiles: {ratio: number; crop?: true}[], w: number, h: number, gap: number, seed: number, as: {w: number; h: number} = {w, h}): Spot[] {
+export function mixFit(tiles: {ratio: number; crop?: true}[], w: number, h: number, gap: number, seed: number, as: {w: number; h: number} = {w, h}, near = 0.72): Spot[] {
   if (!tiles.length || w <= 0 || h <= 0) return []
   const ratios = tiles.map(shape)
   const rng = mulberry32(seed)
@@ -120,7 +121,7 @@ export function mixFit(tiles: {ratio: number; crop?: true}[], w: number, h: numb
   const most = Math.max(...all.map((c) => c.least))
   const clear = all.filter((c) => c.least >= Math.min(most, Math.max(MIN_SIDE, most * 0.58)))
   const best = Math.max(...clear.map((c) => c.fill))
-  const good = clear.filter((c) => c.fill >= best * 0.72)
+  const good = clear.filter((c) => c.fill >= best * near)
   const {tree} = good[Math.floor(rng() * good.length)]
   if (tiles[0].crop) {
     const spots: Spot[] = []

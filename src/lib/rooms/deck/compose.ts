@@ -9,7 +9,7 @@
 */
 import type {HandBox, DeckSettings, HandPage, Layout} from '../deckData.ts';
 import {BROWSE_PAGE} from './browse.ts';
-import {M, FIELD, FORMAT, setFormat, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
+import {M, FIELD, FORMAT, setFormat, rowsOf, BARE, stretchY, type FormatName, LATTICES, rect, bodyW, bodyX, rng, pick, seedFor, linesOf, headH, colsH, ncolFor, type LatticeName} from './grid.ts';
 import {fillSet} from '../../layout/sets.ts';
 import {mixFit, mixGround, mixMax, mixSplit} from '../../layout/mixSet.ts';
 
@@ -18,8 +18,8 @@ type SetMode = 'mix' | 'grid' | 'cluster' | 'gather' | 'gatherL' | 'gatherR' | '
 const isGather = (m: SetMode): m is 'gather' | 'gatherL' | 'gatherR' => m === 'gather' || m === 'gatherL' || m === 'gatherR';
 /** The mix: the next pictures, as many as a page takes, filling the region. The way is chosen for a 16:9 page of that width, so 3:2 draws the same one. */
 function mixOf(R: Region, tiles: Tile[], seed: number, take = Math.min(tiles.length, mixMax(tiles.length))): Fit {
-  const w = bodyW(R), wide = (R.h * 28) / FIELD.h;
-  return {cap: take, take, mode: 'gather', mix: true, spots: mixFit(tiles.slice(0, take), w, R.h, 1, seed, {w, h: wide})};
+  const w = bodyW(R), wide = (R.h * (3 * rowsOf('wide', BARE).rh + 4)) / FIELD.h;
+  return {cap: take, take, mode: 'gather', mix: true, spots: mixFit(tiles.slice(0, take), w, R.h, 1, seed, {w, h: wide}, BARE ? 0.94 : undefined)};
 }
 import {coverTitle, wordsOnCover, type BlockSpec, mainSet, setOf} from './blocks.ts';
 import type {Cover, DecisionGroup, DeckRoom, DeckUpdate, Fit, Page, PieceKind, Placed, Region, Tile} from './types.ts';
@@ -408,7 +408,7 @@ function handSetFit(R: Region, tiles: Tile[], mode: SetMode, lattice: LatticeNam
 
 /** The pages of one update, drawn in a format (Wide unless asked). A page of another format says so. */
 export function compose(u: DeckUpdate, room: DeckRoom, settings: DeckSettings, layout: Layout | null, opts: {last?: boolean; format?: FormatName} = {}): Page[] {
-  setFormat(opts.format ?? 'wide');
+  setFormat(opts.format ?? 'wide', room.isDeck);
   const pages = composeIn(u, room, settings, layout, opts);
   if (FORMAT !== 'wide') for (const p of pages) p.format = FORMAT;
   return pages;

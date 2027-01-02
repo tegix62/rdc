@@ -107,3 +107,5 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
   study is not touched. Only in the Studio, where case studies can be read.
 - Its pages start as hand-made ones (`casePages`): the words in a column with the first three pictures beside them, then up
   to six more together. Chris can drag them; Shuffle leaves them until they are given back.
+- A deck's pages keep no room for a top line, which it has not got: they stand 2 units from every edge (`rowsOf`), and
+  the mix only takes arrangements that fill nearly all of their place. Client rooms are as they were.

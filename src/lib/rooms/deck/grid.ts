@@ -27,12 +27,20 @@ export let RH = 8;
 export let FIELD = {x: 2, y: 5, w: 58, h: 28};
 export let FRAME_H = 35;
 export let FORMAT: FormatName = 'wide';
-export function setFormat(name: FormatName = 'wide') {
+/**
+  The module row's height and the field's top. A deck has no top line to keep clear (Chris, 2 Jan 2027: the margins were
+  far too thick), so its field starts as far down as it stands in from the sides, and its rows take up what that frees.
+*/
+export const rowsOf = (name: FormatName, bare?: boolean) => ({rh: FORMATS[name].rh + (bare ? 1 : 0), top: bare ? M : 5});
+export let BARE = false;
+export function setFormat(name: FormatName = 'wide', bare?: boolean) {
+  BARE = !!bare;
   const f = FORMATS[name];
   FORMAT = name;
-  RH = f.rh;
-  ROWS = [5, 5 + RH + 2, 5 + 2 * (RH + 2)];
-  FIELD = {x: 2, y: 5, w: 58, h: 3 * RH + 4};
+  const {rh, top} = rowsOf(name, bare);
+  RH = rh;
+  ROWS = [top, top + RH + 2, top + 2 * (RH + 2)];
+  FIELD = {x: 2, y: top, w: 58, h: 3 * RH + 4};
   FRAME_H = f.frameH;
 }
 /** y and h in Wide's units mapped onto the current format's rows (module rows keep their edges, gutters stay 2). */

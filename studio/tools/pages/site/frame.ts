@@ -130,8 +130,6 @@ export function hydrate(doc: Document): void {
   if (grid && grid.dataset.fit === undefined) { grid.dataset.fit = ''; fitPostPage(doc) }
   const form = doc.getElementById('contact-form')
   if (form && form.dataset.ready === undefined) { form.dataset.ready = ''; initContactForm(doc) }
-  /* a block the site draws with no height (Work with nothing featured) still needs a place to be picked */
-  for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) if (!e.offsetHeight) e.setAttribute('data-nothing', '')
   align(doc)
 }
 
@@ -143,7 +141,19 @@ function putDown(doc: Document): () => void {
   return () => { for (const [e, to] of carried) e.style.translate = to }
 }
 
+/* A block the site draws with no height (Work with nothing featured) still needs a place to be picked. Asked again each
+   time the page is read: before its pictures are in, a block that does draw has no height either. (One with nothing
+   inside is the place `marked` made.) */
+function keepPlaces(doc: Document): void {
+  for (const e of Array.from(doc.querySelectorAll<HTMLElement>('[data-k]'))) {
+    if (!e.childElementCount) continue
+    e.removeAttribute('data-nothing')
+    if (!e.offsetHeight) e.setAttribute('data-nothing', '')
+  }
+}
+
 export function align(doc: Document): void {
+  keepPlaces(doc)
   const carry = putDown(doc)
   for (const e of Array.from(doc.querySelectorAll<HTMLElement>('.page-sections, .work-band__inner'))) {
     const grid = e.querySelector<HTMLElement>(':scope > .work-section--layout-pages .layout-post__grid')

@@ -393,6 +393,16 @@ for (const width of [1440, 390]) for (const hand of ['mouse', 'finger']) {
   await t.ctx.close()
 }
 
+/* A block read as empty before its picture was in is given its own height once it has one: the mark that keeps an
+   empty block a place is not for good (random use, seed 35: a video lay under the next piece) */
+{
+  const t = await mount(390, 'mouse', 'pg1', (d) => { d.pg1.sections = [{_type: 'mediaRowSection', _key: 'nv', items: [pic('v')]}] })
+  await t.p.evaluate(() => { const doc = document.querySelector('[data-site]').contentDocument; doc.querySelector('[data-k="nv"]').setAttribute('data-nothing', ''); doc.querySelector('[data-k="nv"] img').dispatchEvent(new Event('load')) })
+  await t.wait()
+  check('a block once read as empty has its own height again when it has one', await t.p.evaluate(() => !document.querySelector('[data-site]').contentDocument.querySelector('[data-k="nv"]').hasAttribute('data-nothing')))
+  await t.ctx.close()
+}
+
 check('nothing went wrong in the console, posts and Blog too', !errors.length, errors.slice(0, 5).join('\n'))
 await browser.close()
 done()

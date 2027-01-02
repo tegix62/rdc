@@ -8,18 +8,16 @@
 */
 import {composeParagraph, restoreParagraph} from './paragraph'
 
-/** `root`: where to look, if not this page (Pages draws posts in a frame of its own). */
-export function startComposer(selector: string, patterns: (w: string) => string, root: ParentNode & Node = document): void {
-  const view = (root.ownerDocument ?? (root as Document)).defaultView!
+export function startComposer(selector: string, patterns: (w: string) => string): void {
   const widths = new WeakMap<Element, number>()
   const set = (ps: HTMLElement[]) =>
     ps.forEach((p) => {
       widths.set(p, p.clientWidth)
-      const narrow = !!view.matchMedia('(max-width: 40rem)')?.matches // nothing, in a frame that has gone
+      const narrow = matchMedia('(max-width: 40rem)').matches
       if (p.dataset.compose === 'phone' && !narrow) restoreParagraph(p) // asked for on a phone only
       else composeParagraph(p, patterns, narrow)
     })
-  const ps = [...root.querySelectorAll<HTMLElement>(selector)]
+  const ps = [...document.querySelectorAll<HTMLElement>(selector)]
   set(ps)
   const waiting = new Set<HTMLElement>()
   let timer: ReturnType<typeof setTimeout> | undefined

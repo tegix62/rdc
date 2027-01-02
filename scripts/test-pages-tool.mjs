@@ -1887,7 +1887,7 @@ for (const size of SIZES) {
     else check(`${what} an outlined button is drawn whole`, a[1] <= b[1] + 0.6 && a[0] <= b[0] + 0.6, `button to ${a}, its box to ${b}`) }
     check(`${what} outlined`, (await last(id, f)).outline === true && (await last(id, f)).label === 'See the work')
     /* left by picking something else while typing: kept */
-    await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150)
+    await field('label').fill('Still here'); { const c = await p.locator('[data-canvas]').boundingBox(); if (t.phone) await p.touchscreen.tap(c.x + 3, c.y + 200); else await p.mouse.click(c.x + 6, c.y + 300) } await t.wait(150); await p.waitForSelector('[data-block-fields]', {state: 'detached', timeout: 5000}).catch(() => {}) /* the site draws the post again first */
     check(`${what} words typed when the piece is left are kept`, (await last(id, f)).label === 'Still here' && (await p.locator('[data-block-fields]').count()) === 0, JSON.stringify(await last(id, f)))
     /* a button low on the screen: its fields come up into view, not under the edge */
     { const low = await button.boundingBox(); await p.evaluate((y) => { const c = document.querySelector('[data-canvas]'); c.scrollTop -= Math.min(c.getBoundingClientRect().bottom, innerHeight - 160) - 60 - y }, low.y); await t.wait() }

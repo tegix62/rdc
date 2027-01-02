@@ -8,7 +8,7 @@ import {setUp as mosaic} from '../../../../src/scripts/mosaic'
 import {setUp as gather} from '../../../../src/scripts/gather-block'
 import {wireStrips} from '../../../../src/scripts/strips'
 import {fitPostPage} from '../../../../src/lib/layout/postBaseline'
-import {startComposer} from '../../../../src/lib/compose/run'
+import {composeParagraph} from '../../../../src/lib/compose/paragraph'
 import {hyphenateSync} from 'hyphen/en-us'
 import {initContactForm} from '../../../../src/lib/contactForm'
 import {PLAIN} from '../../../../src/lib/plain'
@@ -114,14 +114,15 @@ export function hydrate(doc: Document): void {
   for (const [selector, setUp] of [['[data-mosaic]', mosaic], ['[data-gather]', gather]] as const)
     for (const block of Array.from(doc.querySelectorAll<HTMLElement>(selector))) if (block.dataset.ready === undefined) { block.dataset.ready = ''; setUp(block) }
   wireStrips(doc)
-  /* a post's paragraphs broken into lines as the post page breaks them (ParagraphComposer), once the fonts are in */
+  /* a post's paragraphs broken into lines as the post page breaks them (ParagraphComposer): at once, so they are
+     measured so, and again when the fonts are in, since lines chosen before then are chosen by the wrong widths */
   const article = doc.querySelector<HTMLElement>('.blog-article')
   if (article && article.dataset.composed === undefined) {
     article.dataset.composed = ''
-    const compose = () => startComposer('.prose p', hyphenateSync, article)
-    void article.offsetHeight // laid out first, so the fonts it needs are asked for: lines measured without them break wrong
-    if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(compose)
-    else compose()
+    void article.offsetHeight // laid out first, so the fonts it needs are asked for
+    const compose = () => { for (const p of Array.from(article.querySelectorAll<HTMLElement>('.prose p'))) composeParagraph(p, hyphenateSync, !!doc.defaultView?.matchMedia('(max-width: 40rem)')?.matches) }
+    compose()
+    void doc.fonts?.ready.then(compose)
   }
   const grid = doc.querySelector<HTMLElement>('.layout-post__grid')
   if (grid && grid.dataset.fit === undefined) { grid.dataset.fit = ''; fitPostPage(doc) }

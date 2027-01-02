@@ -38,6 +38,10 @@ const contents = (d) => {
   return out.filter(Boolean).sort().join('\n')
 }
 
+/* a stand-in the size its name says: the site's drawing gives a picture its file's own size, and one that fails to load
+   is drawn as a broken mark, at a size that depends on when it failed */
+const picture = (r) => { const [, w, h] = /-(\d+)x(\d+)\./.exec(r.request().url()) ?? []; return w ? r.fulfill({status: 200, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8fa5e6"/></svg>`}) : r.abort() }
+
 async function run(seed) {
   const doc = docs[seed % docs.length]
   const phone = onlySize ? onlySize === 'phone' : seed % 2 === 1
@@ -51,7 +55,7 @@ async function run(seed) {
   const did = [], bad = []
   const wrong = (what) => { if (bad.length < 6) bad.push(`${what}  <- ${did.slice(-4).join(' > ')}`) }
   p.on('pageerror', (e) => wrong(`error on the page: ${e.message.slice(0, 160)}`))
-  await p.route('**/*', (r) => (r.request().url() === 'https://tool.test/' ? r.fulfill({status: 200, contentType: 'text/html', body: `<meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${phone ? 844 : 1000}px"></div>`}) : r.abort()))
+  await p.route('**/*', (r) => (r.request().url() === 'https://tool.test/' ? r.fulfill({status: 200, contentType: 'text/html', body: `<meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${phone ? 844 : 1000}px"></div>`}) : picture(r)))
   await p.goto('https://tool.test/')
   await p.evaluate(([d, id, s]) => { let a = s + 7; Math.random = () => { a = (a * 16807) % 2147483647; return (a - 1) / 2147483646 }; window.__docs = Object.fromEntries(d.map((x) => [x._id, x])); window.__route = {docId: id} }, [all, doc._id, seed])
   /* what the page heard, said when a piece hangs */

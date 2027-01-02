@@ -24,7 +24,7 @@ export function UploadPanel({job, disclaimer, removed = 0, onClose, deck}: {
   const {phase, rows, skip, held, durable, away, verified, source, total: chosen} = useJobState(job)
   useShown(job)
   const pre = job.pre
-  const U: typeof COPY.upload = deck ? {...COPY.upload, ...COPY.deck.upload} : COPY.upload
+  const U: Record<keyof typeof COPY.upload, string> = deck ? {...COPY.upload, ...COPY.deck.upload} : COPY.upload
   const close = () => { job.close(); onClose?.() }
 
   const total = rows.length || chosen

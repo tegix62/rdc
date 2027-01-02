@@ -25,7 +25,9 @@ import {withoutBlock, type Rect} from '../../../src/lib/rooms/deck/elements'
 import type {DeckUpdate} from '../../../src/lib/rooms/deck/types'
 import {waiting, type Fields} from './keptChanges'
 import {holdIn} from './mediaOps'
-import {ownUploads, useJobAt, type Added as Uploaded, type Job} from './uploadJob'
+import {useClient} from 'sanity'
+import {CaseStudy, type Brought} from './CaseStudy'
+import {ownUploads, startJob, useJobAt, type Added as Uploaded, type Job} from './uploadJob'
 import {LABEL_MAX, type LabelKey} from '../../../src/lib/rooms/deckData'
 import type {WordsAt} from './previewWords'
 import {ALWAYS, isEmpty, newBlock, summary, withSketchesBlock} from './blocksUi'
@@ -57,6 +59,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   /** words as they are being typed on the preview: the panel shows them too */
   const [typedNow, setTypedNow] = useState<{at: WordsAt; value: string} | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [bringing, setBringing] = useState(false) // a case study is being chosen
+  const canRead = typeof useClient({apiVersion: '2024-01-01'}).config === 'function' // not on the standalone page
   /** a block just brought in with Add: shown even while it is still empty */
   const [fresh, setFresh] = useState<string[]>([]) // blocks brought in here: they stay in the list while they are empty
   const narrow = useNarrow()
@@ -126,10 +130,11 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
 
   /** a new block, after another when it is added on a page */
   const addBlock = (type: BlockType, after: string | null = null): string => {
+    if ((type as string) === 'case') { setBringing(true); return '' }
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && (!REPEATABLE.includes(type) || (type === 'set' && isEmpty(x, me, ctx.room))))
     const made = there ?? newBlock(blocks, type)
-    const b = !there && type === 'set' && ctx.room.deck ? {...made, numbers: false as const} : made
+    const b = !there && type === 'set' && ctx.room.isDeck ? {...made, numbers: false as const} : made
     const rest = blocks.filter((x) => x !== there)
     const at = after === null || after === b.id ? -1 : rest.findIndex((x) => x.id === after)
     if (at >= 0) setBlocks([...rest.slice(0, at + 1), b, ...rest.slice(at + 1)])
@@ -246,6 +251,18 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const tapped = !contents && open ? blocks.find((b) => b.id === open) : undefined
   const publish = sending({env, u: loadedUpdate, blocks, hidden, who, onChanged})
   const deck = !!loadedUpdate.full.room.deck
+  const study = deck && canRead
+  /* a case study: a Text with its name and summary, then a Media of its own that the pictures go up into */
+  const bringStudy = ({name, words, files}: Brought) => {
+    const note = {...newBlock(blocks, 'note'), heading: name, text: words}
+    const media: BlockSpec = {id: newBlock([...blocks, note], 'set').id, type: 'set', items: [], numbers: false}
+    commit({blocks: [...blocks, note, media]})
+    setFresh((f) => [...f, note.id, media.id])
+    setBringing(false)
+    setContents(true)
+    setOpen(media.id)
+    void startJob({roomId, updateId, slot: 'sketches', into: media.id, env, phaseId: loadedUpdate.upd.phase_id, disclaimer, files, plain: true}).start(disclaimer)
+  }
   const bar = {published, dirty: u.dirty, date: upd.date_label, publish, deck}
 
   return (
@@ -259,13 +276,13 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {/* the form scrolls on its own, so Send stays at its foot */}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
       {contents && (
-      <FormPane env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
+      <FormPane study={study} env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
         hidden={hidden} inline={inline} body={body} selectBlock={pe.selectBlock} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && !deck && <SendFooter {...bar} />} />
       )}
 
       {/* the preview */}
       {(!narrow || !contents) && (
-      <PreviewPane env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={mainSketches} disclaimer={disclaimer}
+      <PreviewPane study={study} env={env} u={loadedUpdate} pe={pe} blocks={blocks} layout={layout} pages={pages} ctx={ctx} me={me} sketches={mainSketches} disclaimer={disclaimer}
         narrow={narrow} phone={phone} setPhone={setPhone} fmt={fmt} setFmt={setFmt} lines={lines} setLines={setLines} contents={contents} setContents={setContents} hidden={hidden} onBack={onBack} onlyOne={onlyOne} addNote={addNote} chooser={chooser}
         imagePlace={imagePlace} imageUp={imageUp} imageInput={imageInput} imageRect={imageRect} imageCell={imageCell} begin={begin} stored={stored} editable={editable} setTyped={setTypedNow} typedOnPage={typedOnPage}
         phoneSel={phoneSel} setPhoneSel={setPhoneSel} setSel={setSel} setArmClosed={setArmClosed} setArmSel={setArmSel} setAddNote={setAddNote} setChooser={setChooser}
@@ -275,6 +292,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {tapped && <BlockPanel key={tapped.id} sheet={narrow} block={tapped} busy={u.busy} inline={inline} body={body} onOwn={(on) => setBlock(tapped.id, {own: on || undefined})} onRemove={() => removeBlock(tapped)} onClose={() => setOpen(null)} />}
 
       {/* outside the panes: Send is pressed from the pages and from the list */}
+      {bringing && <CaseStudy onAdd={bringStudy} onClose={() => setBringing(false)} />}
       {who.whoFor && <WhoFor env={env} u={loadedUpdate} who={who} onChanged={onChanged} />}
 
       {narrow && <PhoneSendBar {...bar} contents={contents} onContents={() => setContents(!contents)} onAdd={phone && !contents ? (at) => setChooser({at, bar: true}) : undefined} />}

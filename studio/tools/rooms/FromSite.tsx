@@ -14,7 +14,7 @@ import {COPY} from './ui/copy'
 import {startJob, useJobAt, type Place} from './uploadJob'
 
 /** The site's picture as a file; `at` numbers the names, so they keep the order they were picked in. */
-async function asFile(id: string, at: number, projectId: string, dataset: string) {
+export async function siteFile(id: string, at: number, projectId: string, dataset: string) {
   // no auto=format: the file is stored as it comes. A drawing (svg) is asked for as pixels
   const url = cdnSrc(id, projectId, dataset, 1600)!.replace('&auto=format', id.endsWith('-svg') ? '&fm=png' : '')
   const res = await fetch(url)
@@ -44,7 +44,7 @@ export function FromSite({env, place, phaseId, disclaimer, before, onAdding}: {
     setState('fetching')
     const {projectId, dataset} = client.config()
     try {
-      const files = await Promise.all(picked.map((id, i) => asFile(id, i, projectId as string, dataset as string)))
+      const files = await Promise.all(picked.map((id, i) => siteFile(id, i, projectId as string, dataset as string)))
       await onAdding?.()
       close()
       // picked here already, so it does not ask a second time

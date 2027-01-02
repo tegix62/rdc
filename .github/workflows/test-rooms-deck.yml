@@ -23,6 +23,7 @@ on:
       - 'scripts/test-rooms-pdf.mjs'
       - 'scripts/test-rooms-from-site.mjs'
       - 'scripts/test-rooms-deck-tool.mjs'
+      - 'studio/tools/rooms/casePictures.ts'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-screen.mjs'
       - 'scripts/test-rooms-connection.mjs'

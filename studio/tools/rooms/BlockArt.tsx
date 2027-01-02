@@ -32,7 +32,8 @@ const ART: Record<BlockType, ReactNode> = {
 
 const item = (t: BlockType): AddItem => ({id: t, label: BLOCK_NAME[t], art: ART[t]})
 /** What a plus offers, in its two groups (blocksUi.ts). */
-export const addItems = ({first, project}: ReturnType<typeof offers>): AddItem[] => [...first.map(item), ...project.map((t, i) => ({...item(t), ...(i ? {} : {group: COPY.elements.project})}))]
+/** `study`: a deck can also take a whole case study, which comes in as a Text and a Media (CaseStudy.tsx). */
+export const addItems = ({first, project}: ReturnType<typeof offers>, study = false): AddItem[] => [...(study ? [{id: 'case', label: COPY.caseStudy.title, art: ART.media}] : []), ...first.map(item), ...project.map((t, i) => ({...item(t), ...(i ? {} : {group: COPY.elements.project})}))]
 
 /* What an area drawn on the page offers (ElementChooser.tsx): the same drawings, by the names it uses. */
 export const elementArt = {text: ART.note, image: ART.media, sketches: ART.set}

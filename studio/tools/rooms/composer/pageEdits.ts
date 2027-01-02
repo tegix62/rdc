@@ -100,6 +100,7 @@ export function pageEdits({phoneSel, blocks, layout, pages, ctx, me, d, fmt, sel
   const choose = (c: ElementKind | BlockType) => {
     const rect = chooser?.rect
     setChooser(null)
+    if ((c as string) === 'case') return void addBlock(c as BlockType, null) // it asks which one first (CaseStudy.tsx)
     // the plus of the phone's own view: after the block that is picked, or at the end
     if (chooser?.bar) return c === 'newpage' ? addPage() : focusBlock(addBlock(c as BlockType, phoneSel))
     // from the plus: words go in a box on this page (a new one after the cover and the like), a page after it, anything else after what is on it

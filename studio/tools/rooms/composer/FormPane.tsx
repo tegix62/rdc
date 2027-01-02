@@ -11,7 +11,7 @@ import {Setups} from './Setups'
 import type {Env} from './types'
 import type {Update} from './useUpdate'
 
-export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock, showBlock, removeBlock, hidden, inline, body, selectBlock, picks, setPicks, onBack, footer}: {
+export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock, showBlock, removeBlock, hidden, inline, body, selectBlock, picks, setPicks, onBack, footer, study}: {
   env: Env
   u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   narrow: boolean; blocks: BlockSpec[]
@@ -20,6 +20,7 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
   hidden: Set<string>; inline: (b: BlockSpec) => ReactNode; selectBlock: (id: string) => void
   body: (b: BlockSpec) => ReactNode
   picks: number; setPicks: (n: number) => void; onBack?: () => void
+  study: boolean
   /** what stays at the foot of the form */
   footer: ReactNode
 }) {
@@ -45,7 +46,7 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
           </Select>
         </Section>}
 
-        <BlockList deck={deck} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
+        <BlockList study={study} deck={deck} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (id && !narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
 
         {!deck && <Section title="More" fold>
           <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />

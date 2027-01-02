@@ -73,6 +73,16 @@ export const COPY = {
     picked: '{name} picked',
     notSent: 'not sent yet',
   },
+  caseStudy: {
+    title: 'Case study',
+    none: 'No case studies to read here',
+    locked: 'Password protected on the site',
+    name: 'Name',
+    summary: 'Summary',
+    count: 'Pictures: {a} of {b}',
+    picture: 'Picture {n}',
+    add: 'Add case study',
+  },
   deck: {
     name: 'Name',
     close: 'Close deck',

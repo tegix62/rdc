@@ -35,8 +35,8 @@ import {rand, type Chosen, type pageEdits} from './pageEdits'
 import {useSpaceKey} from '../spaceKey'
 import {COLOR} from '../../look'
 
-export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, contents, setContents, hidden, onBack, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, publish}: {
-  env: Env
+export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketches, disclaimer, narrow, phone, setPhone, fmt, setFmt, lines, setLines, contents, setContents, hidden, onBack, onlyOne, addNote, chooser, imagePlace, imageUp, imageInput, imageRect, imageCell, begin, stored, editable, setTyped, typedOnPage, phoneSel, setPhoneSel, setSel, setArmClosed, setArmSel, setAddNote, setChooser, publish, study}: {
+  env: Env; study: boolean
   u: Update & {full: NonNullable<Update['full']>; upd: NonNullable<Update['upd']>; d: NonNullable<Update['d']>}
   pe: ReturnType<typeof pageEdits>
   blocks: BlockSpec[]; layout: Layout; pages: Page[]
@@ -95,7 +95,7 @@ export function PreviewPane({env, u, pe, blocks, layout, pages, ctx, me, sketche
         </Box>
       )}
       {presenting && <Present ctx={ctx} update={me.number} format={phone ? 'wide' : fmt} start={phone ? 0 : at} roomSlug={full.room.slug} blob={env.blob} onClose={(i) => { setPresenting(false); setSel(Math.min(i, pages.length - 1)) }} />}
-      {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden, deck))} onChoose={choose} onClose={() => setChooser(null)} />}
+      {chooser && <ElementChooser at={chooser.at} all={chooser.rect ? undefined : addItems(offers(blocks, hidden, deck), study)} onChoose={choose} onClose={() => setChooser(null)} />}
       <input ref={imageInput} type="file" accept="image/*" multiple hidden data-image-input
         onChange={async (e) => {
           const files = [...(e.currentTarget.files ?? [])].filter((f) => f.type.startsWith('image/'))

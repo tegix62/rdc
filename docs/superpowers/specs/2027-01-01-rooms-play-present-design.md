@@ -102,3 +102,6 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - The unused pitch storage is gone from the code (`pitch_refs_json`, item kind `portfolio`); the database columns stay.
 - A deck's Media has "Crop to fill" (off to begin with): the same arrangement stretched to the page, pictures cropped.
   Client rooms never crop, and a deck's phone view stays whole.
+- A deck's plus offers "Case study": the name and summary to edit, the page's pictures (main picture, then sections; no
+  video) with the first six ticked. It goes in as an ordinary Text and Media, unnumbered and unwatermarked; the case
+  study is not touched. Only in the Studio, where case studies can be read.

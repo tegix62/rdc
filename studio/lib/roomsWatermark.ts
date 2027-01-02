@@ -12,6 +12,7 @@
 export const DEFAULT_DISCLAIMER =
   'Work in progress. Property of Rumeau Design Co. For internal process review only; not a final deliverable.'
 export const MAX_SIDE = 1600
+const PAPER = '#ffffff'
 
 function drawMark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string) {
   const size = Math.max(12, Math.round(Math.max(w, h) * 0.018))
@@ -49,7 +50,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
   return out
 }
 
-/** The client's copy of a sketch, with its own pixel size (disclaimer strip included) for the deck's layout. watermark: false (mood-board pictures) only downsizes. */
+/** The client's copy of a sketch, with its own pixel size (disclaimer strip included) for the deck's layout. watermark: false (mood-board pictures, and work picked from the site) only downsizes. */
 export async function makeClientVersion(file: File, opts: {disclaimer?: string; mark?: string; watermark?: boolean} = {}): Promise<{file: File; width: number; height: number}> {
   const bmp = await createImageBitmap(file)
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
@@ -62,7 +63,10 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
-    c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
+    const plain = c.getContext('2d')!
+    plain.fillStyle = PAPER // a see-through picture would come out black as a jpg
+    plain.fillRect(0, 0, w, h)
+    plain.drawImage(bmp, 0, 0, w, h)
     bmp.close()
     const blob: Blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode'))), 'image/jpeg', 0.85))
     return {file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '-client.jpg', {type: 'image/jpeg'}), width: w, height: h}
@@ -76,7 +80,7 @@ export async function makeClientVersion(file: File, opts: {disclaimer?: string; 
   c.width = w
   c.height = Math.round(h + strip)
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, c.width, c.height)
   ctx.drawImage(bmp, 0, 0, w, h)
   drawMark(ctx, w, h, opts.mark || 'RUMEAU DESIGN CO · INTERNAL')

@@ -96,7 +96,7 @@ export function UploadPanel({job, disclaimer, removed = 0, onClose}: {
         <p data-upload-checked style={p}>
           {v?.checked ? `${fill(U.doneRange, {range: rangeText(v.numbers)})} ${inRoom === total ? U.nothingMissing : fill(U.missing, {n: total - inRoom})}` : U.checkFailed}
         </p>
-        <div data-upload-copies-in><b style={{fontFamily: FONT.head}}>{fill(U.copiesIn, {a: inRoom, b: total})}</b><p style={p}>{U.copiesInNote}</p></div>
+        <div data-upload-copies-in><b style={{fontFamily: FONT.head}}>{fill(U.copiesIn, {a: inRoom, b: total})}</b><p style={p}>{job.plain ? U.copiesInPlain : U.copiesInNote}</p></div>
         <div data-upload-originals-in><b style={{fontFamily: FONT.head}}>{fill(U.originalsIn, {a: orig, b: total})}</b><p style={p}>{U.originalsInNote}</p></div>
         {pre.skipped.length > 0 && <p style={p}>{fill(U.skipped, {names: pre.skipped.join(', ')})}</p>}
         {failed.length > 0 && (

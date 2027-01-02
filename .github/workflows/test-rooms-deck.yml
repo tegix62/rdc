@@ -21,6 +21,7 @@ on:
       - 'scripts/test-rooms-baseline.mjs'
       - 'scripts/test-rooms-demo.mjs'
       - 'scripts/test-rooms-pdf.mjs'
+      - 'scripts/test-rooms-from-site.mjs'
       - 'scripts/test-rooms-composer.mjs'
       - 'scripts/test-rooms-screen.mjs'
       - 'scripts/test-rooms-connection.mjs'
@@ -54,6 +55,10 @@ jobs:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}
         run: node scripts/test-rooms-pdf.mjs
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/test-rooms-from-site.mjs
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
       - if: ${{ !cancelled() }}

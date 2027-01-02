@@ -186,12 +186,15 @@ function scopeHtml(ctx: Ctx, hc: string) {
 }
 
 /** A sketch, board block or project in its 1px box: always contained, never cropped. */
-function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string) {
+function tileHtml(t: Tile, ctx: Ctx, cls: string, style: string, cap = '') {
   const word = L(ctx, t.source === 'board' ? 'moodboard' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
-  const inner = `${t.src ? `<img src="${esc(t.src)}" alt="${t.source === 'project' ? esc(t.label) : `${word} ${esc(t.label)}`}" loading="lazy" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`}<b>${esc(t.label)}</b>`;
-  if (t.source === 'project') return `<a class="${cls}" href="${esc(t.href)}" style="${style}">${inner}</a>`;
-  return `<button class="${cls}${picked ? ' pick' : ''}" data-tile="${esc(t.key)}" style="${style}" aria-label="${word} ${esc(t.label)}${picked ? `, ${L(ctx, 'picked')}` : ''}">${inner}</button>`;
+  const inner = `${t.src ? `<img src="${esc(t.src)}" alt="${t.source === 'project' ? esc(t.label) : `${word} ${esc(t.label)}`}" loading="lazy" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`}`;
+  // no number where the Media says so, except on a picked one: the number is its mark
+  const name = t.bare && !picked ? cap.replace(/^ · /, '') : esc(t.label) + cap;
+  const b = name ? `<b>${name}</b>` : '';
+  if (t.source === 'project') return `<a class="${cls}" href="${esc(t.href)}" style="${style}">${inner}${b}</a>`;
+  return `<button class="${cls}${picked ? ' pick' : ''}" data-tile="${esc(t.key)}" style="${style}" aria-label="${word} ${esc(t.label)}${picked ? `, ${L(ctx, 'picked')}` : ''}">${inner}${b}</button>`;
 }
 
 /** What fills a media row: this viewer's picks first, then the set in order. */
@@ -260,7 +263,7 @@ function setHtml(l: Placed, p: Page, ctx: Ctx) {
   const ownBoard = ts[0].source === 'board' && !!ctx.updates.find((x) => x.number === p.update)?.board?.length;
   if (!R.rail && l.from === 0 && ownBoard) h += `<h2 class="s bname">${L(ctx, 'boardTitle')}</h2>`;
   if (R.rail)
-    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ownBoard ? 'boardTitle' : ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span><span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span></div>`;
+    h += `<div class="s rail" style="${box(0, 0, 4)}"><span>${L(ctx, ownBoard ? 'boardTitle' : ts[0].source === 'board' ? 'moodboard' : 'sketch')}</span>${ts.every((t) => t.bare) ? '' : `<span>${esc(ts[0].label)}–${esc(ts[ts.length - 1].label)}</span><span class="dim">/ ${p.tiles.length}</span>`}</div>`;
   if (f.mode === 'gather') {
     for (const q of f.spots!) h += tileHtml(ts[q.i], ctx, 'pc', box(ox + q.x, q.y, q.w, q.h));
     return h;
@@ -355,7 +358,7 @@ function mediaHtml(p: Page, ctx: Ctx, u: DeckUpdate) {
       w = x1 - x0;
     }
     const cap = i === 0 && u.quote ? ` · ${esc(u.quote.author)}: “${esc(u.quote.body)}”` : '';
-    h += tileHtml({...t, label: t.label}, ctx, `slotm${bleed ? ' bleed' : ''}" data-piece="media`, box(x, y, w, hh)).replace(`<b>${esc(t.label)}</b>`, `<b>${esc(t.label)}${cap}</b>`);
+    h += tileHtml(t, ctx, `slotm${bleed ? ' bleed' : ''}" data-piece="media`, box(x, y, w, hh), cap);
   }
   return h;
 }
@@ -402,10 +405,10 @@ const presentBar = (at: number, n: number, p: Page, ctx: Ctx) =>
 // ---- the phone ---------------------------------------------------------------------------
 
 /** A label that breaks a long phone set into screenfuls: "16–30". */
-const rangeLabel = (ch: Tile[]) => `<p class="pl pr">${esc(ch[0].label)}–${esc(ch[ch.length - 1].label)}</p>`;
+const rangeLabel = (ch: Tile[]) => (ch.every((t) => t.bare) ? '' : `<p class="pl pr">${esc(ch[0].label)}–${esc(ch[ch.length - 1].label)}</p>`);
 
 function phoneSet(u: DeckUpdate, tiles: Tile[], variant: number, ctx: Ctx) {
-  const head = `${tiles[0].source === 'board' && u.board?.length ? `<h3 class="ph2">${L(ctx, 'boardTitle')}</h3>` : ''}<p class="pl">${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br><span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
+  const head = `${tiles[0].source === 'board' && u.board?.length ? `<h3 class="ph2">${L(ctx, 'boardTitle')}</h3>` : ''}<p class="pl">${tiles.every((t) => t.bare) ? '' : `${esc(tiles[0].label)}–${esc(tiles[tiles.length - 1].label)}<br>`}<span class="dim">${L(ctx, 'tapToEnlarge')}</span></p>`;
   if (variant === 1) {
     const W = 28;
     return `<div class="c6">${head}${chunk15(tiles)
@@ -548,7 +551,7 @@ export function renderViewer(tiles: Tile[], at: number, ctx: Ctx, phone: boolean
   const word = L(ctx, t.source === 'board' ? 'boardTitle' : 'sketch');
   const picked = t.source === 'item' && ctx.picks.has(t.number);
   const canPick = t.source === 'item' && !t.look && ctx.canWrite && ctx.room.status !== 'closed';
-  return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar"><b class="vn">${esc(t.label)}</b><span class="dim">${word} ${esc(t.label)} · ${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${
+  return `<div class="room-viewer${phone ? ' on-phone' : ''}" role="dialog" aria-modal="true" aria-label="${word} ${esc(t.label)}"><div class="vbar">${t.bare && !picked ? '' : `<b class="vn">${esc(t.label)}</b>`}<span class="dim">${t.bare && !picked ? '' : `${word} ${esc(t.label)} · `}${at + 1} / ${tiles.length}${picked ? ` · ${L(ctx, 'youPickedThis')}` : ''}</span><button class="btn" data-close>${L(ctx, 'close')}</button></div><div class="vstage" data-close-stage>${
     t.src ? `<img src="${esc(t.src)}" alt="${word} ${esc(t.label)}" decoding="async">` : `<i class="stand" style="aspect-ratio:${r3(t.ratio)}"></i>`
   }</div>${canPick ? `<div class="vnotebox"><textarea data-pick-note="${t.number}" rows="2" maxlength="${MAX_PICK_NOTE}" aria-label="${L(ctx, 'noteOnPick')}" placeholder="${L(ctx, 'noteOnPick')}">${esc(ctx.pickNotes?.get(t.number) ?? '')}</textarea></div>` : ''}<div class="vacts"><button class="btn" data-step="-1" aria-label="${L(ctx, 'previous')}"${at <= 0 ? ' disabled' : ''}>←</button>${
     canPick ? `<button class="btn${picked ? ' on' : ''}" data-pick="${t.number}" aria-pressed="${picked}">${L(ctx, picked ? 'picked' : 'pick')}</button>` : ''

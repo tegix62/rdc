@@ -6,6 +6,7 @@ import {RButton} from '../../button'
 import {NoteFields, Typed} from '../BlockWording'
 import {LoomField} from '../UpdateForm'
 import {DropZone, SketchDrop} from '../SketchDrop'
+import {FromSite} from '../FromSite'
 import {MoodBoardPicker, type Pick} from '../MoodBoardPicker'
 import {Tick} from '../Tick'
 import {COPY} from '../ui/copy'
@@ -60,7 +61,10 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
             <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={mediaOf(b)} all={sketches} into={b.items ? b.id : undefined}
               others={u.d.blocks.filter((x) => x.type === 'set' && x.id !== b.id).map((x) => ({id: x.id, label: nameAmong(u.d.blocks, x)}))} onSend={(ns, to) => u.commit({blocks: moveToMedia(u.d.blocks, ns, to)})} disclaimer={disclaimer}
               onChanged={reload} confirmLive={liveOk} />
+            <FromSite env={env} place={{roomId, updateId: upd.id, slot: 'sketches', into: b.items ? b.id : undefined}} phaseId={upd.phase_id} disclaimer={disclaimer} before={published ? liveOk : undefined}
+              onAdding={mediaOf(b).length ? undefined : () => setBlock(b.id, {numbers: false})} />
             {mediaOf(b).length > 0 && <Tick data-can-pick="" label={COPY.blocks.canPick} on={b.pick !== false} onChange={(on) => setBlock(b.id, {pick: on ? undefined : false})} />}
+            {mediaOf(b).length > 0 && <Tick data-numbers="" label={COPY.blocks.numbers} on={b.numbers !== false} onChange={(on) => setBlock(b.id, {numbers: on ? undefined : false})} />}
             {/* empty, it can be a video or the mood board instead: an update shows one of each */}
             {!mediaOf(b).length && (b.items || u.d.setSource !== 'board') && (
               <>

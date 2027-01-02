@@ -105,7 +105,7 @@ export const GET: APIRoute = async ({ site }) => {
   const itunesBlock = hasAudio
     ? [
         `    <itunes:author>${xmlEscape(siteTitle)}</itunes:author>`,
-        `    <itunes:summary>${xmlEscape('Notes on heritage brand identity, hand lettering, merch design, and the process behind the work.')}</itunes:summary>`,
+        `    <itunes:summary>${xmlEscape(siteTitle)}</itunes:summary>`,
         '    <itunes:explicit>false</itunes:explicit>',
         '    <itunes:category text="Arts">',
         '      <itunes:category text="Design" />',
@@ -124,7 +124,7 @@ export const GET: APIRoute = async ({ site }) => {
   <channel>
     <title>${xmlEscape(siteTitle)}</title>
     <link>${origin}</link>
-    <description>Notes on heritage brand identity, hand lettering, merch design, and the process behind the work at ${xmlEscape(siteTitle)}.</description>
+    <description>${xmlEscape(siteTitle)}</description>
     <language>en-us</language>
     <atom:link href="${origin}/rss.xml" rel="self" type="application/rss+xml" />
 ${feedImage ? `    <image>\n      <url>${xmlEscape(feedImage)}</url>\n      <title>${xmlEscape(siteTitle)}</title>\n      <link>${origin}</link>\n    </image>` : ''}

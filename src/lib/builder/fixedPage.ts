@@ -58,7 +58,6 @@ function aboutLayout(): Layout {
   the parts they show, writing nothing. The first change writes them, and words that were in `body` leave it in that change.
 */
 const para = (key: string, text: string) => ({_type: 'block', _key: key, style: 'normal', markDefs: [], children: [{_type: 'span', _key: `${key}s`, text, marks: []}]})
-export const BLOG_INTRO = 'Notes on heritage brand identity, hand lettering, merch design, and the process behind the work at Rumeau Design Co.'
 const NAMES: Record<string, string> = {blog: 'Blog', contact: CONTACT_HEADING, 'privacy-policy': 'Privacy Policy', 'image-license-info': 'Image License Info', video: 'Video'}
 
 /** Contact had no document of its own: this is what Pages opens until its first change makes it. */
@@ -82,7 +81,7 @@ export function pageAsBlocks(doc: any, form?: any): Record<string, any> | null {
   if (!name || isPieces(doc)) return null
   /* blank lines take no room on the site: they stay behind */
   const blank = (b: any) => b?._type === 'block' && !(b.children ?? []).some((c: any) => c?._type !== 'span' || String(c.text ?? '').trim())
-  const body = has(doc.body) ? doc.body.filter((b: any) => !blank(b)) : slug === 'blog' ? [para('blog-intro', BLOG_INTRO)] : slug === 'contact' ? [para('contact-intro', form?.intro || CONTACT_INTRO)] : [para('page-first', '')]
+  const body = has(doc.body) ? doc.body.filter((b: any) => !blank(b)) : slug === 'contact' ? [para('contact-intro', form?.intro || CONTACT_INTRO)] : [para('page-first', '')]
   const heading = doc.heading || (slug === 'contact' ? form?.heading || name : doc.title || name)
   const words = {_type: 'textSection', _key: 'page-words', heading, body}
   const own = slug === 'blog' ? [{_type: POST_LIST, _key: 'blog-posts'}] : slug === 'contact' ? [{_type: 'contactFormSection', _key: 'contact-form'}] : []

@@ -587,5 +587,11 @@ if (sitemap) {
   }
 }
 
+/* a line an agent once wrote under the Blog heading and into the feed; Chris: get rid of that (2 Jan 2027) */
+for (const file of ['blog/index.html', 'rss.xml']) {
+  const built = await readFile(path.join(dir, file), 'utf8').catch(() => '')
+  check(`${file} does not carry the old line`, !!built && !built.includes('Notes on heritage'))
+}
+
 console.log(failures() ? `\n${failures()} check(s) FAILED` : '\nAll checks passed.')
 process.exit(failures() ? 1 : 0)

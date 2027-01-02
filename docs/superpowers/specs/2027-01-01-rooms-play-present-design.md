@@ -112,3 +112,6 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - Words (Chris, 2 Jan 2027): one setting of the paragraph composer for blog posts, pages' text, client rooms and decks,
   the firmer one that phones had. A room's or deck's Text has a Justify tick (`justify`). Headings over words are set
   closer, with more room under them.
+- InDesign habits (Chris, 2 Jan 2027): no small word left at the end of a heading's line (`tie`); quotes that start a line,
+  and in justified words the stops that end one, hang in the margin (composer, `hang`); a heading's capitals start level
+  with a picture beside it, and the words keep one distance under it.

@@ -36,6 +36,7 @@ export function fitRoomBaselines(root: HTMLElement): void {
     // a client page is the window: its drawing is scaled to fit, so the unit is the smaller of the two ratios
     const b = (fr.classList.contains('fr') ? Math.min(box.width / 62, box.height / (fr.classList.contains('std') ? 41 : 35)) : box.width / 32) / 2;
     if (!(b > 0)) continue;
+    const moves = new Map<HTMLElement, number>();
     const moveOf = (el: HTMLElement): number => {
       if (/^inline/.test(getComputedStyle(el).display) || !el.getClientRects().length) return 0;
       const p = document.createElement('i');
@@ -43,14 +44,17 @@ export function fitRoomBaselines(root: HTMLElement): void {
       el.insertBefore(p, ownText(el)!);
       const y = p.getBoundingClientRect().bottom - box.top;
       p.remove();
-      const d = Math.round(y / b) * b - y;
+      /* words under a heading keep their distance from it: snapped from where the heading's move would take them, or the
+         gap would be a baseline more under one heading than under another */
+      const over = el.closest('.fr .t')?.previousElementSibling as HTMLElement | null | undefined;
+      const carried = (over?.matches('h2.h') && moves.get(over)) || 0;
+      const d = Math.round((y + carried) / b + 0.01) * b - y;
       /* A line pinned to the bottom of its piece (a quote's author) must not be pushed out of it: the piece clips, so a
          move down past its bottom cuts the letters off (Firefox, 15 Dec). Move it up to the baseline above instead. */
       const piece = el.closest<HTMLElement>('[data-piece]');
       if (d > 0 && piece && el.getBoundingClientRect().bottom + d > piece.getBoundingClientRect().bottom + 0.5) return d - b;
       return d;
     };
-    const moves = new Map<HTMLElement, number>();
     for (const el of els) moves.set(el, moveOf(el));
     /* Two lines one under the other can each go to their nearest baseline and meet: the lower one then takes the baseline below,
        or, with no room left in its piece, the upper one the baseline above. */

@@ -81,13 +81,29 @@ const just = await page.evaluate(() => {
   const tops = new Map()
   for (const q of r.getClientRects()) if (q.width > 1) tops.set(Math.round(q.top), Math.max(tops.get(Math.round(q.top)) ?? 0, q.right))
   const right = p.getBoundingClientRect().left + p.clientWidth
-  const full = [...tops.values()].slice(0, -1).every((x) => Math.abs(x - right) < 2)
+  const full = [...tops.values()].slice(0, -1).every((x) => x - right > -2 && x - right < 8) // a hung stop stands a little past it
   const align = getComputedStyle(p).textAlign
   window.restore(p)
   css.remove()
   return {ok, full, align}
 })
 check('a justified paragraph is set, and every line but the last reaches both edges', just.ok && just.full && just.align === 'justify', JSON.stringify(just))
+// hanging punctuation: a quote that starts a line stands out in the margin, and restore takes it all back
+const hang = await page.evaluate(() => {
+  const p = document.createElement('p')
+  p.style.cssText = 'width:320px;font:17px/1.6 "Gothic A1";text-align:justify'
+  const words = '\u201CNobody planned it,\u201D said the printer, and the run went on until every last sheet of that paper was gone.'
+  p.textContent = words
+  document.body.append(p)
+  const ok = window.compose(p)
+  const first = p.querySelector('[data-hang]')
+  const out = first ? p.getBoundingClientRect().left - first.getBoundingClientRect().left : 0
+  window.restore(p)
+  const back = p.textContent === words && !p.querySelector('[data-hang]')
+  p.remove()
+  return {ok, out, back}
+})
+check('a quote that starts a line hangs in the margin, and restore puts the words back', hang.ok && hang.out > 1 && hang.back, JSON.stringify(hang))
 const before = await measure('a')
 const ok = await page.evaluate(() => window.compose(document.getElementById('a')))
 const after = await measure('a')

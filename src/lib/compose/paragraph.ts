@@ -64,6 +64,7 @@ function freePoints(text: string): {at: number; cost: number}[] {
 }
 
 export function restoreParagraph(p: HTMLElement): void {
+  unhang(p)
   for (const t of textNodes(p)) {
     const o = originals.get(t)
     if (o !== undefined && t.data !== o) t.data = o
@@ -73,6 +74,56 @@ export function restoreParagraph(p: HTMLElement): void {
   p.style.wordSpacing = ''
   p.style.textAlign = ''
   if (!p.getAttribute('style')) p.removeAttribute('style')
+}
+
+/*
+  HANGING PUNCTUATION (InDesign's optical margin alignment): a quote that starts a line stands out in the left margin,
+  and in justified words a stop, comma or quote that ends one stands out in the right, so both edges look straight.
+  Each such mark gets a span of its own with a margin as wide as itself; undone if it moves a line.
+*/
+const OPENS = /["'\u201C\u2018]/
+const CLOSES = /["'.,\u201D\u2019-]/
+const hung = new WeakMap<HTMLElement, Node[]>() // what was split off or put in, to take out again
+
+function unhang(p: HTMLElement): void {
+  for (const n of hung.get(p) ?? []) n.parentNode?.removeChild(n)
+  hung.delete(p)
+}
+
+function hang(p: HTMLElement, nodes: Text[], lines: {at: number; from: number; end: number}[], map: {out: string[]; owner: number[]; landed: number[]}): void {
+  const right = getComputedStyle(p).textAlign === 'justify'
+  const marks: {node: number; at: number; side: 'marginLeft' | 'marginRight'}[] = []
+  lines.forEach((l, i) => {
+    if (OPENS.test(nodes[l.at].data[l.from] ?? '')) marks.push({node: l.at, at: l.from, side: 'marginLeft'})
+    if (!right || i === lines.length - 1) return
+    let k = l.end - 1
+    while (k > 0 && (!map.out[k] || /\s/.test(map.out[k]))) k--
+    if (CLOSES.test(nodes[map.owner[k]].data[map.landed[k]] ?? '')) marks.push({node: map.owner[k], at: map.landed[k], side: 'marginRight'})
+  })
+  if (!marks.length) return
+  const before = drawnLines(p).count
+  const whole = new Map(marks.map((m) => [nodes[m.node], nodes[m.node].data]))
+  const made: Node[] = []
+  const range = document.createRange()
+  // last first: splitting a node leaves the places before the cut where they were
+  for (const m of marks.sort((a, b) => b.node - a.node || b.at - a.at)) {
+    const node = nodes[m.node]
+    range.setStart(node, m.at)
+    range.setEnd(node, m.at + 1)
+    const width = range.getBoundingClientRect().width
+    const tail = node.splitText(m.at + 1)
+    const mark = node.splitText(m.at)
+    const span = document.createElement('span')
+    span.dataset.hang = ''
+    span.style[m.side] = `${-width}px`
+    mark.replaceWith(span)
+    span.append(mark)
+    made.push(span, tail)
+  }
+  hung.set(p, made)
+  if (drawnLines(p).count === before) return
+  unhang(p) // a line moved: leave every mark where it was
+  for (const [node, data] of whole) node.data = data
 }
 
 /* Lines as drawn: runs of client rects that overlap vertically. */
@@ -198,6 +249,7 @@ export function composeParagraph(p: HTMLElement, patterns: (w: string) => string
       return false
     }
     p.style.textAlign = ''
+    hang(p, nodes, starts.map((k, i) => ({at: owner[k], from: landed[k], end: i + 1 < starts.length ? starts[i + 1] : full.length})), {out, owner, landed})
     return true
   } catch {
     restoreParagraph(p)

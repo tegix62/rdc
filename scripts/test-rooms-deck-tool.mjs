@@ -102,6 +102,23 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
       return Math.min(...[...fr.querySelectorAll('.pc')].map((p) => (p.getBoundingClientRect().top - box.top) / (box.width / 62)))
     })
     eq(`${size}: a deck's pages have no room kept for a top line`, m < 3, true)
+
+    // a case study's heading starts level with the picture beside it
+    const level = await page.frameLocator('iframe').first().locator('.fr:has(.pz-note h2.h):has(.pc)').first().evaluate((fr) => {
+      const h = fr.querySelector('.pz-note h2.h'), i = document.createElement('i')
+      i.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+      h.prepend(i)
+      const base = i.getBoundingClientRect().bottom
+      i.remove()
+      const pen = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(h)
+      pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+      const capTop = base - pen.measureText('H').actualBoundingBoxAscent
+      return Math.abs(capTop - fr.querySelector('.pc').getBoundingClientRect().top) / (fr.getBoundingClientRect().width / 62)
+    })
+    eq(`${size}: the heading's capitals start level with the picture beside it`, level < 0.25, true)
+    const gap = await page.frameLocator('iframe').first().locator('.fr:has(.pz-note h2.h)').first().evaluate((fr) =>
+      (fr.querySelector('.pz-note .t p').getBoundingClientRect().top - fr.querySelector('.pz-note h2.h').getBoundingClientRect().bottom) / (fr.getBoundingClientRect().width / 62))
+    eq(`${size}: the words start the same short way under their heading`, gap > 1.25 && gap < 1.75, true)
   }
   if (phone) await phoneView(page, 'list')
   const textRow = page.locator(`[data-block-id="${written.id}"]`)
@@ -122,6 +139,8 @@ for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900
   }
   await page.close()
 }
+const {tie} = await import('../src/lib/rooms/deck/render.ts')
+eq('a heading keeps no small word at the end of a line', [tie('DumpStat, a D&D Podcast'), tie('Two Point Oh x us')], ['DumpStat, a\u00a0D&D Podcast', 'Two Point Oh x us'])
 eq('no page errors', errors, [])
 
 await browser.close()

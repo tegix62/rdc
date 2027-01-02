@@ -45,6 +45,9 @@ export type Ctx = {
 
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]!);
+/** A heading's words, with no small one left at the end of a line (InDesign's no-break): it goes with the word after it. */
+export const tie = (s: string) => s.replace(/(?<=^|\s)(a|an|i|of|to|in|on|at|by|&) (?=\S)/gi, '$1\u00a0');
+const head = (s: unknown) => esc(tie(String(s ?? '')));
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const U = (n: number) => `calc(var(--u)*${r3(n)})`;
 const box = (x: number, y: number, w: number, h?: number) => `left:${U(x)};top:${U(y)};width:${U(w)};${h != null ? `height:${U(h)};` : ''}`;
@@ -256,7 +259,7 @@ function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const W = cv.W;
   const deck = ctx.room.isDeck;
   const sub = !u ? '' : deck ? DECK_SUB : (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`);
-  let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${esc(title)}</h2></div>`;
+  let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${head(title)}</h2></div>`;
   if (words.length && (cv.words || !u)) h += `<div class="t" data-piece="cover-words" style="${box(bodyX(W), W.y, bodyW(W), W.h)}column-count:${bodyW(W) >= 38 ? 2 : 1}">${paras(words)}</div>`;
   h += `<div class="cv-m" style="${box(cv.M.x, cv.M.y, cv.M.w)}">${u ? `<p class="s">${sub}</p><p class="s">${esc(deck ? '' : (u.dateLabel ?? ''))}</p>` : `<a class="ok" href="/contact">${L(ctx, 'letsWork')}</a>`}</div>`;
   return h;
@@ -299,13 +302,13 @@ function pieceHtml(l: Placed, p: Page, ctx: Ctx, u: DeckUpdate) {
   switch (kind) {
     case 'words': {
       const ps = wordParts(u, ctx.room).slice(l.para![0], l.para![1]);
-      inner = `<h2 class="h">${esc(u.phase)}</h2><div class="t${justified(u, 'words')}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      inner = `<h2 class="h">${head(u.phase)}</h2><div class="t${justified(u, 'words')}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
     case 'note': {
       const b = u.blocks?.find((x) => x.id === l.block);
       const ps = b ? noteParts(b).slice(l.para![0], l.para![1]) : [];
-      inner = `${b?.heading ? `<h2 class="h">${esc(b.heading)}</h2>` : ''}<div class="t${b?.justify ? ' just' : ''}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
+      inner = `${b?.heading ? `<h2 class="h">${head(b.heading)}</h2>` : ''}<div class="t${b?.justify ? ' just' : ''}"${R.rail ? ` style="margin-left:${U(6)};column-count:${f.ncol}"` : ` style="column-count:${f.ncol}"`}>${paras(ps)}</div>`;
       break;
     }
     case 'video':
@@ -465,7 +468,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
       case 'cover': {
         const title = coverTitle(u.blocks) ?? (asPhase && !ctx.room.isDeck ? u.phase : ctx.room.company);
         const sub = ctx.room.isDeck ? DECK_SUB : asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(ctx.room.isDeck ? '' : (u.dateLabel ?? ''))}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(ctx.room.isDeck ? '' : (u.dateLabel ?? ''))}</p></div><h2 class="pd">${head(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
         break;
       }
       case 'words':
@@ -473,7 +476,7 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
         break;
       case 'note': {
         const nb = u.blocks?.find((x) => x.id === b.ref);
-        if (nb) h += `<div class="c6${nb.justify ? ' just' : ''}">${nb.heading ? `<h3 class="ph2">${esc(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;
+        if (nb) h += `<div class="c6${nb.justify ? ' just' : ''}">${nb.heading ? `<h3 class="ph2">${head(nb.heading)}</h3>` : ''}${paras(noteParts(nb))}</div>`;
         break;
       }
       case 'video':

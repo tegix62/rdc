@@ -68,7 +68,7 @@ const WORD_PLACES: [BlockType, LabelKey, string][] = [
  */
 function more(el: ParentNode, u: DeckUpdate, ctx: Ctx, only?: BlockType): Target[] {
   const found: Target[] = []
-  const reads = (e: HTMLElement, at: WordsAt) => found.push({el: e, at, line: true, standIn: e.textContent ?? ''})
+  const reads = (e: HTMLElement, at: WordsAt) => found.push({el: e, at, line: true, standIn: (e.textContent ?? '').replace(/\u00a0/g, ' ') /* a heading's small words are tied on the page */})
   for (const [type, key, sel] of WORD_PLACES) {
     const b = u.blocks?.find((x) => x.type === type)
     if (!b || (only && only !== type)) continue

@@ -72,6 +72,7 @@ html.room-locked { overflow: hidden; }
 
 /* a piece: a region of the module grid */
 .fr .pz { overflow: hidden; }
+.fr .pz:has([data-hang]) { overflow: visible; } /* punctuation hung in the margin is not cut off */
 .fr .pz > * { margin: 0; }
 .fr .dec h3.h { margin-bottom: calc(var(--u) * .5); }
 .fr .dec .q { margin: 0 0 var(--u); }

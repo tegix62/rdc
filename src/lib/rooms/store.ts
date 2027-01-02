@@ -15,7 +15,7 @@ import {layoutOf} from './deck/steer.ts';
 import {validateSuggestions} from './deck/suggestions.ts';
 
 export type RoomStatus = 'pitch' | 'active' | 'closed' | 'off';
-export type ItemKind = 'sketch' | 'image' | 'loom' | 'file' | 'portfolio' | 'text';
+export type ItemKind = 'sketch' | 'image' | 'loom' | 'file' | 'text';
 export type NoteKind = 'note' | 'decision' | 'change_request';
 export type NoteSource = 'page' | 'text' | 'email' | 'call';
 
@@ -36,7 +36,7 @@ export type Phase = Record<string, any> & {id: number; room_id: number; name: st
 export type Item = Record<string, any> & {id: number; room_id: number; number: number; kind: ItemKind};
 export type Note = Record<string, any> & {id: number; kind: NoteKind; status: string; itemNumbers: number[]; supersededBy: number | null};
 
-const ITEM_KINDS: ItemKind[] = ['sketch', 'image', 'loom', 'file', 'portfolio', 'text'];
+const ITEM_KINDS: ItemKind[] = ['sketch', 'image', 'loom', 'file', 'text'];
 const NOTE_KINDS: NoteKind[] = ['note', 'decision', 'change_request'];
 const NOTE_SOURCES: NoteSource[] = ['page', 'text', 'email', 'call'];
 const STATUSES: RoomStatus[] = ['pitch', 'active', 'closed', 'off'];
@@ -77,6 +77,31 @@ export async function createRoom(
   return room!;
 }
 
+/** What a new deck starts with: a cover, Text and Media, its pictures unnumbered. */
+const DECK_ORDER = '[{"id":"b1","type":"cover"},{"id":"b2","type":"words"},{"id":"b3","type":"set","numbers":false}]';
+
+/**
+ * A deck (the Presentation tab): a room with no client, for presenting work and saving it as a PDF. It has one update,
+ * never sent, and an address nobody is given. Only this names the `deck` column, so rooms still work before
+ * db/rooms-2027-01-02-deck.sql has been run.
+ */
+export async function createDeck(db: D1Like, name: string, now: string): Promise<Room> {
+  if (!name?.trim()) fail('a name is required');
+  const slug = `deck-${(await hashToken(newToken())).replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 12)}`;
+  let room: Room | null = null;
+  try {
+    room = await db
+      .prepare('INSERT INTO rooms (slug, company, status, created_at, order_json, deck) VALUES (?,?,?,?,?,1) RETURNING *')
+      .bind(slug, name.trim(), 'active', now, DECK_ORDER)
+      .first<Room>();
+  } catch (e) {
+    if (/deck/i.test(String(e))) fail('Decks need the database update first: db/rooms-2027-01-02-deck.sql (docs/rooms-setup.md).');
+    throw e;
+  }
+  await db.prepare("INSERT INTO room_phases (room_id, name, position, status, started_at) VALUES (?, 'Deck', 0, 'current', ?)").bind(room!.id, now).run();
+  return room!;
+}
+
 export const getRoomBySlug = (db: D1Like, slug: string) =>
   db.prepare('SELECT * FROM rooms WHERE slug = ?').bind(slug).first<Room>();
 export const getRoom = (db: D1Like, id: number) => db.prepare('SELECT * FROM rooms WHERE id = ?').bind(id).first<Room>();
@@ -85,7 +110,7 @@ export const listRooms = async (db: D1Like) =>
 
 const EDITABLE = [
   'company', 'intro', 'arena_channel', 'review_url', 'ask_visible', 'scope_deliverables',
-  'scope_revisions', 'scope_process_line', 'pitch_refs_json', 'expires_at',
+  'scope_revisions', 'scope_process_line', 'expires_at',
   'labels_json', 'deck_json', 'order_json', 'project_start', 'pay_url', 'cadence_days',
 ] as const;
 export type RoomEditable = {[K in (typeof EDITABLE)[number]]: any};
@@ -118,7 +143,6 @@ export async function updateRoom(db: D1Like, id: number, patch: Partial<RoomEdit
   const keys = Object.keys(patch);
   for (const k of keys) if (!(EDITABLE as readonly string[]).includes(k)) fail(`not editable: ${k}`);
   if (!keys.length) return;
-  if ('pitch_refs_json' in patch) JSON.parse(String(patch.pitch_refs_json));
   if ('pay_url' in patch) patch = {...patch, pay_url: cleanUrl(patch.pay_url, 'The payment link')};
   if ('review_url' in patch) patch = {...patch, review_url: cleanUrl(patch.review_url, 'The review link')};
   if ('arena_channel' in patch) patch = {...patch, arena_channel: cleanChannel(patch.arena_channel)};
@@ -445,8 +469,8 @@ export async function addItem(
   const later = !!input.originalLater && (kind === 'sketch' || kind === 'image');
   if ((kind === 'sketch' || kind === 'image') && !((input.originalKey || later) && input.clientKey)) fail(`${kind} needs an original and a client version`);
   if (kind === 'file' && !input.originalKey) fail('file needs an original');
-  if ((kind === 'loom' || kind === 'portfolio') && !input.url) fail(`${kind} needs a url`);
-  if (kind === 'loom' || kind === 'portfolio') input = {...input, url: cleanUrl(input.url, `The ${kind} link`) ?? undefined};
+  if (kind === 'loom' && !input.url) fail(`${kind} needs a url`);
+  if (kind === 'loom') input = {...input, url: cleanUrl(input.url, `The ${kind} link`) ?? undefined};
   const phase = await db.prepare('SELECT id FROM room_phases WHERE id = ? AND room_id = ?').bind(input.phaseId, roomId).first();
   if (!phase) fail('phase is not in this room');
   for (const k of ['width', 'height'] as const) {
@@ -806,7 +830,8 @@ export async function createUpdate(db: D1Like, roomId: number, input: {phaseId?:
     const status = room?.status === 'closed' ? 'closed' : room?.status === 'pitch' ? 'pitch' : 'active';
     blocksJson = JSON.stringify(own ?? defaultOrder(status));
   }
-  blocksJson = JSON.stringify(stripCoverTitle(parseBlocks(blocksJson!) ?? []));
+  // a deck has one update, so there is nothing to hold back from a next one: its pictures stay unnumbered
+  if (!(await getRoom(db, roomId))?.deck) blocksJson = JSON.stringify(stripCoverTitle(parseBlocks(blocksJson!) ?? []));
   let hand: ReturnType<typeof cleanHand>;
   if (input.hand !== undefined) {
     try {

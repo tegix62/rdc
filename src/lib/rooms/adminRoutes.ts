@@ -14,6 +14,8 @@ import {dueStatus} from './cadence.ts';
 import {previewData} from './clientRoutes.ts';
 import {roomView} from './view.ts';
 
+const NO_CLIENT = 'A deck has no client: nothing to share or send.';
+
 export interface AdminDeps {
   db: S.D1Like;
   bucket: BucketLike;
@@ -119,7 +121,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       }
       if (m === 'POST') {
         const b = await body();
-        const made = await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now);
+        const made = b.deck ? await S.createDeck(db, b.company, now) : await S.createRoom(db, {slug: b.slug, company: b.company, templateName: b.templateName || 'Brand identity', status: b.status}, now);
         // A room opens on its first update, already drafted (spec 2026-12-09).
         const first = await S.createUpdate(db, made.id, {}, now);
         return json(200, {...made, firstUpdateId: first.id});
@@ -129,6 +131,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
       const room = await roomOr404(id(p[1]));
       if (!room) return json(404, {error: 'No such room.'});
       const sub = p[2];
+      if (room.deck && (sub === 'preview-link' || sub === 'people')) return json(400, {error: NO_CLIENT});
       if (!sub) {
         if (m === 'GET') {
           const [people, phases, items, notes, board, picks, paidAt, payDefault] = await Promise.all([
@@ -361,6 +364,7 @@ export async function handleAdmin(request: Request, deps: AdminDeps): Promise<Re
         return json(200, await S.getUpdate(db, u.id));
       }
       if (p[2] === 'publish' && m === 'POST') {
+        if ((await S.getRoom(db, u.room_id))?.deck) return json(400, {error: NO_CLIENT});
         await S.publishUpdate(db, u.id, now);
         return json(200, await S.getUpdate(db, u.id));
       }

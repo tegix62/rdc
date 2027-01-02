@@ -81,7 +81,7 @@ export function WhoFor({env, u, who: {setWhoFor, added}, onChanged}: {env: Env; 
   )
 }
 
-type Bar = {published: boolean; dirty: boolean; date: string | null; publish: () => unknown}
+type Bar = {published: boolean; dirty: boolean; date: string | null; publish: () => unknown; /** nothing is ever sent */ deck?: boolean}
 
 /** The footer of the form on a computer: what sending does, always in view. */
 export function SendFooter({published, dirty, date, publish}: Bar) {
@@ -100,14 +100,14 @@ export function SendFooter({published, dirty, date, publish}: Bar) {
 }
 
 /** On a phone the bar is at the foot of the screen: Contents, the plus (on the client's phone view), and Send. It is data-send too, as the desktop footer is. */
-export function PhoneSendBar({published, dirty, date, publish, contents, onContents, onAdd}: Bar & {contents: boolean; onContents: () => void; onAdd?: (at: {left: number; top: number}) => void}) {
+export function PhoneSendBar({deck, published, dirty, date, publish, contents, onContents, onAdd}: Bar & {contents: boolean; onContents: () => void; onAdd?: (at: {left: number; top: number}) => void}) {
   return (
-    <Flex data-phone-bar data-send align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: COLOR.white, padding: '8px 16px 14px 4px'}}>
+    <Flex data-phone-bar data-send={deck ? undefined : true} align="center" gap={3} style={{position: 'sticky', bottom: 0, zIndex: 4, flex: 'none', marginTop: 'auto', background: COLOR.white, padding: '8px 16px 14px 4px'}}>
       <Flex flex="none" align="center">
         <RButton data-contents aria-pressed={contents} title={COPY.layout.contentsTitle} onClick={onContents} style={{height: 48}}>{COPY.layout.contents}</RButton>
         {onAdd && <IconButton icon="plus" label={COPY.blocks.add} data-add="" onPress={(e?: {currentTarget: Element}) => { const r = e?.currentTarget.getBoundingClientRect(); onAdd({left: r ? r.left + r.width / 2 : 200, top: r?.top ?? window.innerHeight}) }} />}
       </Flex>
-      {(!published || dirty) ? (
+      {deck ? null : (!published || dirty) ? (
         <RButton variant="primary" style={{flex: 1}} onClick={publish}>{published ? COPY.bar.sendChanges : COPY.bar.send}</RButton>
       ) : (
         <Box flex={1}><span style={{fontFamily: FONT.head, fontSize: 15, lineHeight: '20px', color: COLOR.ink}}>{`${COPY.bar.sent} ${date ?? ''}`.trim()}</span></Box>

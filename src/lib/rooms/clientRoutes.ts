@@ -121,7 +121,7 @@ async function emailLink(deps: ClientDeps, slug: string, email: string): Promise
   const secret = deps.env.ROOMS_LINK_SECRET;
   if (!secret || !deps.env.RESEND_API_KEY) return;
   const room = await S.getRoomBySlug(deps.db, slug);
-  if (!room || effectiveStatus(room, deps.now) === 'off') return;
+  if (!room || room.deck || effectiveStatus(room, deps.now) === 'off') return;
   const person = await S.findPersonByEmail(deps.db, room.id, email);
   if (!person || !person.email) return;
   if (!(await S.takeLinkMailSlot(deps.db, person.id, deps.now))) return;
@@ -334,7 +334,7 @@ export async function handleClient(request: Request, deps: ClientDeps): Promise<
         return streamObject(bucket, b);
       }
       const item = (await visibleFor(db, room, status)).find((i) => i.number === n);
-      if (!item || item.kind === 'loom' || item.kind === 'portfolio' || item.kind === 'text') return DENIED();
+      if (!item || item.kind === 'loom' || item.kind === 'text') return DENIED();
       if (item.kind === 'file') return streamObject(bucket, item.original_key, item.caption || undefined);
       return streamObject(bucket, item.client_key);
     }

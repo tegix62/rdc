@@ -33,6 +33,7 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
   const {api, sure, onFail} = env
   const {full, upd, roomUrl, commit, direct, patchRow, reload, remember, setBusy, changePicks, liveOk} = u
   const published = upd.status === 'published'
+  const deck = !!full.room.deck // no client: nothing to pick, no video or mood board to bring in
   const mediaOf = (b: BlockSpec) => sketches.filter((i) => setOf(u.d.blocks, i.number)?.id === b.id)
   const setLoom = (url: string) => direct(async () => {
       const form = new FormData()
@@ -47,7 +48,7 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
   return (b: BlockSpec): ReactNode => {
     switch (b.type) {
       case 'words':
-        return <Typed label={BLOCK_NAME.words} hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder="What this update is, in your words. A blank line starts a new paragraph." />
+        return <Typed label={BLOCK_NAME.words} hideLabel multiline rows={6} value={shown('words')} onCommit={(v) => commit({words: v})} placeholder={deck ? 'Your words. A blank line starts a new paragraph.' : 'What this update is, in your words. A blank line starts a new paragraph.'} />
       case 'next':
         return <Typed label={BLOCK_NAME.next} hideLabel multiline value={shown('next')} onCommit={(v) => commit({next: v})} placeholder="What happens next, in your words." />
       case 'video':
@@ -58,15 +59,15 @@ export function blockEditor({env, roomId, u, shown, setBlock, disclaimer, loom, 
       case 'set':
         return (
           <Stack gap={3}>
-            <SketchDrop env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={mediaOf(b)} all={sketches} into={b.items ? b.id : undefined}
+            <SketchDrop deck={deck} env={env} roomId={roomId} phaseId={upd.phase_id} updateId={upd.id} sent={published} items={mediaOf(b)} all={sketches} into={b.items ? b.id : undefined}
               others={u.d.blocks.filter((x) => x.type === 'set' && x.id !== b.id).map((x) => ({id: x.id, label: nameAmong(u.d.blocks, x)}))} onSend={(ns, to) => u.commit({blocks: moveToMedia(u.d.blocks, ns, to)})} disclaimer={disclaimer}
               onChanged={reload} confirmLive={liveOk} />
             <FromSite env={env} place={{roomId, updateId: upd.id, slot: 'sketches', into: b.items ? b.id : undefined}} phaseId={upd.phase_id} disclaimer={disclaimer} before={published ? liveOk : undefined}
               onAdding={mediaOf(b).length ? undefined : () => setBlock(b.id, {numbers: false})} />
-            {mediaOf(b).length > 0 && <Tick data-can-pick="" label={COPY.blocks.canPick} on={b.pick !== false} onChange={(on) => setBlock(b.id, {pick: on ? undefined : false})} />}
+            {!deck && mediaOf(b).length > 0 && <Tick data-can-pick="" label={COPY.blocks.canPick} on={b.pick !== false} onChange={(on) => setBlock(b.id, {pick: on ? undefined : false})} />}
             {mediaOf(b).length > 0 && <Tick data-numbers="" label={COPY.blocks.numbers} on={b.numbers !== false} onChange={(on) => setBlock(b.id, {numbers: on ? undefined : false})} />}
             {/* empty, it can be a video or the mood board instead: an update shows one of each */}
-            {!mediaOf(b).length && (b.items || u.d.setSource !== 'board') && (
+            {!deck && !mediaOf(b).length && (b.items || u.d.setSource !== 'board') && (
               <>
                 {free('video') && <LoomField url={null} onFail={onFail} onSet={async (url) => { become(b, 'video'); await setLoom(url) }} onRemove={async () => {}} />}
                 {free('board') && <div><RButton data-mood-board onClick={() => become(b, 'board')}>{COPY.blocks.moodBoard}</RButton></div>}

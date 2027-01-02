@@ -1,5 +1,5 @@
 /*
-  New room, as quick as New page: the name, what kind it starts as, Create room. The address comes from the name (press
+  New room or deck, as quick as New page: the name, what kind it starts as, Create. A deck needs only its name. The address comes from the name (press
   it to change it; it cannot be changed later). Everything else has its home in the room: people and their contract link
   under Manage, People; the scope under Manage, Room settings; their link from Copy link.
   Plain elements; every word from ui/copy.ts.
@@ -17,7 +17,7 @@ const KIT_CADENCE: Record<string, number> = {Weekly: 7}
 // an address starts and ends with a letter or digit (the server refuses a leading or trailing hyphen)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '')
 
-export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id: number) => void; onFail: (e: unknown) => void}) {
+export function NewRoomForm({api, onCreated, onFail, deck: startDeck = false}: {/** opened from the plus by Decks */ deck?: boolean; api: Api; onCreated: (id: number) => void; onFail: (e: unknown) => void}) {
   const [company, setCompany] = useState('')
   const [slug, setSlug] = useState('')
   const [touched, setTouched] = useState(false)
@@ -25,6 +25,7 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
   const [kits, setKits] = useState<string[]>(['Brand identity'])
   const [kit, setKit] = useState('Brand identity')
   const [busy, setBusy] = useState(false)
+  const [deck, setDeck] = useState(startDeck)
   const [taken, setTaken] = useState(false)
   useEffect(() => {
     api<{name: string}[]>('/templates').then((t) => {
@@ -33,9 +34,9 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
     }).catch(onFail)
   }, [api, onFail])
   const s = touched ? slug : slugify(company)
-  const ok = !!company.trim() && s.length >= 2
+  const ok = !!company.trim() && (deck || s.length >= 2)
   // a name no address can be made from needs one typed
-  const showAddress = editing || taken || (!!company.trim() && !touched && s.length < 2)
+  const showAddress = !deck && (editing || taken || (!!company.trim() && !touched && s.length < 2))
 
   const make = async () => {
     if (!ok || busy) return
@@ -43,7 +44,7 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
     setBusy(true)
     let made: {id: number}
     try {
-      made = await api<{id: number}>('/rooms', {method: 'POST', json: {company: company.trim(), slug: s, templateName: kit}})
+      made = await api<{id: number}>('/rooms', {method: 'POST', json: deck ? {company: company.trim(), deck: true} : {company: company.trim(), slug: s, templateName: kit}})
     } catch (e) {
       setBusy(false)
       if (/UNIQUE|slug/i.test(e instanceof Error ? e.message : String(e))) setTaken(true)
@@ -51,7 +52,7 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
       return
     }
     // the room exists from here: open it whatever else fails, rather than leave the form to make a second one
-    if (KIT_CADENCE[kit]) { try { await api(`/rooms/${made.id}`, {method: 'PATCH', json: {cadence_days: KIT_CADENCE[kit]}}) } catch { /* set it later in Room settings */ } }
+    if (!deck && KIT_CADENCE[kit]) { try { await api(`/rooms/${made.id}`, {method: 'PATCH', json: {cadence_days: KIT_CADENCE[kit]}}) } catch { /* set it later in Room settings */ } }
     onCreated(made.id)
   }
 
@@ -61,11 +62,11 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
     <form data-new-room onSubmit={(e) => { e.preventDefault(); void make() }} style={{padding: 16, background: COLOR.white, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 520, color: COLOR.ink}}>
       <div style={{display: 'flex', flexDirection: 'column', gap: 4}}>
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
-          <span style={LABEL}>{N.company}</span>
-          <input aria-label={N.company} autoFocus value={company} autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
+          <span style={LABEL}>{deck ? N.deckName : N.company}</span>
+          <input aria-label={deck ? N.deckName : N.company} autoFocus value={company} autoCapitalize="off" autoCorrect="off" onChange={(e) => setCompany(e.currentTarget.value)} style={input} />
         </label>
         {/* its line is there before it has words, so nothing under it moves while the name is typed */}
-        {!showAddress && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, visibility: s ? 'visible' : 'hidden', alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
+        {!deck && !showAddress && <button type="button" data-rfocus data-room-slug aria-label={N.address} onClick={() => setEditing(true)} style={{...hint, visibility: s ? 'visible' : 'hidden', alignSelf: 'flex-start', minHeight: 44, padding: 0, border: 0, background: 'none', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left', overflowWrap: 'anywhere'}}>rumeaudesign.co/for/{s}</button>}
       </div>
       {showAddress && (
         <label style={{display: 'flex', flexDirection: 'column', gap: 4}}>
@@ -79,12 +80,13 @@ export function NewRoomForm({api, onCreated, onFail}: {api: Api; onCreated: (id:
         <span style={LABEL}>{N.kind}</span>
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           {kits.map((k, i) => (
-            <RButton key={k} edge={i === 0} data-kit aria-pressed={k === kit} onClick={() => setKit(k)} style={{minHeight: 44}}>{k}</RButton>
+            <RButton key={k} edge={i === 0} data-kit aria-pressed={!deck && k === kit} onClick={() => { setKit(k); setDeck(false) }} style={{minHeight: 44}}>{k}</RButton>
           ))}
+          <RButton data-kit aria-pressed={deck} onClick={() => setDeck(true)} style={{minHeight: 44}}>{N.deck}</RButton>
         </div>
-        <p data-kit-note style={hint}>{N.kitNotes[kit] ?? N.kitOther}</p>
+        <p data-kit-note style={hint}>{deck ? N.deckNote : N.kitNotes[kit] ?? N.kitOther}</p>
       </div>
-      <RButton edge type="submit" variant="primary" disabled={!ok || busy} busy={busy} style={{minHeight: 48, alignSelf: 'flex-start'}}>{busy ? N.making : N.create}</RButton>
+      <RButton edge type="submit" variant="primary" disabled={!ok || busy} busy={busy} style={{minHeight: 48, alignSelf: 'flex-start'}}>{busy ? (deck ? N.makingDeck : N.making) : deck ? N.createDeck : N.create}</RButton>
     </form>
   )
 }

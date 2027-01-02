@@ -283,6 +283,7 @@ Not in that run:
 ## Rooms (waiting)
 
 - [ ] The standalone Rooms page (`/rooms-admin/`) has no "From your site": its `sanity` is a stand-in that reads nothing.
+- [ ] A deck's upload panel has its own words for "pictures", but the selection bar still says "sketch" (Jump to sketch).
 
 - [x] 1 Jan 2027: one way to lay pictures out (`src/lib/layout/mixSet.ts`) for sketches, mood boards and boxes placed by hand; the eight Sets,
   the Browse hint and the phone looks panel are gone from the Studio. Spec: `docs/superpowers/specs/2027-01-01-rooms-play-present-design.md`.

@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS rooms (
   scope_revisions TEXT,
   scope_process_line TEXT,
   pitch_refs_json TEXT NOT NULL DEFAULT '[]',
+  -- 1: a deck (the Presentation tab). No client: no link, nobody on it, nothing sent.
+  deck INTEGER NOT NULL DEFAULT 0,
   -- Item numbers only ever go up: a deleted item's number stays retired.
   -- Sketches count 1, 2, 3 on their own (next_number); Looms, mood-board pictures and
   -- final files take numbers from 1001 (next_other_number), so a sketch's number never skips.

@@ -213,8 +213,11 @@ function mediaTiles(tiles: Tile[], n: number, ctx: Ctx): Tile[] {
 /** A screen with the sign for play on it: the same picture as the Studio's Present (tools/icons.tsx). */
 const presentButton = (ctx: Ctx) => `<button class="go-present" data-present aria-label="${L(ctx, 'present')}" title="${L(ctx, 'present')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h20v14H2zM10 8v6l5-3z"/></svg></button>`;
 
+/** What stands where a room's update number does, on a deck's cover. */
+const DECK_SUB = 'Selected work';
+
 function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number]) {
-  if (ctx.paper) return '';
+  if (ctx.paper || ctx.room.deck) return '';
   const lat = (u?.settings ?? DEFAULT_DECK).lattice;
   const c = LATTICES[lat].cols;
   const x = (ci: number) => M + c[ci].s;
@@ -244,13 +247,14 @@ function strip(p: Page, ctx: Ctx, u: DeckUpdate | null, ofPages: [number, number
 
 function coverHtml(p: Page, ctx: Ctx, u: DeckUpdate | null) {
   const cv = p.cover!;
-  const title = u ? (coverTitle(u.blocks) ?? (cv.title === 'company' ? ctx.room.company : u.phase)) : ctx.room.company;
+  const title = u ? (coverTitle(u.blocks) ?? (ctx.room.deck || cv.title === 'company' ? ctx.room.company : u.phase)) : ctx.room.company;
   const words = u ? (cv.words ? coverWords(u, ctx.room) : []) : ctx.room.intro ? [ctx.room.intro] : [];
   const W = cv.W;
-  const sub = u ? (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`) : '';
+  const deck = ctx.room.deck;
+  const sub = !u ? '' : deck ? DECK_SUB : (cv.title === 'company' ? `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}` : `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}`);
   let h = `<div class="cv-t${cv.top ? '' : ' bot'}" style="${box(cv.T.x, cv.T.y, cv.T.w, cv.T.h)}"><h2 class="${cv.small ? 'h' : 'd'}">${esc(title)}</h2></div>`;
   if (words.length && (cv.words || !u)) h += `<div class="t" data-piece="cover-words" style="${box(bodyX(W), W.y, bodyW(W), W.h)}column-count:${bodyW(W) >= 38 ? 2 : 1}">${paras(words)}</div>`;
-  h += `<div class="cv-m" style="${box(cv.M.x, cv.M.y, cv.M.w)}">${u ? `<p class="s">${sub}</p><p class="s">${esc(u.dateLabel ?? '')}</p>` : `<a class="ok" href="/contact">${L(ctx, 'letsWork')}</a>`}</div>`;
+  h += `<div class="cv-m" style="${box(cv.M.x, cv.M.y, cv.M.w)}">${u ? `<p class="s">${sub}</p><p class="s">${esc(deck ? '' : (u.dateLabel ?? ''))}</p>` : `<a class="ok" href="/contact">${L(ctx, 'letsWork')}</a>`}</div>`;
   return h;
 }
 
@@ -455,9 +459,9 @@ function phoneUpdate(u: DeckUpdate, ctx: Ctx, last: boolean) {
     const mark = h.length;
     switch (b.kind) {
       case 'cover': {
-        const title = coverTitle(u.blocks) ?? (asPhase ? u.phase : ctx.room.company);
-        const sub = asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
-        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(u.dateLabel ?? '')}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
+        const title = coverTitle(u.blocks) ?? (asPhase && !ctx.room.deck ? u.phase : ctx.room.company);
+        const sub = ctx.room.deck ? DECK_SUB : asPhase ? `${esc(ctx.room.company)} · ${L(ctx, 'update', {n: u.number})}` : `${L(ctx, 'update', {n: u.number})}: ${esc(u.phase)}`;
+        h += `<div class="c6 pcover${b.variant & 1 ? ' ink' : ''}"><div><p class="pl">${sub}</p><p class="pl">${esc(ctx.room.deck ? '' : (u.dateLabel ?? ''))}</p></div><h2 class="pd">${esc(title)}</h2><div>${u.blocks && !wordsOnCover(u.blocks) && u.words.length ? '' : paras(coverWords(u, ctx.room))}</div></div>`;
         break;
       }
       case 'words':
@@ -522,7 +526,7 @@ export function renderPhone(ctx: Ctx): string {
   const newest = ctx.updates[ctx.updates.length - 1];
   const s = newest?.settings ?? DEFAULT_DECK;
   const step = newest ? `${L(ctx, 'stepOf', {n: phaseIndex(ctx, newest.phase) + 1, total: ctx.room.phases.length})}: ${esc(newest.phase)}` : '';
-  const bar = `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${dueHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button>${ctx.menu ? presentButton(ctx) : ''}</span></div>`;
+  const bar = ctx.room.deck ? '' : `<div class="pbar"><span>${esc(ctx.room.company)}<br><span class="dim">${step}</span></span><span class="pbar-r">${dueHtml(ctx)}<button class="menu" data-menu>${L(ctx, 'menu')}</button>${ctx.menu ? presentButton(ctx) : ''}</span></div>`;
   const ups = [...ctx.updates].reverse().map((u, i) => phoneUpdate(u, ctx, i === 0));
   return `<div class="ph${typeCls(s)}">${bar}${ups.join('')}</div>`;
 }

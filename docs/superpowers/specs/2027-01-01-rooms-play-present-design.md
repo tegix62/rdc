@@ -91,3 +91,12 @@ Present: a layer in the room's own drawing (picked), against a slide export (a s
 - The phone and computer lists are one (`BlockList`), with one set of settings for a block (`BlockSettings`). An opened
   row holds the words, "Starts a new page", up, down and Remove; "Wording" is no longer a second step.
 - The old ways of laying pictures out (`inside` other than `mix`) stay in the code to draw updates already sent.
+
+## Decks (Chris, 2 Jan)
+
+- The Rooms tab is called Presentation. Its list has Decks and Client rooms, each with its own plus.
+- A deck is a room with no client (`rooms.deck`): one update, never sent; no link, nobody on it, no stage, timeline or picks.
+  The server refuses a link, a person or a send for one, and no address under `/for/` opens it.
+- Its pages have no top line, update number or date: the cover reads the deck's name and "Selected work".
+- Its pictures are not watermarked or numbered unless asked. Manage is its name, and Close deck / Reopen deck.
+- The unused pitch storage is gone from the code (`pitch_refs_json`, item kind `portfolio`); the database columns stay.

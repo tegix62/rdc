@@ -1,0 +1,75 @@
+/*
+  A deck in the Presentation tool, in the demo: made from the plus by Decks, and with nothing that is about a client.
+  Run node scripts/build-rooms-demo.mjs first.
+*/
+import {createRequire} from 'node:module'
+import {openDemo, phoneView} from './lib/rooms-demo.mjs'
+const {chromium} = createRequire(import.meta.url)('playwright')
+
+let failed = 0
+const eq = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${ok ? '' : ` - ${JSON.stringify(got)}`}`)
+}
+const browser = await chromium.launch()
+const errors = []
+const CLIENT = '[data-room-updates], [data-open-client], [data-copy-link], [data-send], [data-can-pick], [data-mood-board]'
+
+for (const [size, options] of [['computer', {viewport: {width: 1440, height: 900}}], ['phone', {viewport: {width: 390, height: 844}, mobile: true}]]) {
+  const {page, call} = await openDemo(browser, errors, options)
+  const phone = size === 'phone'
+  await page.click('#bar [data-view="studio"]')
+  await page.getByRole('button', {name: 'New deck'}).click()
+  const form = page.locator('[data-new-room]')
+  eq(`${size}: the plus by Decks opens on Deck`, await form.locator('[data-kit][aria-pressed="true"]').innerText(), 'Deck')
+  await form.getByRole('textbox').first().fill('Northwind Agency')
+  eq(`${size}: a deck has no address to set`, await form.locator('[data-room-slug]').count(), 0)
+  await form.getByRole('button', {name: 'Create deck'}).click()
+  await page.locator('[data-room-name]').filter({hasText: 'Northwind Agency'}).waitFor()
+  await page.locator('[data-composer]').waitFor()
+  const made = (await call('/rooms')).find((r) => r.company === 'Northwind Agency')
+  eq(`${size}: it is a deck`, made.deck, 1)
+  if (phone) await phoneView(page, 'list')
+  await page.locator('[data-block]').first().waitFor()
+  if (!(await page.locator('[data-sketch-drop]').first().isVisible().catch(() => false))) await page.locator('[data-block]').nth(2).click()
+  eq(`${size}: nothing about a client`, await page.locator(CLIENT).evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 120))), [])
+  eq(`${size}: no Stage, no update number`, [await page.getByLabel('Stage').count(), await page.getByText(/^Update \d/).count()], [0, 0])
+  await page.getByRole('button', {name: 'Add a block'}).first().click()
+  const offered = await page.locator('[data-choose]').evaluateAll((els) => els.map((e) => e.getAttribute('data-choose')))
+  eq(`${size}: only page pieces are offered`, offered, ['note', 'set', 'newpage'])
+  await page.keyboard.press('Escape')
+
+  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; return c.toDataURL().split(',')[1] })
+  const input = page.locator('[data-sketch-drop]').first().locator('xpath=ancestor::*[.//input[@type="file"]][1]').locator('input[type="file"]').first()
+  await input.setInputFiles([1, 2].map((n) => ({name: `${n}.png`, mimeType: 'image/png', buffer: Buffer.from(png, 'base64')})))
+  await page.locator('[data-upload-go]').click()
+  await page.locator('[data-upload="done"]').waitFor()
+  eq(`${size}: the upload speaks of pictures`, /sketch|client/i.test(await page.locator('[data-upload]').innerText()), false)
+  await page.locator('[data-sketch] img').nth(1).waitFor()
+  eq(`${size}: a dropped picture is not watermarked`, await page.locator('[data-sketch] img').first().evaluate((i) => [i.naturalWidth, i.naturalHeight]), [800, 600])
+
+  if (phone) await phoneView(page, 'page')
+  const drawn = page.frameLocator('iframe').first()
+  await drawn.locator('img').first().waitFor()
+  const text = await drawn.locator('body').innerText()
+  eq(`${size}: the pages name the deck, and no update`, [/Northwind Agency/.test(text), /Update \d/.test(text), /Selected work/.test(text)], [true, false, true])
+  eq(`${size}: no top line on the pages`, await drawn.locator('.strip:visible, .pbar:visible').count(), 0)
+
+  await page.locator('[data-manage]').click()
+  const manage = page.locator('[data-deck-manage]')
+  eq(`${size}: Manage is its name and closing it`, await manage.getByRole('button').allInnerTexts(), ['Close deck'])
+  await manage.getByRole('button', {name: 'Close deck'}).click()
+  await manage.getByRole('button', {name: 'Reopen deck'}).waitFor()
+  eq(`${size}: a closed deck is closed`, (await call('/rooms')).find((r) => r.id === made.id).status, 'closed')
+  for (const path of ['preview-link', 'people']) {
+    const answer = (await call(`/rooms/${made.id}/${path}`, 'POST', {name: 'x'})).error ?? 'allowed'
+    eq(`${size}: no ${path} for a deck`, /no client/.test(answer), true)
+  }
+  await page.close()
+}
+eq('no page errors', errors, [])
+
+await browser.close()
+console.log(failed ? `\n${failed} failed` : '\nall passed')
+process.exit(failed ? 1 : 0)

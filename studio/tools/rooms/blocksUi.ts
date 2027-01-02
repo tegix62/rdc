@@ -39,9 +39,9 @@ export function nameAmong(blocks: BlockSpec[], b: BlockSpec): string {
 export const ADD_FIRST: BlockType[] = ['note', 'set', 'newpage']
 export const ADD_PROJECT: BlockType[] = ['questions', 'progress', 'agreed', 'asked', 'next', 'quote', 'files', 'ask']
 /** The ones that can still be added: what shows once is offered until it is there. */
-export const offers = (blocks: BlockSpec[], hidden: Set<string> = new Set()) => {
+export const offers = (blocks: BlockSpec[], hidden: Set<string> = new Set(), /** no project blocks: they are about a client */ deck = false) => {
   const free = (t: BlockType) => REPEATABLE.includes(t) || !blocks.some((b) => b.type === t && !hidden.has(b.id))
-  return {first: ADD_FIRST.filter(free), project: ADD_PROJECT.filter(free)}
+  return {first: ADD_FIRST.filter(free), project: deck ? [] : ADD_PROJECT.filter(free)}
 }
 
 /** Blocks the form always shows, even before they hold anything: where an update starts. Every other block comes in with Add. */

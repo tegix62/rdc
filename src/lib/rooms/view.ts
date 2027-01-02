@@ -48,8 +48,9 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
   const {room} = data;
   const base = `/for/${room.slug}`;
   // "pitch" is retired (spec 2026-12-09): a room before signing is a room with an early update.
-  if (status === 'pitch') status = 'active';
-  const pitch = {status, company: room.company, intro: room.intro ?? null};
+  // A deck has no client to close it to: it always draws as it stands.
+  if (status === 'pitch' || room.deck) status = 'active';
+  const pitch = {status, company: room.company, intro: room.intro ?? null, ...(room.deck ? {deck: true} : {})};
   if (status === 'off') return pitch;
 
   const closed = status === 'closed';
@@ -59,7 +60,7 @@ export function roomView(data: RoomData, status: RoomStatus, today: string = new
     number: i.number,
     kind: i.kind,
     caption: i.caption ?? null,
-    src: i.kind === 'loom' || i.kind === 'portfolio' ? webLink(i.url) : i.kind === 'text' ? null : `${base}/files/${i.number}`,
+    src: i.kind === 'loom' ? webLink(i.url) : i.kind === 'text' ? null : `${base}/files/${i.number}`,
     width: i.width ?? null,
     height: i.height ?? null,
   });

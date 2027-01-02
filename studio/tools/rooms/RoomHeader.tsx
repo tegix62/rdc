@@ -15,7 +15,9 @@ export type HeaderUpdate = {id: number; number: number; label: string}
 const R = COPY.room
 const STATUS: Record<string, string> = {active: R.statusActive, pitch: R.statusPitch, closed: R.statusClosed, off: R.statusOff}
 
-export function RoomHeader({company, address, status, updates, selected, copied, manageOpen, copyLink, onBack, listOpen, onSelect, onNewUpdate, onOpenAsClient, onManage}: {
+export function RoomHeader({deck, company, address, status, updates, selected, copied, manageOpen, copyLink, onBack, listOpen, onSelect, onNewUpdate, onOpenAsClient, onManage}: {
+  /** no client: no link, no opening as them, no updates strip */
+  deck?: boolean
   company: string; address: string; status: string; updates: HeaderUpdate[]; selected: number | null
   copied: string; manageOpen: boolean; copyLink: ReactNode; onBack: () => void; listOpen: boolean
   onSelect: (id: number) => void; onNewUpdate: () => void; onOpenAsClient: () => void; onManage: () => void
@@ -29,11 +31,11 @@ export function RoomHeader({company, address, status, updates, selected, copied,
       <ToolBar {...(narrow ? {'data-phone-room-header': ''} : {'data-room-header': ''})}
         back={{label: COPY.common.rooms, onPress: onBack, open: listOpen}} name={company} onName={onManage} nameData={{'data-room-name': ''}} history="slot"
         actions={<>
-          {copyLink}
-          <IconButton icon="open" label={R.openAsClient} onPress={onOpenAsClient} data-open-client="" />
+          {!deck && copyLink}
+          {!deck && <IconButton icon="open" label={R.openAsClient} onPress={onOpenAsClient} data-open-client="" />}
           <RButton data-manage style={{padding: '0 10px'}} aria-expanded={manageOpen} aria-pressed={narrow ? undefined : manageOpen} onClick={onManage}>{R.manage}</RButton>
         </>} />
-      <div data-room-updates style={{display: 'flex', flex: 'none', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8, padding: '8px 16px', borderBottom: '1px solid ' + NAVY, background: COLOR.white, fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>
+      {!deck && <div data-room-updates style={{display: 'flex', flex: 'none', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', flexWrap: narrow ? 'nowrap' : 'wrap', gap: 8, padding: '8px 16px', borderBottom: '1px solid ' + NAVY, background: COLOR.white, fontFamily: FONT.body, fontSize: 14, color: COLOR.ink}}>
         <div data-room-status style={{order: narrow ? 0 : 1, marginLeft: narrow ? 0 : 'auto', color: shut ? COLOR.alert : COLOR.ink, fontWeight: shut ? 600 : 400}}>
           {STATUS[status] ?? status}, {n} {n === 1 ? R.update : R.updates}
           {/* opens the room the way a client sees it (a fresh personal link); the bare address alone would not let anyone in */}
@@ -49,7 +51,7 @@ export function RoomHeader({company, address, status, updates, selected, copied,
           ))}
           <RButton style={{...chip, gap: 4}} onClick={onNewUpdate}><Icon name="plus" size={16} />{R.newUpdate}</RButton>
         </div>
-      </div>
+      </div>}
     </>
   )
 }

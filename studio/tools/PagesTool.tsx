@@ -9,7 +9,7 @@
   Opening writes nothing. Every change is one patch to the draft (usePageDoc), made by the pure functions in
   src/lib/builder/edit.ts.
 */
-import {mainHeadingKey} from '../../src/lib/builder/fixedPage'
+import {mainHeadingKey, siteWrap} from '../../src/lib/builder/fixedPage'
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useClient} from 'sanity'
 import {route, useRouter} from 'sanity/router'
@@ -49,7 +49,7 @@ import {say} from './pages/saving'
 import {useListSteps, useUndoKeys, type ListSteps} from './undo'
 import {useOwnPress} from './pages/useOwnPress'
 import {usePageDoc} from './pages/usePageDoc'
-import {isOwnBlock, rowsOnly} from '../../src/lib/homeBlocks'
+import {isHome, isOwnBlock, rowsOnly} from '../../src/lib/homeBlocks'
 import {useNarrow} from './rooms/narrow'
 import {ALERT, COLOR, NAVY} from './look'
 
@@ -114,6 +114,9 @@ function PagesTool() {
   const isPost = doc?._type === 'blogPost'
   /* Home and Blog are rows, one under the next: there is nothing to shuffle */
   const home = rowsOnly(doc)
+  /* how the site wraps this page's blocks: it draws them here too. Home is still drawn by the tool. */
+  /* Home and posts are still drawn by the tool, and so is the Blog page: it is mostly the list of posts */
+  const wrap = doc && !isHome(doc) && doc._type !== 'blogPost' && doc.slug?.current !== 'blog' ? siteWrap(doc, mainHeadingKey(doc, sections)) : undefined
   const postCtl = useRef<PostCtl | null>(null)
   const [post, setPost] = useState<PostState>({hasContent: false, picked: 0})
   const [picks, setPicks] = useState<Pick[]>([])
@@ -292,7 +295,7 @@ function PagesTool() {
         {line}
         <div data-page-area style={{position: 'relative', flex: '1 1 0', minHeight: 0, overflowX: 'clip' /* the settings wait beside the page: unclipped they made the whole tool wider than the phone */}}>
           {doc && isPost && <PostCanvas doc={doc} write={write} grid={grid} gridOn={gridOn} free={free} zoomOut={false} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} onLaid={() => setView('computer')} projectId={projectId as string} dataset={dataset as string} ctlRef={postCtl} onState={setPost} onTitle={() => setSettings(true)} onEdit={(key, itemKey) => (router as any).navigateIntent('edit', {id: openId, type: doc._type, path: itemKey ? `body[_key=="${key}"].items[_key=="${itemKey}"]` : `body[_key=="${key}"]`})} />}
-          {doc && !isPost && <PageCanvas mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
+          {doc && !isPost && <PageCanvas wrap={wrap} mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`canvas-${doc._id.replace(/^drafts\./, '')}`} sections={sections} grid={grid} gridOn={gridOn && !home} projectId={projectId as string} dataset={dataset as string} api={api} layout={layout} picks={picks} onPicks={setPicks} phone={view === 'phone' ? 'phone' : 'wide'} zoomedIn={zoomIn} slot={slot} />}
           {doc && view === 'computer' && <div style={{position: 'absolute', right: 8, bottom: isPost ? 72 : 8, zIndex: 50}}><IconButton icon={zoomIn ? 'zoomOut' : 'zoomIn'} label={zoomIn ? 'Zoom out' : 'Zoom in'} onPress={() => setZoomIn(!zoomIn)} data-zoom-in="" /></div>}
           {doc && <PageSettings {...whole} key={`settings-${doc._id.replace(/^drafts\./, '')}`} phone doc={doc} published={published} bad={bad} open={settings} write={write} onClose={() => setSettings(false)} onEditForm={() => (router as any).navigateIntent('edit', {id: openId, type: doc._type})} />}
         </div>
@@ -324,7 +327,7 @@ function PagesTool() {
     const side = !beside ? undefined : hand === on ? 'hand' as const : 'other' as const
     return !doc ? null : isPost
       ? <PostCanvas {...both} onTitle={() => setSettings(true)} key={`${on}-${id}`} doc={doc} write={write} free={free} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} strip={phone ? null : strip} beside={side} ctlRef={phone ? phoneCtl : postCtl} onState={phone ? setPhonePost : setPost} onEdit={editPost} />
-      : <PageCanvas {...both} mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
+      : <PageCanvas {...both} wrap={wrap} mainHeading={mainHeadingKey(doc, sections)} band={doc?._type === 'caseStudy'} top={top} color={color} free={free} key={`${on}-${id}`} sections={sections} zoomOut={!phone && zoom} phone={phone} slot={phone && slot} beside={side} api={api} layout={layout} picks={picks} onPicks={setPicks} />
   }
   if (!openId) return <div data-pages-tool style={{isolation: 'isolate', display: 'flex', height: '100%', background: COLOR.white}}><PageList onOrder={order} title="Pages" history={listAny ? listHistory : undefined} openId={null} onOpen={open} onNew={create} /></div>
   return ofProject(

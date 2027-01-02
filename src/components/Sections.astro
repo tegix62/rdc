@@ -85,9 +85,14 @@ interface Props {
     and the page agree. Desktop only; a phone keeps its one column.
   */
   onLines?: boolean;
+  /*
+    The Pages tool only (studio/tools/pages/site). A comment says which block and which item comes next, and an empty
+    picture keeps its place. Comments take no part in the page's layout, and the site never sets this.
+  */
+  edit?: boolean;
 }
 
-const { sections, where: pageLabel, stackRows = false, onLines = false } = Astro.props;
+const { sections, where: pageLabel, stackRows = false, onLines = false, edit = false } = Astro.props;
 const lines = onLines ? rowsToLayout(sections, 'six') : null;
 /* --line-x and --line-w: where a section starts and how wide it is, as shares of the grid. */
 const lineOf = (b?: {x: number; w: number}) => (b ? `--line-x:${(b.x / 58).toFixed(5)};--line-w:${(b.w / 58).toFixed(5)}` : undefined);
@@ -282,7 +287,12 @@ function mediaAspect(item: any): number {
     const d = imageDimensions(item.videoPoster);
     return d && d.height > 0 ? d.width / d.height : linkShape(item.url);
   }
-  return aspect(item?.image);
+  return edit && !hasAsset(item?.image) ? 0.8 : aspect(item?.image);
+}
+
+/* In Pages: a box with no picture or video yet. The tool draws what goes in it over this. */
+function isEmptySlot(item: any): boolean {
+  return edit && item?._type !== TEXT_ITEM && !(item?._type === 'mediaVideo' ? item.url || item.videoSrc : hasAsset(item?.image));
 }
 
 /*
@@ -473,65 +483,9 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
   every page without a row of three.
 */}
 <script>
-  const ROWS = '.media-row__items.is-strip';
+  import {wireStrips} from '../scripts/strips';
 
-  function wire(row: HTMLElement) {
-    /*
-      The rule lives at the top of the block, not beside the row.
-
-      This used to read row.parentElement, which was the same thing until a
-      Media Row could be wrapped in a panel - then the row's parent is the
-      panel and the rule is the panel's sibling, so the lookup returned null
-      and the whole indicator silently never wired. Chris found it: a row of
-      four clips that scrolled with nothing at all saying so.
-
-      Going up to the block and back down is what both shapes have in common,
-      and it stays true if anything else is ever wrapped around a row.
-    */
-    const rule = row
-      .closest('.work-section')
-      ?.querySelector<HTMLElement>(':scope > .strip-rule');
-    if (!rule) return;
-
-    let queued = false;
-    const measure = () => {
-      queued = false;
-      const travel = row.scrollWidth - row.clientWidth;
-      // Nothing to scroll: a row whose plates fit is an ordinary row, and an
-      // indicator on it would be a control for a thing that cannot move.
-      if (travel <= 1) {
-        rule.classList.remove('is-active');
-        return;
-      }
-      rule.classList.add('is-active');
-      rule.style.setProperty('--strip-f', String(row.clientWidth / row.scrollWidth));
-      rule.style.setProperty('--strip-p', String(row.scrollLeft / travel));
-    };
-
-    /*
-      rAF-throttled rather than debounced: a scroll indicator that arrives
-      after the gesture has finished is worse than none, because it contradicts
-      what the thumb is for. Same treatment the Portfolio grid's resize handler
-      uses.
-    */
-    const schedule = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(measure);
-    };
-
-    row.addEventListener('scroll', schedule, { passive: true });
-    addEventListener('resize', schedule, { passive: true });
-    /*
-      Images carry width and height so the row's width is known before they
-      arrive, but a late-decoding image can still nudge it, and the strip only
-      exists below 40rem where a re-measure costs nothing.
-    */
-    addEventListener('load', schedule);
-    measure();
-  }
-
-  const start = () => document.querySelectorAll<HTMLElement>(ROWS).forEach(wire);
+  const start = () => wireStrips(document);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);
   } else {
@@ -543,14 +497,14 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
   });
 </script>
 
-{sections?.map((section: any, blockIndex: number) => {
+{sections?.map((section: any, blockIndex: number) => [edit && <Fragment set:html={`<!--k:${section._key}-->`} />, (() => {
   switch (section._type) {
     case 'layoutSection': {
       const layout = sectionLayout(section);
       return (
         <div class="work-section work-section--layout">
           {layout
-            ? <LayoutPost layout={layout} body={section.body} where={`${pageLabel ?? ''} → layoutSection`} />
+            ? <LayoutPost edit={edit} layout={layout} body={section.body} where={`${pageLabel ?? ''} → layoutSection`} />
             : <div class="prose" set:html={renderPortableText((section.body ?? []).filter((i: any) => i._type === 'block'))} />}
         </div>
       );
@@ -599,7 +553,8 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
         (i: any) =>
           (i._type === 'mediaVideo' && (i.url || i.videoSrc)) ||
           (i._type === 'mediaImage' && i.image) ||
-          hasText(i),
+          hasText(i) ||
+          edit,
       ));
       if (items.length === 0) return null;
       /*
@@ -782,7 +737,7 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
             data-fit={!fill && (rowLayout === 'fill' || rowLayout === 'fit') ? rowLayout : undefined}
             style={fill ? `--fill-ar:${(FILL_W / fill.h).toFixed(4)}` : [mediaRowStyle(items), `--cell-ar:${cellAspect(section, items)}`, lineStyle(section)].filter(Boolean).join(';')}
           >
-            {items.map((item: any, i: number) => (
+            {items.map((item: any, i: number) => [edit && <Fragment set:html={`<!--i:${item._key}-->`} />,
               <figure
                 class:list={[
                   'media-row__item',
@@ -792,7 +747,9 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                 ]}
                 style={fill ? spotStyle(i) : mediaItemStyle(item)}
               >
-                {item._type === TEXT_ITEM ? (
+                {isEmptySlot(item) ? (
+                  <div data-empty style="aspect-ratio:var(--ar);background:#c3cde8" />
+                ) : item._type === TEXT_ITEM ? (
                   <>
                     {item.body?.length > 0 && <div class="media-row__text" set:html={renderPortableText(item.body)} />}
                     {(item.notes ?? []).filter(hasAsset).length > 0 && (
@@ -840,8 +797,8 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
                   of the site's prose.
                 */}
                 {captionHtml(item.caption) && <figcaption set:html={captionHtml(item.caption)} />}{item.linkHref && <a class="media-row__go" href={item.linkHref} aria-label={captionText(item.caption) || 'Open the case study'}></a>}
-              </figure>
-            ))}
+              </figure>,
+            ])}
           </div>
       );
       return (
@@ -866,4 +823,4 @@ function arrangedSpots(arrangement: string, ratios: number[]): { h: number; spot
     default:
       return null;
   }
-})}
+})()])}

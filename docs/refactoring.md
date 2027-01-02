@@ -57,6 +57,9 @@ After E1, E4, E5 and E7 (1 Jan): **101,972** (101,757 before them). It went up: 
 about 40 up, since the shared parts came out a little longer than the copies. Next in Chris's order: E3,
 E2, then the old form (where the big cut is), then E8 and E10 with pictures first.
 
+After E3 part 1 (1 Jan): **104,072** (103,225 on main before it). Up, because the old drawing still serves Home, posts and
+the Blog page. It comes out with parts 2 and 3.
+
     git ls-files | grep -E '\.(ts|tsx|js|mjs|astro|css)$' | grep -vE '^public/|\.min\.|docs/' | xargs cat | wc -l
 
 ## Overnight runs (Chris, 29 Dec: unattended, large internal changes allowed, he sees them later)
@@ -173,6 +176,16 @@ the page editor changed in 19 commits and the post editor in 18, and 13 of those
   waited for every picture in the grid and so asked for all of them. Removed; now 13 MB and 16 MB, the rest as you
   reach them (`test-portfolio-loads.mjs`). What is left is big files, not code: some small animated pictures are
   0.6 to 1.4 MB each (the worst: a 300px moving WebP at 1.4 MB). Chris: smaller copies of those would halve it again.
+
+- [ ] E3, part 1 of 3 (1 Jan): **case studies and ordinary pages** in Pages are now the site's own drawing
+  (`pages/site/`: Astro's components run in the browser, in a frame nobody can press), with picking, typing and dragging on
+  top. Nothing saved changed and visitors see no change. `test-pages-site.mjs` builds the same made-up pages into a site and
+  compares every box, so an Astro update or a one-sided change fails; `test-pages-behaviour.mjs` does what Pages does by
+  mouse and by finger, also in Safari's engine on GitHub. Astro calls running components in a browser experimental.
+  Still the old drawing: **Home, blog posts, the Blog page** (parts 2 and 3) and the top of a case study (`CaseTop`). So
+  nothing of it could be deleted yet and the twins stay listed: take each out with the part that removes its last use.
+- [ ] **Needs Chris:** a button on a case study's navy band looks to get dark words on navy (`.work-band a` takes the
+  band's color). Found while comparing; not changed, since visitors would see it.
 
 ### Keeping it from coming back
 

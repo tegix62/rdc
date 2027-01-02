@@ -87,6 +87,7 @@ ${wordsCss('[data-words-lines]')}
 [data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}
 [data-tint] [data-typing] a{color:inherit}
 @media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${FAINT})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
+[data-drawn] [data-item][data-words]::after{content:none!important}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `

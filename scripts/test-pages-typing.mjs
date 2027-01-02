@@ -56,6 +56,11 @@ const paste = (p, html, text = 'plain') => p.evaluate(([html, text]) => {
   const dt = new DataTransfer(); if (html) dt.setData('text/html', html); dt.setData('text/plain', text)
   document.querySelector('[data-typing]').dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true}))
 }, [html, text])
+/* The words as the site draws them in Pages' frame: what each line is (heading, list, quote), and its weight. */
+const SITE_WORDS = () => [...document.querySelector('iframe[data-site]').contentDocument.querySelectorAll(':is(.work-section--text, .media-row__text) :is(p, h1, h2, h3, h4, li, blockquote)')]
+  .filter((e) => !e.parentElement.closest('li, blockquote'))
+  .map((e) => ({tag: /^H/.test(e.tagName) ? 'h' : e.tagName === 'LI' ? (e.parentElement.tagName === 'OL' ? 'number' : 'bullet') : e.tagName === 'BLOCKQUOTE' ? 'q' : 'p', el: e}))
+const site = async (p) => { await p.waitForTimeout(700); return p.evaluate(`(${SITE_WORDS})().map((w) => { const s = w.el.ownerDocument.defaultView.getComputedStyle(w.el), r = w.el.getBoundingClientRect(); return {tag: w.tag, weight: s.fontWeight, look: [s.fontWeight, s.fontStyle, s.borderLeftWidth].join("/"), font: s.fontSize + '/' + s.lineHeight, top: r.top, bottom: r.bottom} })`) }
 /* into the words, the cursor at the end of the last paragraph */
 async function intoLast(t, id) {
   if (id === 'bp1') await t.tap('p[data-key="c"]')
@@ -99,7 +104,7 @@ for (const size of SIZES) for (const id of ['bp1', 'pg1']) {
     check(`${name}: ${btn.slice(5)} makes the line ${want}`, got === `${want}:First`, got)
   }
   /* how it is drawn when not typed in */
-  const drawn = await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((x) => !x.closest('[data-typing]')).map((x) => `${x.hasAttribute('data-h') ? 'h' : x.hasAttribute('data-list') ? (x.dataset.list || 'bullet') : x.hasAttribute('data-q') ? 'q' : 'p'}${getComputedStyle(x).fontWeight}`).join(), id === 'bp1' ? '[data-prose] > p' : '[data-words-lines] > p')
+  const drawn = id !== 'bp1' ? (await site(p)).map((w) => w.tag + w.weight).join() : await p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((x) => !x.closest('[data-typing]')).map((x) => `${x.hasAttribute('data-h') ? 'h' : x.hasAttribute('data-list') ? (x.dataset.list || 'bullet') : x.hasAttribute('data-q') ? 'q' : 'p'}${getComputedStyle(x).fontWeight}`).join(), '[data-prose] > p')
   check(`${name}: drawn: headings bold, lists as lists`, drawn === 'p400,h700,p400,h700,h700,bullet400,bullet400,number400,number400,p400', drawn)
   await t.ctx.close()
 
@@ -142,8 +147,9 @@ for (const size of SIZES) {
     window.__subs?.forEach((o) => o.next({}))
   }, long)
   await t.wait(600)
-  const fit = await p.evaluate(() => { const el = document.querySelector('[data-words-lines]'); return {words: el.offsetHeight, box: el.parentElement.clientHeight, n: el.children.length} })
-  check(`${name}: the box holds a heading, a quote and both lists`, fit.n === 5 && fit.words <= fit.box, JSON.stringify(fit))
+  const lines = await site(p)
+  const fit = await p.evaluate(() => { const el = document.querySelector('[data-words-lines]'), f = document.querySelector('iframe[data-site]').contentDocument; return {box: el.closest('[data-item]').offsetHeight, block: f.querySelector('[data-k]').offsetHeight, n: el.children.length} })
+  check(`${name}: the box holds a heading, a quote and both lists`, fit.n === 5 && lines.length === 5 && Math.abs(fit.box - fit.block) <= 1, JSON.stringify([fit, lines.length]))
   if (process.env.SHOTS) await p.screenshot({path: path.join(process.env.SHOTS, `drawn-${size.name}.png`)})
   await t.ctx.close()
 }
@@ -188,15 +194,16 @@ for (const size of SIZES) {
   await done(t)
   const got = say(await body())
   check(`${name}: beside a picture, Heading and Quote are saved and an h4 typed in stays h4`, got === 'h2:First / h4:Old small words / quote:Under', got)
-  const drawn = await p.evaluate(() => [...document.querySelectorAll('[data-words-lines] p[data-para]')].map((e) => { const s = getComputedStyle(e); return `${s.fontWeight}/${s.fontStyle}/${s.borderLeftWidth}` }).join(' '))
+  const drawn = (await site(p)).map((w) => w.look).join(' ')
   check(`${name}: beside a picture, both headings are bold and the quote has its line`, drawn === '700/normal/0px 700/normal/0px 400/italic/3px', drawn)
   await t.ctx.close()
 }
 
 /* a Text block's heading is drawn at the site's size: 16px, and 28px only as the page's main heading */
-for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/19.2px', 35.2], ['ph2', '28px/33.6px', 49.6]]) {
+for (const size of SIZES) for (const [id, font, under] of [['ph1', '16px/16px', 32], ['ph2', '28px/33.6px', 49.6]]) {
   const t = await open(size, id), {p, name} = t
-  const got = await p.evaluate(() => { const [h, w] = document.querySelectorAll('[data-words-lines] p[data-para]'), s = getComputedStyle(h), lines = h.parentElement; return {font: `${s.fontSize}/${s.lineHeight}`, under: w.offsetTop - h.offsetTop, fits: lines.offsetHeight <= lines.parentElement.clientHeight} })
+  const [h, w] = await site(p)
+  const got = {font: h.font, under: Math.round((w.top - h.top) * 10) / 10, fits: await p.evaluate((bottom) => document.querySelector('[data-words-lines]').closest('[data-item]').offsetHeight >= bottom - document.querySelector('iframe[data-site]').contentDocument.querySelector('[data-k]').getBoundingClientRect().top - 1, w.bottom)}
   check(`${name}: the heading is ${font}, its words ${under}px under its top, all in the box`, got.font === font && Math.abs(got.under - under) <= 1 && got.fits, JSON.stringify(got))
   await t.ctx.close()
 }

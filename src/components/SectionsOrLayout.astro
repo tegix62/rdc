@@ -15,8 +15,10 @@ interface Props {
   where?: string;
   layoutSpec?: unknown;
   stackRows?: boolean;
+  /* the Pages tool only (Sections.astro) */
+  edit?: boolean;
 }
-const { where, layoutSpec, stackRows } = Astro.props;
+const { where, layoutSpec, stackRows, edit } = Astro.props;
 const sections = oneContactForm(Astro.props.sections);
 const layout = parsePostLayout(layoutSpec);
 // A layout written by the Pages tool has a box for each whole section: they are drawn as they are, not split into words and pictures.
@@ -24,10 +26,10 @@ const pages = !!layout && layout.boxes.some((b) => b.from === 'pages');
 ---
 {layout ? (
   <div class:list={['work-section--layout', pages && 'work-section--layout-pages']}>
-    <LayoutPost layout={layout} body={pages ? sections : sectionsToBody(sections)} where={where ?? ''} />
+    <LayoutPost layout={layout} body={pages ? sections : sectionsToBody(sections)} where={where ?? ''} edit={edit} />
   </div>
 ) : (
-  <Sections sections={sections} where={where} stackRows={stackRows} onLines />
+  <Sections sections={sections} where={where} stackRows={stackRows} onLines edit={edit} />
 )}
 
 <script>

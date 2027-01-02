@@ -128,7 +128,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const addBlock = (type: BlockType, after: string | null = null): string => {
     // a block already in the order but with nothing to show is brought into the list, not added twice
     const there = blocks.find((x) => x.type === type && (!REPEATABLE.includes(type) || (type === 'set' && isEmpty(x, me, ctx.room))))
-    const b = there ?? newBlock(blocks, type)
+    const made = there ?? newBlock(blocks, type)
+    const b = !there && type === 'set' && ctx.room.deck ? {...made, numbers: false as const} : made
     const rest = blocks.filter((x) => x !== there)
     const at = after === null || after === b.id ? -1 : rest.findIndex((x) => x.id === after)
     if (at >= 0) setBlocks([...rest.slice(0, at + 1), b, ...rest.slice(at + 1)])
@@ -244,7 +245,8 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
   const body = (b: BlockSpec) => <BlockWording block={b} saved={saved} onBlock={(nb) => setBlocks(blocks.map((x) => (x.id === b.id ? nb : x)))} onSaveSuggestion={saveSuggestion} />
   const tapped = !contents && open ? blocks.find((b) => b.id === open) : undefined
   const publish = sending({env, u: loadedUpdate, blocks, hidden, who, onChanged})
-  const bar = {published, dirty: u.dirty, date: upd.date_label, publish}
+  const deck = !!loadedUpdate.full.room.deck
+  const bar = {published, dirty: u.dirty, date: upd.date_label, publish, deck}
 
   return (
     <Flex data-composer direction={narrow ? 'column' : 'row'} style={narrow ? {flex: '1 0 auto'} : {minHeight: '100%'}} align="stretch">
@@ -258,7 +260,7 @@ export function Composer({env, roomId, updateId, clientState, onBack, onChanged}
       {/* On a phone only the open pane is on the page: a hidden Preview (its frames and all) left the Edit pane's top unpainted in iOS Safari. */}
       {contents && (
       <FormPane env={env} u={loadedUpdate} narrow={narrow} blocks={blocks} open={open} setOpen={setOpen} info={info} addBlock={addBlock} showBlock={pe.showBlock} removeBlock={removeBlock}
-        hidden={hidden} inline={inline} body={body} selectBlock={pe.selectBlock} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && <SendFooter {...bar} />} />
+        hidden={hidden} inline={inline} body={body} selectBlock={pe.selectBlock} picks={picks} setPicks={setPicks} onBack={onBack} footer={!narrow && !deck && <SendFooter {...bar} />} />
       )}
 
       {/* the preview */}

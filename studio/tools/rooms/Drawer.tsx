@@ -25,7 +25,7 @@ import {COPY} from './ui/copy'
 type Person = {id: number; name: string; email: string | null; revoked: number; first_opened_at: string | null; contract_url?: string | null; contract_signed_at?: string | null}
 type Phase = {id: number; name: string; status: string; plan_from_week?: number | null; plan_to_week?: number | null; plan_note?: string | null}
 type Note = {id: number; kind: string; source: string; body: string; created_at: string; is_question?: number; supersededBy?: number | null; author_person_id?: number | null}
-export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string}; people: Person[]; phases: Phase[]; notes: Note[]; picks?: {personId: number; name: string; number: number; sent: boolean}[]; payment?: {link: boolean; paidAt: string | null}}
+export type RoomFull = {room: Record<string, any> & {id: number; slug: string; company: string; status: string; deck?: number}; people: Person[]; phases: Phase[]; notes: Note[]; picks?: {personId: number; name: string; number: number; sent: boolean}[]; payment?: {link: boolean; paidAt: string | null}}
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '')
 const SOURCES = [['text', 'Text'], ['email', 'Email'], ['call', 'Call or in person']] as const
@@ -88,16 +88,17 @@ export function Drawer({env, full, updateId, reload, onChanged, people, open, on
 }) {
   const [tab, setTab] = useState<Tab | null>(null)
   if (!open) return null
+  const deck = !!full.room.deck
   return (
     <div data-drawer onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }}
       style={{position: 'absolute', top: 0, right: 0, bottom: 0, width: 360, zIndex: 20, background: COLOR.white, borderLeft: `1px solid ${NAVY}`, boxSizing: 'border-box', padding: 12, overflowY: 'auto'}}>
-      <SettingsRows open={tab} onOpen={setTab} rows={[
+      {deck ? <DeckManage env={env} full={full} reload={reload} onChanged={onChanged} /> : <SettingsRows open={tab} onOpen={setTab} rows={[
         ['said', 'What they said', () => <Said env={env} full={full} updateId={updateId} reload={reload} />],
         ['people', `People (${full.people.filter((p) => !p.revoked).length})`, () => people],
         ['details', 'Room details', () => <Details env={env} full={full} reload={reload} onChanged={onChanged} />],
         ['words', 'Words and look', () => <WordsPanel env={env} roomId={full.room.id} onChanged={reload} />],
         ['close', 'Close / turn off', () => <CloseRoom env={env} full={full} reload={reload} onChanged={onChanged} />],
-      ]} />
+      ]} />}
       <RButton edge onClick={onClose} style={{marginTop: 8}}>Close</RButton>
     </div>
   )
@@ -294,6 +295,25 @@ export function Details({env, full, reload, onChanged}: {env: Env; full: RoomFul
         <DateField label="Room turns off on (optional)" value={(room.expires_at ?? '').slice(0, 10)} onSave={(v) => patch({expires_at: v ? new Date(v + 'T23:59:59Z').toISOString() : null})} />
       </Stack>
     </div>
+  )
+}
+
+/** Manage, for a deck: its name, and putting it away. There is nobody on it, so nothing else applies. */
+export function DeckManage({env, full, reload, onChanged}: {env: Env; full: RoomFull; reload: () => Promise<unknown>; onChanged: () => void}) {
+  const {room} = full
+  const closed = room.status === 'closed'
+  const change = async (path: string, init: {method: string; json: unknown}) => {
+    try {
+      await env.api(`/rooms/${room.id}${path}`, init)
+      await reload()
+      onChanged()
+    } catch (e) { env.onFail(e) }
+  }
+  return (
+    <Stack data-deck-manage gap={3}>
+      <Field label={COPY.deck.name} value={room.company} onSave={(v) => v.trim() && change('', {method: 'PATCH', json: {company: v.trim()}})} />
+      <div><RButton small onClick={() => change('/status', {method: 'POST', json: {status: closed ? 'active' : 'closed'}})}>{closed ? COPY.deck.reopen : COPY.deck.close}</RButton></div>
+    </Stack>
   )
 }
 

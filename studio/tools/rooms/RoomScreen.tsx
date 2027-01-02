@@ -12,7 +12,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {Box, Flex, Stack, Text} from '@sanity/ui'
 import {RoomsTextInput} from './RoomsTextInput'
 import {Composer, type Env} from './Composer'
-import {CloseRoom, Drawer, Field, Said, type RoomFull} from './Drawer'
+import {CloseRoom, DeckManage, Drawer, Field, Said, type RoomFull} from './Drawer'
 import {PhoneSettings} from './PhoneSettings'
 import {PhoneManage} from './PhoneManage'
 import {PhoneSheet} from './PhoneSheet'
@@ -204,6 +204,14 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
             }} />
   )
 
+  const deck = !!room.deck
+  if (deck && narrow && screen !== 'room') {
+    return (
+      <PhoneSheet title={COPY.manage.title} backLabel={COPY.manage.done} onBack={() => setScreen('room')}>
+        <DeckManage env={env} full={full} reload={reload} onChanged={onChanged} />
+      </PhoneSheet>
+    )
+  }
   if (narrow && screen !== 'room') {
     const activeCount = full.people.filter((p) => !p.revoked).length
     const noteCount = full.notes.filter((n) => !n.is_question && !n.supersededBy).length
@@ -222,7 +230,7 @@ export function RoomScreen({id, env, onChanged, onBack, listOpen = false}: {id: 
   }
 
   const copyHeader = () => { const act = full.people.filter((p) => !p.revoked); if (act.length === 1) copyFor(act[0]); else if (act.length > 1) { blurActive(); setScreen('people') } else setFirstPerson(true) }
-  const header = <RoomHeader company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} status={room.status} copied={copied} manageOpen={!narrow && manageOpen} onBack={() => { blurActive(); onBack() }} listOpen={listOpen}
+  const header = <RoomHeader deck={deck} company={room.company} address={`${SITE.replace('https://', '')}/for/${room.slug}`} status={room.status} copied={copied} manageOpen={!narrow && manageOpen} onBack={() => { blurActive(); onBack() }} listOpen={listOpen}
     updates={sorted.map((u) => ({id: u.id, number: u.number, label: `Update ${u.number}, ${u.status === 'draft' ? 'draft' : u.date_label ?? 'sent'}`}))} selected={selected}
     copyLink={narrow ? <IconButton icon="link" label={COPY.room.copyLink} onPress={copyHeader} data-copy-link="" /> : <CopyLink people={full.people.filter((p) => !p.revoked)} onCopy={copyFor} onNone={() => setFirstPerson(true)} />}
     onSelect={(u) => { blurActive(); setSelected(u) }} onNewUpdate={() => { blurActive(); newUpdate() }} onOpenAsClient={openAsClient} onManage={() => { blurActive(); if (narrow) setScreen('manage'); else toggleManage() }} />

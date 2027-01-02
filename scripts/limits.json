@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 104315,
-    "why": "2 Jan 2027: E3 part 2, Pages draws blog posts and the Blog page with the site's own files. The product code is no bigger (PostArticle and the frame against the old post drawing, PostsFace and the post page's own markup); the added lines are its tests. The old drawing stays for Home and leaves with Part 3."
+    "max": 104560,
+    "why": "2 Jan 2027: E3 parts 1 and 2 met decks (the Presentation tab) from main. Pages draws case studies, pages, posts and the Blog page with the site's own files; the old drawing stays for Home and leaves with Part 3."
   },
   "onePlace": {
     "field": {

@@ -30,6 +30,7 @@ export type Props = {
   onRemove: (b: BlockSpec) => void
   /** the block's own editor (words, sketches, questions...) */
   inline?: (b: BlockSpec) => ReactNode
+  deck?: boolean
   /** a row was pressed: the page it is on should be shown */
   onSelect?: (id: string) => void
   /** the block's words */
@@ -38,7 +39,7 @@ export type Props = {
   hidden?: Set<string>
 }
 
-export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set()}: Props) {
+export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove, inline, onSelect, body, hidden = new Set(), deck}: Props) {
   const drag = useDrag('cards')
   const narrow = useNarrow()
   const move = (id: string, to: number) => {
@@ -94,7 +95,7 @@ export function BlockList({blocks, open, onOpen, info, onChange, onAdd, onRemove
           </div>
         )
       })}
-      <div><PopMenu text={COPY.blocks.add} onChoose={(t) => { const id = onAdd(t as BlockType); if (typeof id === 'string') onOpen(id) }} grid={addItems(offers(blocks, hidden))} /></div>
+      <div><PopMenu text={COPY.blocks.add} onChoose={(t) => { const id = onAdd(t as BlockType); if (typeof id === 'string') onOpen(id) }} grid={addItems(offers(blocks, hidden, deck))} /></div>
     </div>
   )
 }

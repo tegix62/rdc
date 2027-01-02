@@ -37,7 +37,7 @@ function readCookie(request: Request, name: string): string | null {
 
 export async function resolveVisitor(request: Request, db: D1Like, slug: string, now: string): Promise<Visit> {
   const room = await getRoomBySlug(db, slug);
-  if (!room) return {kind: 'denied'};
+  if (!room || room.deck) return {kind: 'denied'};
   const fromQuery = new URL(request.url).searchParams.get('k');
   const token = fromQuery || readCookie(request, cookieName(slug));
   if (!token || token.length > 200) return {kind: 'denied'};

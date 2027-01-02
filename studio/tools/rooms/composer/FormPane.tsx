@@ -25,6 +25,7 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
 }) {
   const {full, upd, d, busy, commit, patchRow} = u
   const setBlocks = (next: BlockSpec[]) => commit({blocks: next})
+  const deck = !!full.room.deck // one update, never sent: no number, stage, picks or saved orders
   return (
     <Box data-form style={narrow
       // one column: the Rooms pane scrolls, so Send sticks to its edge
@@ -33,29 +34,29 @@ export function FormPane({env, u, narrow, blocks, open, setOpen, info, addBlock,
       <Stack gap={4} style={{flex: '1 0 auto', padding: 16}}>
         <Flex align="center" gap={2} wrap="wrap">
           {onBack && <RButton small variant="quiet" onClick={onBack}>Back to room</RButton>}
-          <Text size={2} weight="semibold">Update {upd.number}</Text>
+          {!deck && <Text size={2} weight="semibold">Update {upd.number}</Text>}
           <Box flex={1} />
           {busy && <Text size={1} muted>{busy}</Text>}
         </Flex>
 
-        <Section title="Stage">
+        {!deck && <Section title="Stage">
           <Select aria-label="Stage" value={String(upd.phase_id)} onChange={(e) => patchRow({phase_id: Number(e.currentTarget.value)})}>
             {full.phases.map((ph) => <option key={ph.id} value={ph.id}>{ph.name}</option>)}
           </Select>
-        </Section>
+        </Section>}
 
-        <BlockList blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
+        <BlockList deck={deck} blocks={blocks} open={open} onOpen={setOpen} info={info} onChange={setBlocks} onAdd={(t) => { const id = addBlock(t); if (!narrow) showBlock(id); return id }} onRemove={removeBlock} hidden={hidden} inline={inline} onSelect={selectBlock} body={body} />
 
-        <Section title="More" fold>
+        {!deck && <Section title="More" fold>
           <Typed label="Date shown" value={d.dateLabel} onCommit={(v) => commit({dateLabel: v})} placeholder="Filled in when you send" />
           <Flex gap={2} align="center">
             <Text size={1}>Preview as a client who picked</Text>
             <RoomsTextInput type="number" min={0} max={20} aria-label="Picks" value={picks} onChange={(e) => setPicks(Math.max(0, Number(e.currentTarget.value) || 0))} style={{width: 64}} />
             <Text size={1}>sketches</Text>
           </Flex>
-        </Section>
+        </Section>}
 
-        <Setups env={env} u={u} blocks={blocks} />
+        {!deck && <Setups env={env} u={u} blocks={blocks} />}
       </Stack>
 
       {/* the footer: what sending does, always in view */}

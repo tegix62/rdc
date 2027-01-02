@@ -31,11 +31,11 @@ const {page} = S
 await page.click('#bar [data-view="studio"]')
 await page.getByRole('button', {name: /Halfmoon Coffee/}).first().waitFor()
 const liveRooms = await S.call('/rooms') // read again: the demo is still seeding when the list first has every room
-const wantGroups = ['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Active', pitch: 'Pitches', closed: 'Closed'}[s]))
+const wantGroups = ['Decks'].concat(['active', 'pitch', 'closed'].filter((s) => liveRooms.some((r) => r.status === s || (s === 'active' && !['active', 'pitch', 'closed'].includes(r.status)))).map((s) => ({active: 'Client rooms', pitch: 'Pitches', closed: 'Closed'}[s])))
 const gotGroups = await page.locator('[data-list-group]').allInnerTexts()
-check('Home groups the rooms under Active, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
+check('The list groups rooms under Client rooms, Pitches and Closed (empty groups left out)', JSON.stringify(gotGroups.map((t) => t.trim())) === JSON.stringify(wantGroups), `${gotGroups} vs ${wantGroups}`)
 const nw = await page.locator('[data-room-list] [data-new="room"]').evaluate((e) => ({label: e.getAttribute('aria-label'), plus: !!e.querySelector('[data-plus]'), words: e.innerText.trim(), by: e.parentElement.innerText.trim(), h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width}))
-check('New room is the plus by Active, 44px, no words, still labelled', nw.label === 'New room' && nw.plus && nw.words === '' && nw.by === 'Active' && nw.h >= 44 && nw.w >= 44, JSON.stringify(nw))
+check('New room is the plus by Client rooms, 44px, no words, still labelled', nw.label === 'New room' && nw.plus && nw.words === '' && nw.by === 'Client rooms' && nw.h >= 44 && nw.w >= 44, JSON.stringify(nw))
 check('every room row is at least 44px', await page.locator('[data-list-room]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)))
 check('Home has no sideways scroll', (await overflow(page)) <= 0)
 // keyboard focus must be visible on the new buttons (spec section 3: the site's 2px ring)
@@ -51,7 +51,7 @@ check('keyboard focus shows a 2px outline on New room', (await ringOf('[data-roo
 check('and on a room row', (await ringOf('[data-list-room]')) === 'solid 2px', await ringOf('[data-list-room]'))
 check('Settings & templates is still on Home', (await page.getByRole('button', {name: 'Settings & templates'}).count()) === 1)
 await openDraft(S)
-check('tapping a room opened it, with one bar: back, then the name', (await page.locator('[data-tool-bar]').count()) === 1 && (await page.locator('[data-tool-bar] [data-back]').getAttribute('aria-label')) === 'Rooms' && (await page.locator('[data-tool-bar] [data-room-name]').innerText()).replace(/\s+/g, ' ') === 'Halfmoon Coffee')
+check('tapping a room opened it, with one bar: back, then the name', (await page.locator('[data-tool-bar]').count()) === 1 && (await page.locator('[data-tool-bar] [data-back]').getAttribute('aria-label')) === 'Presentation' && (await page.locator('[data-tool-bar] [data-room-name]').innerText()).replace(/\s+/g, ' ') === 'Halfmoon Coffee')
 
 const rows = await page.locator('[data-block-list] [data-block]').count()
 check('the phone form lists its blocks as rows in [data-block-list]', rows >= 3, `rows=${rows}`)

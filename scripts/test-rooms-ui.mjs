@@ -57,8 +57,9 @@ check('moveBlock returns the same array when nothing changes', moveBlock(list, '
 // groupRooms: the phone Home's groups
 const R = (id, company, status) => ({id, company, status})
 const gs = groupRooms([R(1, 'A', 'closed'), R(2, 'B', 'active'), R(3, 'B', 'active'), R(4, 'C', 'pitch')])
-check('groupRooms orders the groups Active, Pitches, Closed', gs.map((g) => g.title).join(',') === 'Active,Pitches,Closed')
+check('groupRooms orders the groups Client rooms, Pitches, Closed', gs.map((g) => g.title).join(',') === 'Client rooms,Pitches,Closed')
 check('groupRooms keeps the input order inside a group, and two rooms with one name stay two rooms', gs[0].rooms.map((r) => r.id).join(',') === '2,3')
 check('groupRooms leaves an empty group out', groupRooms([R(1, 'x', 'closed')]).length === 1 && groupRooms([]).length === 0)
-check('groupRooms puts a room of an unknown status under Active, so it never disappears', groupRooms([R(9, 'odd', 'paused')])[0].title === 'Active')
+check('groupRooms puts a room of an unknown status under Client rooms, so it never disappears', groupRooms([R(9, 'odd', 'paused')])[0].title === 'Client rooms')
+check('a deck has its own group, above the client rooms', groupRooms([R(1, 'a', 'active'), {...R(2, 'b', 'active'), deck: 1}]).map((g) => g.title).join() === 'Decks,Client rooms')
 done()

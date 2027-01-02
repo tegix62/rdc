@@ -5,6 +5,7 @@
 import {fakeD1, checker} from './lib/fake-d1.mjs'
 import * as S from '../src/lib/rooms/store.ts'
 import {hashToken} from '../src/lib/rooms/tokens.ts'
+import {resolveVisitor} from '../src/lib/rooms/access.ts'
 const {check, throws, done} = checker()
 const db = fakeD1()
 const now = '2026-12-03T10:00:00Z'
@@ -72,7 +73,7 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   check('javascript: review link refused', await throws(() => S.updateRoom(db, R.id, {review_url: 'javascript:alert(1)'})))
   check('javascript: Are.na channel refused, a bare channel name and a web link kept', (await throws(() => S.updateRoom(db, R.id, {arena_channel: 'javascript:alert(1)'}))) && !(await throws(() => S.updateRoom(db, R.id, {arena_channel: 'halfmoon-refs'}))) && !(await throws(() => S.updateRoom(db, R.id, {arena_channel: 'https://www.are.na/c/refs'}))))
   const PH = await S.listPhases(db, R.id)
-  check('a loom or portfolio link must be a web link', (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'loom', url: 'javascript:alert(1)'}, now))) && (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'portfolio', url: 'data:text/html,x'}, now))))
+  check('a loom link must be a web link', (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'loom', url: 'javascript:alert(1)'}, now))) && (await throws(() => S.addItem(db, R.id, {phaseId: PH[0].id, kind: 'loom', url: 'data:text/html,x'}, now))))
   check('an impossible start date refused', await throws(() => S.updateRoom(db, R.id, {project_start: '2026-13-40'})))
   await S.updateRoom(db, R.id, {project_start: '2026-03-02', pay_url: 'https://pay.example.com/x'})
   const saved = await S.getRoom(db, R.id)
@@ -153,4 +154,17 @@ check('updateRoom refuses unknown fields', await throws(() => S.updateRoom(db, r
   const next = await S.createUpdate(db, R.id, {}, now)
   check('the next update does not take the cover title', !JSON.parse(next.blocks_json)[0].heading, next.blocks_json)
 }
+// a deck (the Presentation tab): a room with nobody on it, that no link opens
+{
+  const d = await S.createDeck(db, ' Northwind Agency ', now)
+  check('a deck is a room marked so, with its own address', d.deck === 1 && d.company === 'Northwind Agency' && S.isValidSlug(d.slug) && d.slug.startsWith('deck-'))
+  const u = await S.createUpdate(db, d.id, {}, now)
+  const blocks = JSON.parse(u.blocks_json)
+  check('it starts as a cover, Text and Media without numbers', blocks.map((b) => b.type).join() === 'cover,words,set' && blocks[2].numbers === false)
+  check('an ordinary room is not a deck', !(await S.getRoom(db, r.id)).deck)
+  const {token: t} = await S.addPerson(db, d.id, {name: 'Someone'}, now)
+  const seen = await resolveVisitor(new Request(`https://x.test/for/${d.slug}?k=${t}`), db, d.slug, now)
+  check('even with a link, nobody gets into a deck', seen.kind === 'denied')
+}
+
 done()

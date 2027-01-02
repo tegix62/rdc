@@ -1,7 +1,7 @@
 {
   "size": {
-    "max": 103864,
-    "why": "2 Jan 2027: decks (the Presentation tab), their crop to fill and adding a case study are new, with their tests; the unused pitch storage left."
+    "max": 104948,
+    "why": "2 Jan 2027: E3 parts 1 and 2 met decks (the Presentation tab) and one setting of the paragraph composer. Pages draws case studies, pages, posts and the Blog page with the site's own files; the old drawing stays for Home and leaves with Part 3."
   },
   "onePlace": {
     "field": {
@@ -73,7 +73,6 @@
       "studio/tools/pages/HomeFace.tsx": 1,
       "studio/tools/pages/PageCanvas.tsx": 2,
       "studio/tools/pages/PostCanvas.tsx": 1,
-      "studio/tools/pages/PostsFace.tsx": 1,
       "studio/tools/pages/StillTop.tsx": 5,
       "studio/tools/pages/feel.ts": 4,
       "studio/tools/rooms/Preview.tsx": 13,
@@ -115,7 +114,6 @@
     "src/styles/parts/09-contact.css + src/styles/parts/09-contact.css": 1,
     "src/styles/parts/14-up-close.css + src/styles/parts/16-plain.css": 1,
     "studio/tools/PagesTool.tsx + studio/tools/PiecesTool.tsx": 1,
-    "studio/tools/pages/HomeFace.tsx + studio/tools/pages/PostsFace.tsx": 1,
     "studio/tools/rooms/Composer.tsx + studio/tools/rooms/WordsPanel.tsx": 1,
     "studio/tools/rooms/UploadPanel.tsx + studio/tools/rooms/UploadResume.tsx": 1
   },
@@ -124,7 +122,6 @@
     "portfolio-grids": [["src/components/portfolio/LandsView.astro"], ["src/pages/portfolio.astro", "src/scripts/portfolio/rows.ts"]],
     "home": [["studio/tools/pages/HomeFace.tsx"], ["src/components/home/", "src/styles/parts/15-homepage.css"]],
     "work-block": [["studio/tools/pages/WorkFace.tsx"], ["src/components/WorkGrid.astro", "src/components/WorkCards.astro"]],
-    "blog-list": [["studio/tools/pages/PostsFace.tsx"], ["src/components/PostCard.astro"]],
     "contact-form": [["studio/tools/pages/FormFace.tsx"], ["src/components/ContactForm.astro"]],
     "grid-tops": [["studio/tools/pages/StillTop.tsx"], ["src/pages/collage.astro", "src/pages/portfolio.astro"]],
     "case-study-top": [["studio/tools/pages/CaseTop.tsx"], ["src/pages/work/[slug].astro"]],

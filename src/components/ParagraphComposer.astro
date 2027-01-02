@@ -16,9 +16,10 @@
 
 <script>
   import { startComposer } from '../lib/compose/run';
+  import { PROSE } from '../lib/compose/paragraph';
   import { hyphenateSync } from 'hyphen/en-us';
 
   // After the fonts are in, so every width is measured in the real face.
-  const start = () => startComposer('.blog-article .prose p, .work-section .prose p, .work-section--text p, .media-row__text p', hyphenateSync);
+  const start = () => startComposer(PROSE, hyphenateSync);
   (document.fonts?.ready ?? Promise.resolve()).then(start, start);
 </script>

@@ -11,6 +11,11 @@ on:
     branches: [main, 'claude/**']
     paths:
       - 'studio/**'
+      # Pages draws with the site's own files (studio/astro.mjs), so a change to them is a change to the Studio.
+      - 'src/components/**'
+      - 'src/lib/**'
+      - 'src/scripts/**'
+      - 'src/styles/**'
       - '.github/workflows/deploy-studio.yml'
 
 jobs:

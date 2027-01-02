@@ -6,7 +6,6 @@
 */
 import {wordsCss} from './DrawnWords'
 import {useLayoutEffect, useRef, useState} from 'react'
-import type {RefObject} from 'react'
 import {NAVY, FAINT, GUIDE} from '../look'
 
 export const PULL = 34
@@ -78,7 +77,8 @@ ${wordsCss('[data-words-lines]')}
 [data-item][data-words][data-picked]::after,[data-item][data-typed]::after,[data-grab][data-words]:active::after{${FILL('var(--page,#dfe7fa)')}}
 [data-grab][data-words]:active::after{box-shadow:5px 6px 0 var(--mark,${NAVY})}
 [data-item][data-words][data-picked]>:first-child,[data-item][data-typed]>*,[data-grab][data-words]:active>:first-child{background-color:transparent!important}
-[data-cell][data-words][data-selected]{background:#dfe7fa!important}
+/* a post's tint lies over the site's words, so it is see-through: the same pale blue on white */
+[data-cell][data-words][data-selected]{background:rgba(0,51,204,.125)!important}
 [data-grid]>[data-cell]{transition:transform .09s ease-out,translate .07s ease-out}
 [data-cell][data-grab]:active{box-shadow:5px 6px 0 ${NAVY}!important}
 [data-cell][data-grab][data-words]:active::after{content:none}
@@ -86,31 +86,11 @@ ${wordsCss('[data-words-lines]')}
 [data-moving] [data-item][data-words] [data-words-lines]{${LINES(`var(--mark,${GUIDE})`)}}
 [data-item][data-words][data-picked] [data-words-lines],[data-item][data-words][data-grab]:active [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}
 [data-tint] [data-typing] a{color:inherit}
-@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${FAINT})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:#eef2fc!important}}
+@media(hover:hover){[data-hover] [data-item]:not([data-words]):hover,[data-hover] [data-cell]:not([data-words]):hover{outline:var(--px,1px) solid var(--mark,${FAINT})}[data-hover] [data-item][data-words]:not(:active):not([data-picked]):hover::after{${FILL('var(--page,#eef2fc)')}}[data-hover] [data-item][data-words]:hover>:first-child{background-color:transparent!important}[data-hover] [data-item][data-words]:hover [data-words-lines]{${LINES(`var(--mark,${FAINT})`)}}[data-hover] [data-cell][data-words]:not([data-selected]):hover{background:rgba(0,51,204,.067)!important}}
+[data-drawn] [data-item][data-words]::after{content:none!important}
 [data-still] [data-item],[data-still] [data-row]{transition:none}
 @media(prefers-reduced-motion:reduce){[data-item],[data-row]{transition:none}}
 `
-
-/**
- * Pieces placed by a CSS grid (a post's) slide to their new places as the others do by themselves: each child with a
- * `data-index` is drawn from where it was. `fresh` changing (another page, another width) places them with no slide.
- */
-export function useSlide(root: RefObject<HTMLElement | null>, moved: unknown, fresh: string): void {
-  const was = useRef<{fresh: string; at: Map<string, {x: number; y: number}>}>({fresh: '', at: new Map()})
-  useLayoutEffect(() => {
-    const at = new Map<string, {x: number; y: number}>()
-    const still = was.current.fresh !== fresh || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    root.current?.querySelectorAll<HTMLElement>('[data-grid] > [data-index]').forEach((el) => {
-      const now = {x: el.offsetLeft, y: el.offsetTop}
-      const old = was.current.at.get(el.dataset.piece ?? '')
-      at.set(el.dataset.piece ?? '', now)
-      /* added to a slide still going, so one that is overtaken goes on from where it is */
-      if (!still && old && (old.x !== now.x || old.y !== now.y)) el.animate?.([{translate: `${old.x - now.x}px ${old.y - now.y}px`}, {translate: '0px 0px'}], {duration: 120, easing: 'ease-out', composite: 'add'})
-    })
-    was.current = {fresh, at}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moved, fresh])
-}
 
 /* the scrolling area the page is drawn in, and its size as it changes */
 export function useArea() {

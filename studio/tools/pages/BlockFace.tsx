@@ -19,19 +19,19 @@ import {COLOR, ALERT, INK, NAVY, NAVY_DARK} from '../look'
 
 export const hasFields = (type: unknown): boolean => type === 'buttonSection' || type === 'embed' || type === 'workSection' || type === 'homeRowSection' || type === 'homeWorkSection'
 
-/** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). `s`: how big a pixel of the site is drawn here. */
-export function BlockFace({item, s = '1'}: {item: any; s?: string}) {
+/** The button is the live site's (.button in 16-plain.css: square, 2px round, 5px under). */
+export function BlockFace({item}: {item: any}) {
   if (item._type === 'buttonSection') {
     const words = buttonWords(item.label)
     const line = item.outline === true || !words
     return (
-      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `calc(10px * ${s}) calc(22px * ${s}) calc(7px * ${s})`, background: line ? COLOR.white : NAVY, color: line ? NAVY : COLOR.white, border: `calc(2px * ${s}) ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `calc(5px * ${s}) ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 calc(16px * ${s}) / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
+      <span data-button-face style={{display: 'inline-block', boxSizing: 'border-box', whiteSpace: 'nowrap', padding: `10px 22px 7px`, background: line ? COLOR.white : NAVY, color: line ? NAVY : COLOR.white, border: `2px ${words ? 'solid' : 'dashed'} ${NAVY}`, borderBottom: `5px ${words ? 'solid' : 'dashed'} ${line ? NAVY : NAVY_DARK}`, font: `700 16px / 1.5 "Inter Tight Variable", "Inter Tight", sans-serif`}}>{words || 'Button'}</span>
     )
   }
   const e = parseEmbed(item.code)
   /* the player itself, as the site draws it; it is not played here, so a click picks its box */
   if (e) return <div data-embed style={{pointerEvents: 'none', overflow: 'hidden'}} dangerouslySetInnerHTML={{__html: embedHtml(e).replace('<figure ', '<figure style="margin:0" ').replace('style="height', 'style="display:block;width:100%;border:0;height')}} />
-  return <div data-embed-empty style={{boxSizing: 'border-box', height: '100%', minHeight: `calc(96px * ${s})`, background: COLOR.gray, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>
+  return <div data-embed-empty style={{boxSizing: 'border-box', height: '100%', minHeight: `96px`, background: COLOR.gray, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Plus /></div>
 }
 
 /** What a paste into an Embed makes of it: a Video for YouTube and Vimeo, else the embed with that code. */

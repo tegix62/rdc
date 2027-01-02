@@ -51,7 +51,7 @@ function Line({name, value, say, on, style, onDone, compose}: {/** set as the si
     const e = off.current
     if (on || !compose || !e || !value) return
     let live = true
-    const set = () => { if (live) composeParagraph(e, hyphenateSync, true) }
+    const set = () => { if (live) composeParagraph(e, hyphenateSync) }
     set()
     void document.fonts?.ready.then(set)
     return () => { live = false }

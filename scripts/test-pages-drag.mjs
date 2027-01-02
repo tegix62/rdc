@@ -47,7 +47,7 @@ async function mount(view, id, height = view === 'computer' || view === 'touch' 
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`${view}: ${e}`))
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${view}: ${m.text()}`) })
-  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6" fill="#8fa5e6"/></svg>'}))
+  await p.route(/cdn\.sanity\.io/, (r) => { const [, w = 8, h = 6] = /-(\d+)x(\d+)\./.exec(r.request().url()) ?? []; return r.fulfill({status: 200, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8fa5e6"/></svg>`}) }) /* a picture in a post's words is drawn at its file's own size */
   await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${viewport.height}px"></div>`}))
   await p.addInitScript(() => window.addEventListener('pointerdown', (e) => { window.__press = e.pointerId }, true))
   await p.goto('https://tool.test/')
@@ -98,7 +98,7 @@ async function mount(view, id, height = view === 'computer' || view === 'touch' 
 }
 
 /* what is taken hold of: a picture, on a page and on a post */
-const PIECE = {cs1: '[data-item="d"]', bp1: '[data-cell]:has(img)'}
+const PIECE = {cs1: '[data-item="d"]', bp1: '[data-cell][data-kind="picture"]'}
 /* the drag every check below starts from: down and to the side, far enough to land elsewhere */
 async function carry(t, {dy = -260, dx = t.view === 'computer' ? -200 : 0, sel = PIECE[t.id]} = {}) {
   const from = await t.mid(sel), to = {x: from.x + dx, y: Math.max(80, from.y + dy)}

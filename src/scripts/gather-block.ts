@@ -42,7 +42,9 @@ function sharpen(tile: HTMLElement | undefined) {
   probe.decode().then(swap, swap);
 }
 
-function setUp(block: HTMLElement) {
+/* The window is the block's own: Pages draws these in a frame of its own (studio/tools/pages/site). */
+export function setUp(block: HTMLElement) {
+  const win = block.ownerDocument.defaultView ?? window;
   const stage = block.querySelector<HTMLElement>('.gather-block__stage');
   if (!stage) return;
   const tiles = [...stage.querySelectorAll<HTMLButtonElement>('.gather-block__tile')];
@@ -65,7 +67,7 @@ function setUp(block: HTMLElement) {
     const width = stage.clientWidth;
     if (!width) return;
     const pad = parseFloat(getComputedStyle(tiles[0]).paddingLeft) || 0;
-    const layout = gatherLayout(pieces, {width, phone: window.innerWidth < PHONE_MAX, pad, viewportH: window.innerHeight, anchor: open, side});
+    const layout = gatherLayout(pieces, {width, phone: win.innerWidth < PHONE_MAX, pad, viewportH: win.innerHeight, anchor: open, side});
     stage.style.height = `${layout.height}px`;
     for (const box of layout.boxes) {
       const t = byId.get(box.id);
@@ -97,7 +99,7 @@ function setUp(block: HTMLElement) {
   const again = openOne({stage, tiles, lay, keys: block, home, homeSide, opened: inView});
 
   let frame = 0;
-  new ResizeObserver(() => {
+  new win.ResizeObserver(() => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(again);
   }).observe(stage);

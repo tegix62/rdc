@@ -15,6 +15,7 @@
 // An embed is a player in the reading column, so it travels with the prose.
 const PROSE = new Set(['block', 'image', 'embed']);
 
+
 export type BodyRun =
   | { kind: 'prose'; items: any[] }
   | { kind: 'blocks'; items: any[] };
@@ -32,4 +33,9 @@ export function bodyRuns(body: unknown): BodyRun[] {
     else runs.push({ kind, items: [item] } as BodyRun);
   }
   return runs;
+}
+
+/** For the Pages tool, before a run of prose: which pieces are drawn in it, in order; one with nothing to show keeps a place (portableText.ts). */
+export function proseMark(items: any[]): string {
+  return `<!--p:${items.map((i) => i._key).join(',')}-->`;
 }

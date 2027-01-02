@@ -1,11 +1,10 @@
 /*
-  The layouts' ink, grey, site type styles and placeholder words, for the Pages tool
+  The layouts' ink, site type styles and placeholder words, for the Pages tool
   (PostCanvas.tsx and studio/lib/measureDom.ts).
 */
 import {mulberry32} from './rng'
 
 export const INK = '#1a1a1a'
-export const GREY = '#b8b8b8'
 
 export interface TypeStyle {family: string; sizePx: number; leadingUnits: number; weight: number; caps: boolean; trackingEm: number}
 export type TypeStyles = Record<'display' | 'headline' | 'deck' | 'body' | 'caption', TypeStyle>

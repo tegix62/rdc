@@ -85,7 +85,10 @@ for (const d of looked) {
   await p.evaluate((id) => { window.__route = {docId: id}; window.__rerender() }, d._id)
   await p.waitForSelector('[data-page]')
   await p.waitForTimeout(700)
-  inPages.set(d._id, await p.evaluate(SEE, '[data-page]'))
+  /* a case study or a page is the site's own drawing, in a frame of Pages: that is what is read */
+  const site = await p.$('[data-page][data-drawn] iframe[data-site]')
+  const drawn = site && await site.contentFrame()
+  inPages.set(d._id, drawn ? {...await drawn.evaluate(SEE, 'main'), screen: await drawn.evaluate(() => innerWidth)} : await p.evaluate(SEE, '[data-page]'))
   if (arg('shots')) { await mkdir(arg('shots'), {recursive: true}); await p.screenshot({path: path.join(arg('shots'), `${d.slug.current}-pages.png`)}) }
 }
 await p.close()
@@ -99,6 +102,8 @@ const s = await browser.newPage({viewport: {width: 1440, height: 1000}})
 await s.route('**/*', (r) => (r.request().url().includes('localhost') ? r.continue() : r.request().resourceType() === 'image' ? r.fulfill({contentType: 'image/svg+xml', body: PIC}) : r.abort()))
 const report = {}
 for (const d of looked) {
+  /* the site in a window as wide as the one Pages drew it for: widths that follow the window are then the same */
+  await s.setViewportSize({width: inPages.get(d._id).screen ?? 1440, height: 1000})
   const res = await s.goto(`http://localhost:${server.address().port}${LINK(d)}`)
   const name = d.slug.current
   if (!res.ok()) { check(`${name}: is on the site`, false, String(res.status())); continue }

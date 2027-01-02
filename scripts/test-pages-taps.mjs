@@ -45,7 +45,7 @@ async function mount(view, id) {
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`${view}: ${e}`))
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${view}: ${m.text()}`) })
-  await p.route(/cdn\.sanity\.io/, (r) => r.fulfill({status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#8fa5e6"/></svg>'}))
+  await p.route(/cdn\.sanity\.io/, (r) => { const [, w = 8, h = 8] = /-(\d+)x(\d+)\./.exec(r.request().url()) ?? []; return r.fulfill({status: 200, contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8fa5e6"/></svg>`}) }) /* a picture in a post's words is drawn at its file's own size */
   await p.route('https://tool.test/', (r) => r.fulfill({status: 200, contentType: 'text/html', body: `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id=app style="height:${viewport.height}px"></div>`}))
   await p.goto('https://tool.test/')
   await p.evaluate(([d, i]) => { window.__docs = d; window.__assets = []; window.__route = {docId: i} }, [docs(), id])

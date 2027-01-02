@@ -14,6 +14,8 @@ on:
       - 'scripts/test-pages-tool.mjs'
       - 'scripts/stress-pages.mjs'
       - 'scripts/lib/pages-tool.mjs'
+      - 'scripts/test-pages-behaviour.mjs'
+      - 'src/components/**'
       - '.github/workflows/test-safari.yml'
 
 permissions:
@@ -46,6 +48,12 @@ jobs:
       - name: Every check
         if: matrix.run == 'checks'
         run: node scripts/test-pages-tool.mjs
+        env:
+          BROWSER: webkit
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs
+      - name: Pages by mouse and by finger
+        if: matrix.run == 'checks' && !cancelled()
+        run: node scripts/test-pages-behaviour.mjs
         env:
           BROWSER: webkit
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/lib/test-images-off.mjs

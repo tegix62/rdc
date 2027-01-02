@@ -88,3 +88,12 @@ export function pageAsBlocks(doc: any, form?: any): Record<string, any> | null {
   const own = slug === 'blog' ? [{_type: POST_LIST, _key: 'blog-posts'}] : slug === 'contact' ? [{_type: 'contactFormSection', _key: 'contact-form'}] : []
   return {sections: [words, ...(has(doc.sections) ? doc.sections : []), ...own], ...(has(doc.body) ? {body: undefined} : {})}
 }
+
+/** How the site wraps a page's blocks, by which file draws it: Pages draws them the same way (site/frame.ts). */
+export function siteWrap(doc: any, mainHeading: string | undefined): {kind: 'caseStudy' | 'whole' | 'video' | 'own'; color?: string; title?: string; hidden?: boolean} {
+  const title: string = doc.heading ?? doc.title ?? ''
+  if (doc._type === 'caseStudy') return {kind: 'caseStudy', color: doc.accentColor}
+  const slug: string = doc.slug?.current ?? ''
+  if (slug !== 'about' && !(slug in NAMES)) return {kind: 'own', title}
+  return {kind: slug === 'video' ? 'video' : 'whole', title, hidden: !mainHeading}
+}

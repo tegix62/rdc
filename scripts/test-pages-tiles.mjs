@@ -50,12 +50,16 @@ for (const size of SIZES) {
   const tiles = async () => (await sec('mo')).tiles
   const chosen = async () => (await sec('ga')).pieces.map((r) => r._ref)
 
-  check(`${name}: the Mosaic is drawn with its pictures`, (await p.locator('[data-mosaic-face] [data-tile] img').count()) === 2)
-  check(`${name}: the Gather is drawn with its pieces, the opening one first`, (await p.locator('[data-gather-face] [data-tile] img').count()) === 2
-    && await p.locator('[data-gather-face] [data-tile="pa"]').evaluate((e) => e.offsetLeft === 0 && e.offsetTop === 0))
+  /* drawn by the site's own components, in Pages' frame */
+  const drawn = p.frameLocator('iframe[data-site]')
+  await p.waitForSelector('[data-page][data-drawn]')
+  await wait(600)
+  check(`${name}: the Mosaic is drawn with its pictures`, (await drawn.locator('.mosaic__tile img').count()) === 2)
+  check(`${name}: the Gather is drawn with its pieces, the opening one first`, (await drawn.locator('.gather-block__tile img').count()) === 2
+    && await drawn.locator('.gather-block__tile[data-piece="pa"]').evaluate((e) => e.classList.contains('is-open')))
   await shot('page')
 
-  await tap('[data-mosaic-face]')
+  await tap('[data-item="mo"]')
   await tap('[data-change-image]')
   check(`${name}: the Mosaic's pictures open in the panel`, (await p.locator('[data-listed]').count()) === 2)
   await tap(`[data-picture="${ref('c')}"]`)
@@ -76,9 +80,9 @@ for (const size of SIZES) {
   await tap('[data-listed="ta"] [data-list-remove] button')
   check(`${name}: a picture is taken out`, (await tiles()).map((t) => t._key).includes('ta') === false && (await tiles()).length === 2)
   await tap('[data-pictures-close]')
-  check(`${name}: the page shows the change`, (await p.locator('[data-mosaic-face] [data-tile]').count()) === 2)
+  check(`${name}: the page shows the change`, (await drawn.locator('.mosaic__tile').count()) === 2)
 
-  await tap('[data-gather-face]')
+  await tap('[data-item="ga"]')
   await tap('[data-change-image]')
   const offered = await p.locator('[data-piece-pick]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
   check(`${name}: the Gather offers the other pieces, never a sketch`, offered.join() === 'Gamma', offered.join())

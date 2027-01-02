@@ -3,7 +3,8 @@ import { imageUrl } from './image';
 import { linkMark } from './linkMark';
 import { embedHtml, parseEmbed } from './embed';
 
-export function renderPortableText(blocks: unknown): string {
+/** `holes`: the Pages tool only, where a picture not yet chosen, or an embed that is no player yet, keeps a place to be pressed. */
+export function renderPortableText(blocks: unknown, holes = false): string {
   if (!blocks || !Array.isArray(blocks) || !blocks.length) return '';
   return toHTML(blocks as never, {
     components: {
@@ -19,7 +20,7 @@ export function renderPortableText(blocks: unknown): string {
         */
         image: ({ value }) => {
           const src = imageUrl(value)?.width(1200).fit('max').url();
-          if (!src) return '';
+          if (!src) return holes ? '<div data-hole></div>' : '';
           return `<img src="${src}" alt="${value.alt ?? ''}" loading="lazy" />`;
         },
         /*
@@ -29,7 +30,7 @@ export function renderPortableText(blocks: unknown): string {
         */
         embed: ({ value }) => {
           const e = parseEmbed(value?.code);
-          return e ? embedHtml(e) : '';
+          return e ? embedHtml(e) : holes ? '<div data-hole></div>' : '';
         },
       },
     },

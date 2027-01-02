@@ -8,6 +8,7 @@
 import path from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {buildTo} from './bundle.mjs'
+import {astroEsbuild} from '../../studio/astro.mjs'
 
 export async function buildPagesTool(root, name = 'pages-tool', entry = {file: 'PagesTool', tool: 'pagesTool'}) {
 
@@ -33,11 +34,12 @@ const clone = (o) => JSON.parse(JSON.stringify(o))
 const client = {
   config: () => window.__config ?? {projectId: 'p', dataset: 'd', token: 'tool-token'},
   fetch: async (q, params) => {
-    if (window.__groq) { if (window.__offline) throw new Error('no connection'); return clone(await (await evaluate(parse(q), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
+    if (window.__groq) { if (window.__offline) throw new Error('no connection'); const plain = q.replace(/(\\.\\.\\.?)\\$(\\w+)/g, (m, dots, name) => dots + params[name]); return clone(await (await evaluate(parse(plain), {dataset: [...(window.__assets ?? []), ...Object.values(docs())], params})).get()) }
+    if (q === '*[_type == "contactForm"][0]') return docs().contactForm ? clone(docs().contactForm) : null
     /* the pictures query is run for real, so a Sketch's picture is left out by the query itself */
     if (/sanity\\.imageAsset" && count|\\.altText$|_ref == \\$of/.test(q)) return clone(await (await evaluate(parse(q), {params, dataset: [...(window.__assets ?? []), ...Object.values(docs())]})).get())
     /* Home: what it was drawn from, and the work its pieces show, are asked for for real too; and Blog's posts */
-    if (/"projects": |"own": pageType|coalesce\\(thumbnailImage/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
+    if (/"projects": |"own": pageType|coalesce\\(thumbnailImage|_type == "blogPost" && defined/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs())})).get())
     if (/references\\(\\$id\\)|_id in \\$all|\\]\\.slug\\.current$/.test(q)) return clone(await (await evaluate(parse(q), {dataset: Object.values(docs()), params})).get())
     if (/order\\(orderRank desc\\)/.test(q)) return Object.values(docs()).map((d) => d.orderRank).filter(Boolean).sort().pop() ?? null
     if (/"other": count/.test(q)) return {other: Object.values(docs()).filter((d) => d._type === params.type && d.slug?.current === params.slug && d._id !== params.id && d._id !== params.draft).length, live: docs()[params.id]?.slug?.current ?? null}
@@ -90,7 +92,7 @@ window.__rerender = () => root.render(createElement(tool.component, {tool}))
 window.__rerender()`,
     resolveDir: root, loader: 'tsx',
   },
-  format: 'iife', platform: 'browser', plugins: [stub],
+  format: 'iife', platform: 'browser', plugins: [astroEsbuild(), stub], nodePaths: [path.join(root, 'node_modules')],
   alias: {react: path.join(root, 'studio/node_modules/react'), 'react-dom': path.join(root, 'studio/node_modules/react-dom')}, define: {'process.env.NODE_ENV': '"development"', 'import.meta.env': '{"SANITY_STUDIO_UPLOAD_URL":"https://upload.test/"}'},
 })
 return readFile(outfile, 'utf8')

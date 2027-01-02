@@ -63,8 +63,8 @@ for (const size of SIZES) for (const id of ['pg1', 'bp1']) {
   check(`${name}: they are all on the screen`, await inside())
   await tap('[data-shape="4 / 5"]')
   check(`${name}: the slot shape is saved`, (await row('fr')).cellShape === '4 / 5', JSON.stringify(await row('fr')))
-  /* a phone's page stacks a pair, each at its own shape, as the site does */
-  const got = await shape(), want = phone && id === 'pg1' ? 1.5 : 0.8
+  /* a phone stacks a pair, each at its own shape, as the site does */
+  const got = await shape(), want = phone ? 1.5 : 0.8
   check(`${name}: and the pictures are drawn as the site draws them`, Math.abs(got - want) < 0.03, String(got))
   await p.keyboard.press('Escape'); await wait()
   check(`${name}: Escape closes the choices`, (await p.locator('[data-row-shape]').count()) === 0)

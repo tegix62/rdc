@@ -872,7 +872,7 @@ export function PostCanvas({doc, write, grid, gridOn, free = false, zoomOut, pro
       typing={!!editing || !!rowTyping || typingField} typingAt={[editing, rowTyping, typingField]}
       onPointerDownCapture={closePictures} onEmpty={() => setPicked([])} wrap={{width: width * scale, height: pageH * scale}}
       under={(hasContent || !!spec) && (phone === 'wide' ? thumbs : !phone && strip ? createPortal(thumbs, strip) : null)}>
-          <div data-page data-drawn={site ? '' : undefined} data-hover={!phone && !out && !moving && editing === null ? '' : undefined} onPointerDown={() => setPicked([])} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', background: COLOR.white, ['--s' as any]: gridW / LAYOUT_PX, ['--grid-b' as any]: `${baseline_(units)}px`}}>
+          <div data-page data-drawn={site ? '' : undefined} data-hover={!phone && !out && !moving && editing === null ? '' : undefined} onPointerDown={() => setPicked([])} /* and on the click: Safari's engine can send a tap beside a piece as that alone */ onClick={(e) => { if (e.target === e.currentTarget) setPicked([]) }} style={{position: 'absolute', left: 0, top: 0, width, height: pageH, overflow: 'hidden', transform: `scale(${scale})`, transformOrigin: '0 0', background: COLOR.white, ['--s' as any]: gridW / LAYOUT_PX, ['--grid-b' as any]: `${baseline_(units)}px`}}>
             <style>{FEEL_CSS + TYPE_CSS}</style>
             {columns}
             <SiteFrame sections={shown.body} post={shown} wrap={{kind: 'post'}} width={width} screen={viewport.height} onSizes={setSizes} />
